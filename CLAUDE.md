@@ -304,7 +304,7 @@ pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + si
   - 296 tests (104 gatekeeper · 53 connectors · 16 marketplaces · 57 agents · 36 jarvis · 12 ops ·
     11 integración Postgres · 7 web; incluye BullMQ contra Redis) + smoke E2E.
 
-  - **Ampliación (2026-12-06, pendiente de confirmación): imágenes y estudio de mercado en los 6 Amazon.**
+  - **Ampliación (2026-12-06, confirmada por el CEO): imágenes y estudio de mercado en los 6 Amazon.**
     - SP-API Catalog trae las imágenes (`includedData=images`).
     - `amazonMarketView` consulta, por ASIN y marketplace: catálogo (404 = no se vende), ofertas y tarifas a la
       Buy Box de ese marketplace.
