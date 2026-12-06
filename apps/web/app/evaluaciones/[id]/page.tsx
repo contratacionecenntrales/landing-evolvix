@@ -44,6 +44,8 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
   const project = e.product.projectId ? await repos.projects.get(e.product.projectId) : null;
   const activeRows = e.product.projectId ? await repos.imports.activeRows(e.product.projectId) : {};
   const runs = await repos.agentRuns.list({ evaluationId: e.id, limit: 20 });
+  const market = await repos.ops.productStudy(e.productId).catch(() => null);
+  const mainImage = market?.study?.images[0];
   const agents = DEPARTMENT_AGENTS.map((k) => {
     const a = AGENT_DEFINITIONS[k];
     return { kind: a.kind, name: a.name, role: a.role, defaultObjective: a.defaultObjective, tools: a.tools };
@@ -52,11 +54,22 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+        <div className="flex items-end gap-4">
+          {mainImage ? (
+            <Link href={`/productos/${e.productId}`} title="Imágenes y estudio de mercado" className="shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element -- catalog image from the marketplace CDN */}
+              <img src={mainImage.url} alt={e.product.name} className="size-20 rounded-md border border-line bg-white object-contain" data-testid="evaluation-image" />
+            </Link>
+          ) : null}
+          <div>
           {e.product.projectId ? <Link href={`/nichos/${e.product.projectId}`} className="text-xs text-ink-2 hover:underline">← Nicho</Link>
             : <Link href="/" className="text-xs text-ink-2 hover:underline">← Panel</Link>}
           <h1 className="text-xl font-semibold">{e.product.name}</h1>
-          <p className="text-sm text-ink-2">{e.product.category} · {MARKETPLACE_LABEL[e.product.primaryMarketplace]}</p>
+          <p className="text-sm text-ink-2">
+            {e.product.category} · {MARKETPLACE_LABEL[e.product.primaryMarketplace]} ·{" "}
+            <Link href={`/productos/${e.productId}`} className="underline">estudio de mercado en Amazon{market?.study ? ` (viable en ${market.study.summary.viable}/6)` : ""}</Link>
+          </p>
+          </div>
         </div>
         <div className="flex items-end gap-4">
           <div className="text-right">

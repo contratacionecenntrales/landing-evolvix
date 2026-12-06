@@ -1,9 +1,10 @@
 import type { CandidateInput, GatekeeperResult } from "@evolvix/gatekeeper";
 import type { Briefing } from "@evolvix/jarvis";
 import type { FeeQuote, ListingRef, MarketObservation } from "@evolvix/marketplaces";
+import type { MarketStudyResult } from "./study.js";
 import type { AlertSeverity, DetectedAlert, OpenAlertRef } from "./alerts.js";
 
-export type OpsJobKind = "MARKETPLACE_SYNC" | "DAILY_BRIEFING";
+export type OpsJobKind = "MARKETPLACE_SYNC" | "DAILY_BRIEFING" | "MARKET_STUDY";
 export type OpsRunStatus = "RUNNING" | "SUCCEEDED" | "PARTIAL" | "FAILED";
 
 export interface LatestEvaluation {
@@ -20,6 +21,9 @@ export interface StoredAlert extends OpenAlertRef {
   title: string;
   firstSeenAt: string;
 }
+
+/** A product to study across the Amazon marketplaces: its reference ASIN. */
+export interface StudyTarget { productId: string; productName: string; asin: string }
 
 export interface BriefingDigestAlert { id: string; severity: AlertSeverity; kind: string; title: string; productId: string; firstSeenAt: string }
 
@@ -39,5 +43,8 @@ export interface OpsStore {
   /** Create, or refresh the OPEN alert with the same key. */
   upsertAlert(alert: DetectedAlert, at: Date, runId: string): Promise<{ id: string; created: boolean }>;
   resolveAlerts(ids: string[], at: Date, reason: string): Promise<number>;
+  /** Products with an Amazon ASIN (any marketplace), not in the excluded stages. */
+  studyTargets(productIds?: string[]): Promise<StudyTarget[]>;
+  saveMarketStudy(runId: string, study: MarketStudyResult): Promise<{ id: string }>;
   saveBriefing(record: { runId: string; generatedAt: Date; trigger: string; briefing: Briefing; alerts: BriefingDigestAlert[]; delivery: Record<string, unknown> }): Promise<{ id: string }>;
 }

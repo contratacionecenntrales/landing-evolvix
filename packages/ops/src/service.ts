@@ -9,6 +9,7 @@ import type { Notification, Notifier } from "./notifier.js";
 import { OPS_POLICY, type OpsPolicy } from "./policy.js";
 import { refreshEvaluation } from "./refresh.js";
 import type { OpsStore } from "./store.js";
+import { buildMarketStudy } from "./study.js";
 
 export interface OpsDeps {
   store: OpsStore;
@@ -38,6 +39,18 @@ export interface SyncSummary {
   errors: Array<{ listingId: string; marketplace: string; step: string; message: string }>;
   modes: string[];
   notified: string;
+}
+
+export interface StudyPayload { productIds?: string[]; trigger: string }
+
+export interface StudySummary {
+  runId: string;
+  status: "SUCCEEDED" | "PARTIAL" | "FAILED";
+  products: number;
+  apiCalls: number;
+  studies: Array<{ productId: string; studyId: string; asin: string; listed: number; viable: number; best: string | null }>;
+  errors: Array<{ productId: string; marketplace: string; step: string; message: string }>;
+  modes: string[];
 }
 
 export interface BriefingSummary { runId: string; briefingId: string; openAlerts: number; notified: string }
@@ -137,6 +150,43 @@ export class OpsService {
 
     if (summary.errors.length) summary.status = summary.observations + summary.feeQuotes > 0 ? "PARTIAL" : "FAILED";
     return summary;
+  }
+
+  /**
+   * Cross-market Amazon study: every product's ASIN in the 6 Amazon marketplaces (catalog with
+   * images, offers, fees at each Buy Box) → unit economics per marketplace with the Gatekeeper.
+   * Read-only towards the pipeline: no evaluation, stage or alert changes.
+   */
+  async marketStudy(payload: StudyPayload): Promise<StudySummary> {
+    const { store, clock } = this.deps;
+    const run = await store.startRun("MARKET_STUDY", payload.trigger, clock());
+    try {
+      const gateway = this.deps.gateway();
+      const targets = await store.studyTargets(payload.productIds);
+      const summary: StudySummary = { runId: run.id, status: "SUCCEEDED", products: targets.length, apiCalls: 0, studies: [], errors: [], modes: [] };
+      for (const t of targets) {
+        // The six marketplaces of one product in parallel (NA and EU are separate rate-limit pools).
+        const views = await Promise.all(this.policy.study.marketplaces.map((m) => gateway.amazonMarketView(t.asin, m)));
+        const latest = await store.latestEvaluation(t.productId);
+        const study = buildMarketStudy({
+          productId: t.productId, productName: t.productName, asin: t.asin, views,
+          candidate: latest?.input ?? null, evaluationId: latest?.evaluationId ?? null, generatedAt: clock(),
+        }, this.policy, this.deps.gatekeeper ?? DEFAULT_POLICY);
+        const saved = await store.saveMarketStudy(run.id, study);
+        for (const v of views) {
+          summary.apiCalls += v.calls;
+          for (const e of v.errors) summary.errors.push({ productId: t.productId, marketplace: v.marketplace, ...e });
+        }
+        for (const m of study.modes) if (!summary.modes.includes(m)) summary.modes.push(m);
+        summary.studies.push({ productId: t.productId, studyId: saved.id, asin: t.asin, listed: study.summary.listed, viable: study.summary.viable, best: study.summary.best?.marketplace ?? null });
+      }
+      if (summary.errors.length) summary.status = summary.studies.some((s) => s.listed > 0) ? "PARTIAL" : "FAILED";
+      await store.finishRun(run.id, summary.status, clock(), { ...summary });
+      return summary;
+    } catch (e) {
+      await store.finishRun(run.id, "FAILED", clock(), {}, errMsg(e));
+      throw e;
+    }
   }
 
   /** Daily briefing: the same pure function Jarvis uses, plus the open marketplace alerts. Stored and pushed. */

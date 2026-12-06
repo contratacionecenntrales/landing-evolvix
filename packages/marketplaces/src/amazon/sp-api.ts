@@ -13,6 +13,10 @@ export interface CatalogItem {
     classificationRanks?: Array<{ classificationId: string; title: string; rank: number }>;
     displayGroupRanks?: Array<{ websiteDisplayGroup: string; title: string; rank: number }>;
   }>;
+  images?: Array<{
+    marketplaceId: string;
+    images?: Array<{ variant: string; link: string; height: number; width: number }>;
+  }>;
 }
 
 export interface ItemOffersPayload {
@@ -54,7 +58,7 @@ interface SpApiErrorBody { errors?: Array<{ code: string; message: string }> }
 /**
  * Amazon Selling Partner API client (LWA access token in `x-amz-access-token`; SP-API no longer
  * requires AWS SigV4). Operations used:
- *  - Catalog Items 2022-04-01 getCatalogItem → title, brand, sales ranks
+ *  - Catalog Items 2022-04-01 getCatalogItem → title, brand, sales ranks, images
  *  - Product Pricing v0 getItemOffers → Buy Box, lowest price, offer count, Amazon Retail
  *  - Product Fees v0 getMyFeesEstimateForASIN → real referral + FBA fees at our price
  */
@@ -71,7 +75,7 @@ export class SpApiClient {
 
   async getCatalogItem(asin: string, marketplaceId: string): Promise<CatalogItem> {
     const res = await this.request("GET", `/catalog/2022-04-01/items/${encodeURIComponent(asin)}${query({
-      marketplaceIds: marketplaceId, includedData: "summaries,salesRanks",
+      marketplaceIds: marketplaceId, includedData: "summaries,salesRanks,images",
     })}`);
     return parseJson<CatalogItem>("SP-API", res);
   }

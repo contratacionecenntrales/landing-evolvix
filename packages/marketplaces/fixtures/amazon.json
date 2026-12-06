@@ -50,6 +50,25 @@
        }
       ]
      }
+    ],
+    "images": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "images": [
+       {
+        "variant": "MAIN",
+        "link": "/sandbox/amazon/B0C7K2M4QX-MAIN.svg",
+        "height": 1000,
+        "width": 1000
+       },
+       {
+        "variant": "PT01",
+        "link": "/sandbox/amazon/B0C7K2M4QX-PT01.svg",
+        "height": 1000,
+        "width": 1000
+       }
+      ]
+     }
     ]
    }
   },
@@ -86,6 +105,25 @@
         "websiteDisplayGroup": "home_garden_display_on_website",
         "title": "Home & Kitchen",
         "rank": 4120
+       }
+      ]
+     }
+    ],
+    "images": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "images": [
+       {
+        "variant": "MAIN",
+        "link": "/sandbox/amazon/B0C7K2M4QX-MAIN.svg",
+        "height": 1000,
+        "width": 1000
+       },
+       {
+        "variant": "PT01",
+        "link": "/sandbox/amazon/B0C7K2M4QX-PT01.svg",
+        "height": 1000,
+        "width": 1000
        }
       ]
      }
@@ -449,6 +487,25 @@
        }
       ]
      }
+    ],
+    "images": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "images": [
+       {
+        "variant": "MAIN",
+        "link": "/sandbox/amazon/B0CN7T5VXD-MAIN.svg",
+        "height": 1000,
+        "width": 1000
+       },
+       {
+        "variant": "PT01",
+        "link": "/sandbox/amazon/B0CN7T5VXD-PT01.svg",
+        "height": 1000,
+        "width": 1000
+       }
+      ]
+     }
     ]
    }
   },
@@ -687,6 +744,25 @@
        }
       ]
      }
+    ],
+    "images": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "images": [
+       {
+        "variant": "MAIN",
+        "link": "/sandbox/amazon/B0BZ3QK8RM-MAIN.svg",
+        "height": 1000,
+        "width": 1000
+       },
+       {
+        "variant": "PT01",
+        "link": "/sandbox/amazon/B0BZ3QK8RM-PT01.svg",
+        "height": 1000,
+        "width": 1000
+       }
+      ]
+     }
     ]
    }
   },
@@ -922,6 +998,25 @@
         "websiteDisplayGroup": "hpc_display_on_website",
         "title": "Health & Household",
         "rank": 860
+       }
+      ]
+     }
+    ],
+    "images": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "images": [
+       {
+        "variant": "MAIN",
+        "link": "/sandbox/amazon/B0D2W4H6PJ-MAIN.svg",
+        "height": 1000,
+        "width": 1000
+       },
+       {
+        "variant": "PT01",
+        "link": "/sandbox/amazon/B0D2W4H6PJ-PT01.svg",
+        "height": 1000,
+        "width": 1000
        }
       ]
      }
@@ -1271,6 +1366,25 @@
        }
       ]
      }
+    ],
+    "images": [
+     {
+      "marketplaceId": "A1PA6795UKMFR9",
+      "images": [
+       {
+        "variant": "MAIN",
+        "link": "/sandbox/amazon/B0C7K2M4QX-MAIN.svg",
+        "height": 1000,
+        "width": 1000
+       },
+       {
+        "variant": "PT01",
+        "link": "/sandbox/amazon/B0C7K2M4QX-PT01.svg",
+        "height": 1000,
+        "width": 1000
+       }
+      ]
+     }
     ]
    }
   },
@@ -1506,6 +1620,25 @@
         "websiteDisplayGroup": "kitchen_display_on_website",
         "title": "Home & Kitchen",
         "rank": 980
+       }
+      ]
+     }
+    ],
+    "images": [
+     {
+      "marketplaceId": "A1F83G8C2ARO7P",
+      "images": [
+       {
+        "variant": "MAIN",
+        "link": "/sandbox/amazon/B0C7K2M4QX-MAIN.svg",
+        "height": 1000,
+        "width": 1000
+       },
+       {
+        "variant": "PT01",
+        "link": "/sandbox/amazon/B0C7K2M4QX-PT01.svg",
+        "height": 1000,
+        "width": 1000
        }
       ]
      }

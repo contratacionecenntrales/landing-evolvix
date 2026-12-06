@@ -23,6 +23,7 @@
     "worker": "pnpm --filter @evolvix/worker start",
     "ops:sync": "pnpm --filter @evolvix/worker sync",
     "ops:briefing": "pnpm --filter @evolvix/worker briefing",
+    "ops:study": "pnpm --filter @evolvix/worker study",
     "marketplaces:demo": "pnpm --filter @evolvix/marketplaces demo"
   }
 }

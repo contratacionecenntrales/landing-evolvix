@@ -76,6 +76,15 @@ async function main() {
     console.log(`+ Sincronización 05-12: ${base.observations} observaciones · ${base.feeQuotes} tarifas · ${base.reevaluated.length} re-evaluados`);
     console.log(`+ Sincronización hoy: +${today.alertsCreated} alertas · ${today.reevaluated.length} re-evaluados · briefing con ${brief.openAlerts} alertas abiertas`);
   }
+  if (await db.marketStudy.count()) {
+    console.log("= Estudios de mercado Amazon ya registrados");
+  } else {
+    // Cross-market Amazon study (6 marketplaces, catalog images) of every product with an ASIN.
+    const market = { at: new Date(Math.max(Date.now(), Date.parse("2026-12-06T08:00:00Z"))) };
+    const rt = createOpsRuntime({ db, env: {}, marketClock: () => market.at });
+    const st = await rt.ops.marketStudy({ trigger: "seed" });
+    console.log(`+ Estudio de mercado: ${st.products} productos × 6 marketplaces de Amazon · ${st.studies.reduce((a, x) => a + x.viable, 0)} mercados viables`);
+  }
   await db.$disconnect();
 }
 

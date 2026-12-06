@@ -56,7 +56,7 @@ describe("Login with Amazon + SP-API", () => {
     const err = await client.getCatalogItem("B0C7K2M4QX", "ATVPDKIKX0DER").catch((e) => e);
     expect(err).toBeInstanceOf(HttpError);
     expect(err.code).toBe("Unauthorized");
-    expect(s.requests[1]!.url).toBe("https://sellingpartnerapi-na.amazon.com/catalog/2022-04-01/items/B0C7K2M4QX?marketplaceIds=ATVPDKIKX0DER&includedData=summaries%2CsalesRanks");
+    expect(s.requests[1]!.url).toBe("https://sellingpartnerapi-na.amazon.com/catalog/2022-04-01/items/B0C7K2M4QX?marketplaceIds=ATVPDKIKX0DER&includedData=summaries%2CsalesRanks%2Cimages");
     expect(s.requests[1]!.headers["x-amz-access-token"]).toBe("A1");
   });
   it("fees estimate: posts the documented body and rejects a non-Success status", async () => {

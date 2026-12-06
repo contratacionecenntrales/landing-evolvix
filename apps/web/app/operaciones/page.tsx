@@ -17,6 +17,10 @@ function runSummary(kind: string, stats: unknown): string {
     const re = Array.isArray(s.reevaluated) ? s.reevaluated.length : 0;
     return `${s.listings} listings · ${s.apiCalls ?? 0} llamadas · ${re} re-evaluados · +${s.alertsCreated ?? 0} alertas, ${s.alertsResolved ?? 0} resueltas`;
   }
+  if (kind === "MARKET_STUDY" && typeof s.products === "number") {
+    const st = Array.isArray(s.studies) ? (s.studies as Array<{ viable: number }>) : [];
+    return `${s.products} productos × 6 marketplaces de Amazon · ${s.apiCalls ?? 0} llamadas · ${st.reduce((a, x) => a + x.viable, 0)} mercados viables`;
+  }
   if (kind === "DAILY_BRIEFING" && typeof s.alerts === "number") return `${s.opportunities ?? 0} oportunidades · ${s.alerts} alertas de mercado`;
   return "—";
 }
@@ -63,6 +67,7 @@ export default async function OperationsPage() {
           <CardContent className="flex flex-col gap-2 text-sm">
             <div className="flex justify-between"><span className="text-ink-2">Briefing diario</span><span className="tabular">{o.policy.schedule.briefingCron} ({o.policy.schedule.timezone})</span></div>
             <div className="flex justify-between"><span className="text-ink-2">Sincronización</span><span className="tabular">{o.policy.schedule.syncCron} ({o.policy.schedule.timezone})</span></div>
+            <div className="flex justify-between"><span className="text-ink-2">Estudio de mercado Amazon</span><span className="tabular">{o.policy.schedule.studyCron} ({o.policy.schedule.timezone})</span></div>
             {o.queueInfo ? (
               <>
                 <div className="text-xs text-ink-2">

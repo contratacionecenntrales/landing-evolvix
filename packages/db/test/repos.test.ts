@@ -246,4 +246,36 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(runs.every((r) => r.status === "SUCCEEDED" && r.finishedAt)).toBe(true);
     expect(await db!.marketSnapshot.count({ where: { opsRunId: s2.runId } })).toBe(7);
   });
+
+  it("cross-market Amazon study over Postgres: every product with an ASIN, images, reference ASIN override", async () => {
+    const productIds: string[] = [];
+    for (const c of SANDBOX_CANDIDATES) {
+      const e = await repos.evaluations.save({ input: c, result: evaluateCandidate(c, { evaluatedAt: new Date("2026-12-04T08:00:00Z") }), triggeredBy: "test" });
+      productIds.push(e.productId);
+      for (const l of SANDBOX_LISTINGS.filter((x) => x.candidateId === c.id)) await repos.ops.setExternalId(e.productId, l.marketplace, l.externalId);
+    }
+    const rt = createOpsRuntime({ db: db!, env: {}, clock: () => new Date("2026-12-06T08:00:00Z") });
+    // REJECTED products are studied too (markets change); the ASIN comes from the AMAZON_US listing
+    expect((await repos.ops.studyTargets(productIds)).map((t) => t.asin)).toEqual(["B0C7K2M4QX", "B0CN7T5VXD", "B0BZ3QK8RM", "B0D2W4H6PJ"]);
+    const s = await rt.ops.marketStudy({ trigger: "test", productIds });
+    expect(s).toMatchObject({ status: "SUCCEEDED", products: 4, errors: [] });
+    expect(s.studies.map((x) => [x.listed, x.viable, x.best])).toEqual([[6, 5, "AMAZON_FR"], [6, 0, null], [4, 0, null], [2, 0, null]]);
+
+    const view = await repos.ops.productStudy(productIds[0]!);
+    expect(view!.study).toMatchObject({ asin: "B0C7K2M4QX", policyVersion: "evolvix-ops-2026.12" });
+    expect(view!.study!.images.map((i) => i.url)).toEqual(["/sandbox/amazon/B0C7K2M4QX-MAIN.svg", "/sandbox/amazon/B0C7K2M4QX-PT01.svg"]);
+    expect(view!.study!.rows.find((r) => r.marketplace === "AMAZON_FR")!.economics!.template).toBe("AMAZON_DE");
+    const run = await db!.opsRun.findUniqueOrThrow({ where: { id: s.runId } });
+    expect(run).toMatchObject({ kind: "MARKET_STUDY", status: "SUCCEEDED" });
+    const grid = (await repos.ops.productsWithStudies()).filter((p) => productIds.includes(p.id));
+    expect(grid.every((p) => p.study && p.study.images.length === 2)).toBe(true);
+
+    // a reference ASIN overrides the listings (here an ASIN that Amazon does not know → not listed anywhere)
+    await repos.ops.setReferenceAsin(productIds[3]!, "B000000000");
+    const s2 = await rt.ops.marketStudy({ trigger: "test", productIds: [productIds[3]!] });
+    expect(s2.studies[0]).toMatchObject({ asin: "B000000000", listed: 0, viable: 0 });
+    const g = await repos.ops.productStudy(productIds[3]!);
+    expect(g!.history).toHaveLength(2);
+    expect(g!.study!.rows.every((r) => r.classification === "SIN_PRESENCIA")).toBe(true);
+  });
 });

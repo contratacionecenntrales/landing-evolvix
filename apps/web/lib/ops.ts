@@ -41,3 +41,12 @@ export async function operationsOverview() {
   }
   return { listings, runs, briefing, connectors: connectors(), queueMode: q.mode, queueInfo, queueError, policy: OPS_POLICY };
 }
+
+/** Every product with its latest cross-market Amazon study (images + per-marketplace verdicts). */
+export async function productsOverview() {
+  return getOps().repos.ops.productsWithStudies();
+}
+
+export async function productDetail(id: string) {
+  return getOps().repos.ops.productStudy(id);
+}

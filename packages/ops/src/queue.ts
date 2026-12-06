@@ -1,15 +1,17 @@
-import type { BriefingSummary, OpsService, SyncPayload, SyncSummary } from "./service.js";
+import type { BriefingSummary, OpsService, StudyPayload, StudySummary, SyncPayload, SyncSummary } from "./service.js";
 
-export const JOB_NAMES = ["marketplace-sync", "daily-briefing"] as const;
+export const JOB_NAMES = ["marketplace-sync", "daily-briefing", "market-study"] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
 export interface JobPayloads {
   "marketplace-sync": SyncPayload;
   "daily-briefing": { trigger: string };
+  "market-study": StudyPayload;
 }
 export interface JobResults {
   "marketplace-sync": SyncSummary;
   "daily-briefing": BriefingSummary;
+  "market-study": StudySummary;
 }
 
 export type EnqueueResult<N extends JobName> =
@@ -28,6 +30,7 @@ export function jobHandlers(ops: OpsService): { [N in JobName]: (p: JobPayloads[
   return {
     "marketplace-sync": (p) => ops.syncMarketplaces(p),
     "daily-briefing": (p) => ops.dailyBriefing(p.trigger),
+    "market-study": (p) => ops.marketStudy(p),
   };
 }
 

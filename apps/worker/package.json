@@ -7,6 +7,7 @@
     "start": "tsx src/main.ts",
     "sync": "tsx src/cli.ts sync",
     "briefing": "tsx src/cli.ts briefing",
+    "study": "tsx src/cli.ts study",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

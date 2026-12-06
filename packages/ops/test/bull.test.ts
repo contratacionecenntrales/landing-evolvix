@@ -15,10 +15,10 @@ describe.skipIf(!url)("BullMQ (Redis integration)", () => {
     const queue = new BullQueue(url!, policy);
     closers.push(async () => { await queue.queue.obliterate({ force: true }); await queue.close(); });
     const schedules = await queue.registerSchedules();
-    expect(schedules.map((s) => s.id)).toEqual(["daily-briefing", "marketplace-sync"]);
+    expect(schedules.map((s) => s.id)).toEqual(["daily-briefing", "marketplace-sync", "market-study"]);
     const listed = await queue.schedulers();
     expect(listed.map((s) => [s.id, s.pattern, s.tz]).sort()).toEqual([
-      ["daily-briefing", "40 6 * * *", "Europe/Madrid"], ["marketplace-sync", "17 */6 * * *", "Europe/Madrid"],
+      ["daily-briefing", "40 6 * * *", "Europe/Madrid"], ["market-study", "23 7 * * 1", "Europe/Madrid"], ["marketplace-sync", "17 */6 * * *", "Europe/Madrid"],
     ]);
 
     const worker = startWorker(url!, ops, policy, () => {});

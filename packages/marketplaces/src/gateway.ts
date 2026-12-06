@@ -1,13 +1,13 @@
-import { MARKETPLACE_PROFILES } from "@evolvix/gatekeeper";
+import { MARKETPLACE_PROFILES, type MarketplaceId } from "@evolvix/gatekeeper";
 import { amazonMarketplace, type SpApiRegion } from "./amazon/endpoints.js";
 import { amazonFeeQuote, amazonObservation } from "./amazon/map.js";
 import type { CatalogItem, ItemOffersPayload, SpApiClient } from "./amazon/sp-api.js";
 import { rateCardQuote } from "./fees.js";
-import type { Clock } from "./http.js";
+import { HttpError, type Clock } from "./http.js";
 import { MARKETPLACES_POLICY, type MarketplacesPolicy } from "./policy.js";
 import type { TikTokOrderStatement, TikTokShopClient } from "./tiktok/client.js";
 import { settlementSample, tiktokObservation, tiktokSettlementQuote } from "./tiktok/map.js";
-import type { ConnectorChannel, ConnectorMode, FeeQuote, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
+import type { AmazonMarketView, ConnectorChannel, ConnectorMode, FeeQuote, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
 import type { WalmartClient } from "./walmart/client.js";
 import { walmartObservation } from "./walmart/map.js";
 
@@ -77,6 +77,47 @@ export class MarketplaceGateway {
     ]);
     const observation = catalog || offers ? amazonObservation(listing.marketplace, mp, asin, catalog, offers, observedAt, mode) : null;
     return { listing, mode, observation, fees, errors, calls: client.calls - before };
+  }
+
+  /**
+   * Cross-market view of an ASIN in one Amazon marketplace (the market study): catalog first —
+   * a 404 means the ASIN is not sold there — then offers, then fees at that marketplace's own
+   * Buy Box (or lowest offer) price, so every marketplace is judged at the price it really pays.
+   */
+  async amazonMarketView(asin: string, marketplace: MarketplaceId): Promise<AmazonMarketView> {
+    const mp = amazonMarketplace(marketplace);
+    const conn = this.connectors.amazon[mp.region];
+    const base = { marketplace, asin, observation: null, fees: null, feePrice: null };
+    if (!conn) {
+      return { ...base, presence: "UNCONFIGURED", mode: "UNCONFIGURED", calls: 0,
+        errors: [{ step: "config", message: this.connectors.unconfigured[`AMAZON_${mp.region}`] ?? "conector sin credenciales" }] };
+    }
+    const { client, mode } = conn;
+    // Counted here, not from client.calls: the six marketplaces of a study run concurrently.
+    let calls = 1;
+    const errors: SyncStepError[] = [];
+    const observedAt = this.clock().toISOString();
+    let catalog: CatalogItem;
+    try {
+      catalog = await client.getCatalogItem(asin, mp.id);
+    } catch (e) {
+      const notListed = e instanceof HttpError && e.status === 404;
+      if (!notListed) errors.push({ step: "catalog", message: msg(e) });
+      return { ...base, presence: notListed ? "NOT_LISTED" : "ERROR", mode, errors, calls };
+    }
+    calls++;
+    const offers = await client.getItemOffers(asin, mp.id)
+      .catch((e): ItemOffersPayload | null => { errors.push({ step: "offers", message: msg(e) }); return null; });
+    const observation = amazonObservation(marketplace, mp, asin, catalog, offers, observedAt, mode);
+    const feePrice = observation.price ?? observation.lowestPrice ?? null;
+    let fees: FeeQuote | null = null;
+    if (feePrice !== null) {
+      calls++;
+      fees = await client.getMyFeesEstimateForAsin(asin, mp.id, { CurrencyCode: mp.currency, Amount: feePrice }, { fba: true, identifier: `study-${asin}` })
+        .then((r) => amazonFeeQuote(marketplace, asin, feePrice, mp.currency, r, mode))
+        .catch((e): FeeQuote | null => { errors.push({ step: "fees", message: msg(e) }); return null; });
+    }
+    return { ...base, presence: "LISTED", mode, observation, fees, feePrice, errors, calls };
   }
 
   private async syncTikTok(listing: ListingRef, observedAt: string, errors: SyncStepError[]): Promise<ListingSync> {

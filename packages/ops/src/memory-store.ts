@@ -1,7 +1,8 @@
 import type { CandidateInput, GatekeeperResult } from "@evolvix/gatekeeper";
 import type { FeeQuote, ListingRef, MarketObservation } from "@evolvix/marketplaces";
 import type { DetectedAlert } from "./alerts.js";
-import type { LatestEvaluation, OpsJobKind, OpsRunStatus, OpsStore, StoredAlert } from "./store.js";
+import type { LatestEvaluation, OpsJobKind, OpsRunStatus, OpsStore, StoredAlert, StudyTarget } from "./store.js";
+import type { MarketStudyResult } from "./study.js";
 
 interface MemAlert extends StoredAlert { status: "OPEN" | "RESOLVED"; lastSeenAt: string; body: string; occurrences: number; resolvedReason?: string }
 
@@ -12,6 +13,7 @@ export class MemoryOpsStore implements OpsStore {
   readonly quotes: Array<{ listingId: string; quote: FeeQuote }> = [];
   readonly evaluations: Array<LatestEvaluation & { triggeredBy: string }> = [];
   readonly alerts: MemAlert[] = [];
+  readonly studies: Array<{ id: string; runId: string; study: MarketStudyResult }> = [];
   readonly briefings: Array<Parameters<OpsStore["saveBriefing"]>[0] & { id: string }> = [];
   private seq = 0;
 
@@ -36,6 +38,19 @@ export class MemoryOpsStore implements OpsStore {
   }
   async listingsToSync(productIds?: string[]) {
     return this.listings.filter((l) => !productIds || productIds.includes(l.productId));
+  }
+  async studyTargets(productIds?: string[]): Promise<StudyTarget[]> {
+    const out: StudyTarget[] = [];
+    const amazon = this.listings.filter((l) => l.marketplace.startsWith("AMAZON_") && (!productIds || productIds.includes(l.productId)));
+    for (const l of [...amazon].sort((a, b) => Number(b.marketplace === "AMAZON_US") - Number(a.marketplace === "AMAZON_US"))) {
+      if (!out.some((t) => t.productId === l.productId)) out.push({ productId: l.productId, productName: l.productName, asin: l.externalId });
+    }
+    return out;
+  }
+  async saveMarketStudy(runId: string, study: MarketStudyResult) {
+    const id = this.id("study");
+    this.studies.push({ id, runId, study });
+    return { id };
   }
   async lastObservation(listingId: string) {
     return [...this.observations].reverse().find((o) => o.listingId === listingId)?.obs ?? null;

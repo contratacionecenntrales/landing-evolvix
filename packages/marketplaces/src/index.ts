@@ -4,7 +4,7 @@ export { MARKETPLACES_POLICY, type MarketplacesPolicy } from "./policy.js";
 export { AMAZON_MARKETPLACES, amazonMarketplace, SP_API_ENDPOINTS, LWA_TOKEN_URL, type SpApiRegion, type AmazonMarketplace } from "./amazon/endpoints.js";
 export { LwaTokenProvider, type LwaCredentials } from "./amazon/lwa.js";
 export { SpApiClient, type CatalogItem, type ItemOffersPayload, type FeesEstimateResult } from "./amazon/sp-api.js";
-export { amazonFeeQuote, amazonObservation } from "./amazon/map.js";
+export { amazonFeeQuote, amazonImages, amazonObservation } from "./amazon/map.js";
 export { signTikTok, tiktokStringToSign } from "./tiktok/sign.js";
 export { TikTokShopClient, TikTokTokenProvider, TIKTOK_SHOP_API, TIKTOK_AUTH_API, type TikTokCredentials } from "./tiktok/client.js";
 export { settlementSample, tiktokObservation, tiktokSettlementQuote, type SettlementSample } from "./tiktok/map.js";

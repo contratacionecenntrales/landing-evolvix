@@ -2,11 +2,14 @@
  * Operations policy `evolvix-ops-2026.12`: schedules, queue behaviour and alert thresholds.
  * Configuration, not logic — change it by bumping the version.
  */
+import type { MarketplaceId } from "@evolvix/gatekeeper";
 import type { AlertSeverity } from "./alerts.js";
 
 export interface OpsPolicy {
   version: string;
-  schedule: { timezone: string; briefingCron: string; syncCron: string };
+  schedule: { timezone: string; briefingCron: string; syncCron: string; studyCron: string };
+  /** Cross-market Amazon study: the marketplaces covered (one ASIN, every Amazon marketplace). */
+  study: { marketplaces: readonly MarketplaceId[]; excludeStages: readonly string[] };
   /** Pipeline stages whose listings are no longer synchronised. */
   sync: { excludeStages: readonly string[] };
   queue: { prefix: string; attempts: number; backoffMs: number; keepCompleted: number; keepFailed: number; concurrency: number };
@@ -24,6 +27,13 @@ export const OPS_POLICY: OpsPolicy = {
     briefingCron: "40 6 * * *",
     /** Marketplace sync (observations + fees → re-evaluation → alerts). */
     syncCron: "17 */6 * * *",
+    /** Weekly cross-market Amazon study (Monday morning, before the weekly review). */
+    studyCron: "23 7 * * 1",
+  },
+  study: {
+    marketplaces: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES"],
+    /** Every product gets a study (rejected ones included: markets change); archived ones do not. */
+    excludeStages: ["ARCHIVED"],
   },
   sync: { excludeStages: ["REJECTED", "ARCHIVED"] },
   queue: {

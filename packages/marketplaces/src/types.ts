@@ -40,6 +40,34 @@ export interface MarketObservation {
   rating?: number;
   reviews?: number;
   status?: string;
+  /** Catalog images of the marketplace (Amazon: MAIN first, then PT01…). */
+  images?: ProductImage[];
+}
+
+export interface ProductImage {
+  /** MAIN · PT01…PT08 · SWCH (Amazon image variants). */
+  variant: string;
+  url: string;
+  width: number;
+  height: number;
+}
+
+/** Presence of an ASIN in one Amazon marketplace, for the cross-market study. */
+export type AmazonPresence = "LISTED" | "NOT_LISTED" | "ERROR" | "UNCONFIGURED";
+
+/** What one Amazon marketplace says about an ASIN: catalog + offers, and fees at the market price. */
+export interface AmazonMarketView {
+  marketplace: MarketplaceId;
+  asin: string;
+  presence: AmazonPresence;
+  mode: ConnectorMode | "UNCONFIGURED";
+  observation: MarketObservation | null;
+  /** Fees estimated at the Buy Box (or lowest offer) price of that marketplace. */
+  fees: FeeQuote | null;
+  /** Price the fees were estimated at, in local currency. */
+  feePrice: number | null;
+  errors: SyncStepError[];
+  calls: number;
 }
 
 export type FeeSourceKind = "SP_API_FEES_ESTIMATE" | "TIKTOK_SETTLEMENTS" | "TIKTOK_RATE_CARD" | "WALMART_RATE_CARD";

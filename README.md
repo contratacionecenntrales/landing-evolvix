@@ -95,6 +95,30 @@ pnpm ops:briefing                                  # briefing ahora
 pnpm worker                                        # BullMQ: trabajos y tareas programadas
 ```
 
+### Imágenes y estudio de mercado en los 6 Amazon
+
+- **Productos y mercados** (`/productos`): cada producto con las **imágenes del catálogo** de Amazon
+  (SP-API Catalog Items, `includedData=images`, MAIN primero) y un **estudio de mercado** en Amazon US, UK, DE,
+  FR, IT y ES:
+  - presencia del ASIN;
+  - Buy Box y precio mínimo, también en US$;
+  - BSR, número de ofertas y si vende Amazon Retail;
+  - tarifas de SP-API **al precio de cada marketplace**;
+  - margen, ROI y ACOS de equilibrio que calcula el Gatekeeper.
+- **Costes del estudio:** se toman de la última evaluación del producto, del mismo marketplace o de otro de la
+  misma región. Lo que falta no se inventa:
+  - un ASIN que no se vende en un marketplace queda «No se vende»;
+  - una región sin aranceles en la evaluación queda «Faltan costes», con lo que hay que añadir.
+- **Clasificación por marketplace:** Viable · Margen insuficiente · Amazon Retail · No se vende · Faltan costes ·
+  Sin datos. El estudio recomienda el mercado con más beneficio por unidad.
+- **ASIN de referencia:** si un producto no tiene ASIN, se vincula desde su ficha (propio o del competidor a
+  comparar) y se estudia en el momento.
+- **Periodicidad:** cada lunes a las 07:23 (Madrid) con el worker, o manualmente.
+
+```bash
+pnpm ops:study [--queue] [productId…]   # estudio de mercado Amazon ahora
+```
+
 ## Uso del Gatekeeper como librería
 
 ```ts

@@ -57,9 +57,10 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── .env.example
 ├── apps/
-│   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing)
+│   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing, ops:study)
 │   └── web/                      # F2-F5 ✅ Next.js 15 (App Router) — Command Center, Panel, Nichos, Evaluaciones, Agentes, Alertas, Operaciones
 │       ├── app/                  #   /  ·  /nichos  ·  /nichos/[id]  ·  /evaluaciones/[id](/json)
+│       │   │                     #   /productos (imágenes + estudio 6 Amazon)  ·  /productos/[id] (galería, tabla, ASIN)
 │       │   │                     #   /agentes  ·  /agentes/[id] (informe + consultas + traza)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
 │       │   │                     #   pendientes de decisión (aprobar/rechazar/en espera), memoria
@@ -81,13 +82,17 @@ evolvix/
 │   │   ├── src/tiktok/           #   sign.ts (HMAC-SHA256) · client.ts (tokens, tiendas, producto, finanzas) · map.ts
 │   │   ├── src/walmart/          #   client.ts (token client-credentials, búsqueda) · map.ts
 │   │   ├── src/fees.ts           #   rateCardQuote + applyFeeQuotes (precedencia: real > tabla > input vacío)
-│   │   ├── src/gateway.ts        #   MarketplaceGateway.sync(listing) → observación + tarifa + errores por paso
+│   │   ├── src/gateway.ts        #   MarketplaceGateway.sync(listing) → observación + tarifa + errores por paso;
+│   │   │                         #   amazonMarketView(asin, mp) → presencia, imágenes, ofertas, tarifas a la Buy Box
 │   │   ├── src/factory.ts        #   LIVE (credenciales por canal) / SANDBOX (ReplayTransport)
-│   │   └── fixtures/             #   respuestas grabadas con la forma de la API (2 días: 05-12 y 06-12)
+│   │   ├── fixtures/             #   respuestas grabadas con la forma de la API (2 días: 05-12 y 06-12)
+│   │   │                         #   + amazon-global.json (4 ASIN × 6 Amazon; generado por scripts/build-amazon-global.py,
+│   │   │                         #   que también dibuja las imágenes SANDBOX en apps/web/public/sandbox/amazon/)
 │   ├── ops/                      # F5 ✅ Operaciones
 │   │   ├── src/policy.ts         #   evolvix-ops-2026.12: cron (Europe/Madrid), cola, umbrales de alertas
 │   │   ├── src/alerts.ts         #   reglas puras (observación, tarifas, evaluación, sync) + reconcile
 │   │   ├── src/refresh.ts        #   re-evaluación con las tarifas frescas (Gatekeeper)
+│   │   ├── src/study.ts          #   estudio de mercado Amazon (puro): plantilla de costes por región, economía por marketplace
 │   │   ├── src/service.ts        #   OpsService: syncMarketplaces, dailyBriefing
 │   │   ├── src/queue.ts · bull.ts#   JobQueue: InlineQueue / BullQueue + startWorker + job schedulers
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
@@ -145,7 +150,7 @@ evolvix/
 │   │   │                         #   (→ MarketSignals), client.ts (SANDBOX / API)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 ```
@@ -219,6 +224,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - `FeeQuote` (tarifa por unidad a nuestro precio: fuente SP-API/liquidaciones/tabla, versión, `estimated`)
 - `Alert` (clave de deduplicación, gravedad, OPEN/ACKNOWLEDGED/RESOLVED, `stateful`, ocurrencias;
   índice único parcial `Alert_active_key` en SQL) · `BriefingRecord` (briefing generado + entrega)
+- `MarketStudy` (estudio de mercado Amazon: ASIN, imágenes, filas por marketplace, resumen, mejor mercado, evaluación usada)
+  · `Product.referenceAsin` (ASIN de referencia del estudio; si falta, el del listing Amazon, US primero)
 
 ## 8. Comandos
 
@@ -239,20 +246,21 @@ pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
 pnpm marketplaces:demo [--at=ISO]   # conectores sobre los listings SANDBOX (o LIVE con credenciales)
 pnpm ops:sync [--queue]    # sincronizar marketplaces ahora (en línea, o encolar para el worker)
 pnpm ops:briefing [--queue]
+pnpm ops:study [--queue] [productId…]   # estudio de mercado en los 6 Amazon (imágenes + economía)
 pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + sincronización cada 6 h
 # Tests de integración: TEST_DATABASE_URL=… TEST_REDIS_URL=… pnpm test (se omiten si faltan)
 ```
 
 ## 9. Estado de fases
 
-- [x] **Fase 1 — Cimientos y memoria** (completada 2026-12-06, pendiente de confirmación del CEO)
+- [x] **Fase 1 — Cimientos y memoria** (completada 2026-12-06, confirmada por el CEO)
   - Monorepo pnpm, `docker-compose.yml`, `.env.example`.
   - `@evolvix/gatekeeper`: 12 métricas, unit economics (landed cost FOB/EXW/DDP, aranceles US
     FOB + MPF/HMF, EU/UK CIF, IVA, referral, DST, FBA size tiers, almacenaje, devoluciones,
     afiliados TikTok), reglas de compliance US/EU/UK, política versionada, 4 candidatos SANDBOX.
   - 95 tests Vitest (fórmulas verificadas a mano), `tsc --noEmit` limpio.
   - `@evolvix/db`: schema Prisma 6 validado (PostgreSQL + extensión `vector`).
-- [x] **Fase 2 — Ingesta Helium 10 & dashboard** (completada 2026-12-06, pendiente de confirmación)
+- [x] **Fase 2 — Ingesta Helium 10 & dashboard** (completada 2026-12-06, confirmada por el CEO)
   - Subida **manual**: una casilla por informe, cada archivo a su responsable
     (Xray y Black Box → Agente Hunter · Cerebro y Magnet → Agente Listing). Si el archivo es de
     otro informe, se rechaza indicando la casilla correcta; el intento fallido queda registrado.
@@ -262,7 +270,7 @@ pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + si
     Lo que Helium 10 no exporta (BSR 90/365, ventas 12 m, CVR PPC) se pide en el formulario.
   - Dashboard Next.js 15: panel (KPIs + puntuaciones), nichos, evaluación auditable + JSON.
   - 161 tests (95 gatekeeper · 53 connectors · 6 integración Postgres · 7 web) + smoke E2E.
-- [x] **Fase 3 — Núcleo multi-agente** (completada 2026-12-06, pendiente de confirmación)
+- [x] **Fase 3 — Núcleo multi-agente** (completada 2026-12-06, confirmada por el CEO)
   - `@evolvix/agents`: Hunter, Sourcing, Compliance, Listing/SEO, Media Buyer y CFO con
     prompts profundos (ES), 12 herramientas deterministas y consultas entre agentes.
   - Protocolo JSON Schema: cada informe se valida; cada hallazgo debe citar llamadas de
@@ -271,7 +279,7 @@ pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + si
     deterministas sobre las herramientas reales, sin aleatoriedad).
   - Trazas completas en `AgentRun`/`AgentMessage`; UI `/agentes` y lanzador en la evaluación.
   - 219 tests (95 gatekeeper · 53 connectors · 57 agents · 7 integración Postgres · 7 web) + smoke E2E.
-- [x] **Fase 4 — JarvisCore** (completada 2026-12-06, pendiente de confirmación)
+- [x] **Fase 4 — JarvisCore** (completada 2026-12-06, confirmada por el CEO)
   - `@evolvix/jarvis`: orquestador con 8 herramientas; enruta órdenes ES/EN, delega en paralelo
     en los 6 agentes (runs hijos con trazas), propone APPROVE/REJECT/HOLD y responde en streaming.
   - Memoria ejecutiva en pgvector: criterios de riesgo (derivados de la política), decisiones del
@@ -281,7 +289,7 @@ pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + si
   - Command Center `/jarvis`: chat en streaming con agentes en vivo, propuestas y decisiones del CEO
     (Decision + etapa + memoria), briefing, memoria y conversaciones.
   - 257 tests (95 gatekeeper · 53 connectors · 57 agents · 35 jarvis · 10 integración Postgres · 7 web) + smoke E2E.
-- [x] **Fase 5 — Conectores oficiales, tarifas reales, colas y alertas** (completada 2026-12-06, pendiente de confirmación)
+- [x] **Fase 5 — Conectores oficiales, tarifas reales, colas y alertas** (completada 2026-12-06, confirmada por el CEO)
   - `@evolvix/marketplaces`: SP-API (LWA; catálogo, ofertas, `getMyFeesEstimate` NA/EU), TikTok Shop
     (firma HMAC, renovación de token, liquidaciones → comisión y FBT efectivas), Walmart (token, búsqueda).
     Reintentos 429/5xx con `Retry-After`. SANDBOX = los mismos clientes sobre respuestas grabadas.
@@ -295,6 +303,16 @@ pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + si
     listings con tarifas y fuente, ejecuciones, último briefing); fuente de tarifas en la evaluación.
   - 296 tests (104 gatekeeper · 53 connectors · 16 marketplaces · 57 agents · 36 jarvis · 12 ops ·
     11 integración Postgres · 7 web; incluye BullMQ contra Redis) + smoke E2E.
+
+  - **Ampliación (2026-12-06, pendiente de confirmación): imágenes y estudio de mercado en los 6 Amazon.**
+    - SP-API Catalog trae las imágenes (`includedData=images`).
+    - `amazonMarketView` consulta, por ASIN y marketplace: catálogo (404 = no se vende), ofertas y tarifas a la
+      Buy Box de ese marketplace.
+    - `buildMarketStudy` calcula la economía con el Gatekeeper y clasifica cada marketplace.
+    - Trabajo `market-study` (cola / en línea, lunes 07:23 Madrid), `/productos` y `/productos/[id]`, miniatura
+      en la evaluación y vinculación de ASIN desde la UI.
+    - 306 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 57 agents · 36 jarvis · 17 ops · 12 integración
+      Postgres · 7 web) + smoke E2E.
 
 ## 10. Decisiones y deuda conocida
 
@@ -390,3 +408,21 @@ pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + si
   `ProductDataset` (dedupe por hash) y Jarvis las reutiliza al delegar.
 - **Cash flow del lote**: depósito 30 % al pedir, IVA de importación recuperado a 60 días,
   liquidaciones con desfase por canal (Amazon/Walmart 14 d, TikTok 8 d) — política, no código.
+- **Estudio de mercado Amazon**:
+  - **Precio:** el de la Buy Box de cada marketplace; si no hay, la oferta nueva más barata. Las tarifas de SP-API
+    se piden a ese precio.
+  - **Costes de importación** (arancel, devoluciones, almacenaje, inbound): se toman de la evaluación, del mismo
+    marketplace o, si no, de otro de la misma región (EU = DE/FR/IT/ES; UK y US van aparte).
+  - **Nunca se cruzan regiones** (aranceles distintos): sin plantilla, la fila queda «Faltan costes».
+  - **IVA y tarifas** de otro marketplace no se heredan.
+  - El estudio **no** crea evaluaciones, ni mueve etapas, ni genera alertas: informa.
+  - Se estudian también los productos rechazados (los mercados cambian); los archivados no.
+- **Imágenes**:
+  - En LIVE son URLs del CDN de Amazon.
+  - En SANDBOX son SVG deterministas servidos por la web (`/sandbox/amazon/<ASIN>-<VARIANTE>.svg`).
+  - Se muestran con `<img>`, sin `next/image`, para no tener que declarar dominios remotos.
+- **Grabaciones de tarifas a precio concreto** (`amazon-global.json`):
+  - casan por marketplace + precio (`bodyIncludes`);
+  - van después de `amazon.json`, así que ganan los empates de `recordedAt`;
+  - al cambiar un precio grabado, regenerar con `python3 packages/marketplaces/scripts/build-amazon-global.py`.
+

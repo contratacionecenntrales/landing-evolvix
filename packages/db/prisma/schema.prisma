@@ -151,6 +151,7 @@ enum FeeSourceKind {
 enum OpsJobKind {
   MARKETPLACE_SYNC
   DAILY_BRIEFING
+  MARKET_STUDY
 }
 
 enum OpsRunStatus {
@@ -187,6 +188,9 @@ model Product {
   weightKg           Decimal       @db.Decimal(10, 3)
   /// ProductAttributes flags (fragile, lithiumBattery, isDietarySupplement…).
   attributes         Json
+  /// Reference ASIN for the cross-market Amazon study (own or the competitor to benchmark).
+  /// Falls back to the Amazon listings' external id (AMAZON_US first).
+  referenceAsin      String?
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
@@ -201,6 +205,7 @@ model Product {
   memories       MemoryEntry[]
   datasets       ProductDataset[]
   alerts         Alert[]
+  marketStudies  MarketStudy[]
   project        ResearchProject?        @relation(fields: [projectId], references: [id])
 
   @@index([stage])
@@ -598,6 +603,7 @@ model OpsRun {
   feeQuotes FeeQuote[]
   alerts    Alert[]
   briefings BriefingRecord[]
+  studies   MarketStudy[]
 
   @@index([kind, startedAt])
 }
@@ -634,11 +640,11 @@ model FeeQuote {
 /// Market / economics alert. At most one OPEN-or-ACKNOWLEDGED alert per `key`: partial unique index
 /// "Alert_active_key" created in SQL (migration ops_alerts) — keep it in future `migrate diff` output.
 model Alert {
-  id             String         @id @default(cuid())
+  id             String        @id @default(cuid())
   key            String
   kind           String
   severity       AlertSeverity
-  status         AlertStatus    @default(OPEN)
+  status         AlertStatus   @default(OPEN)
   /// State alerts close themselves when the condition disappears; event alerts wait for the CEO.
   stateful       Boolean
   productId      String
@@ -647,7 +653,7 @@ model Alert {
   title          String
   body           String
   data           Json
-  occurrences    Int            @default(1)
+  occurrences    Int           @default(1)
   firstSeenAt    DateTime
   lastSeenAt     DateTime
   opsRunId       String?
@@ -680,4 +686,33 @@ model BriefingRecord {
   opsRun OpsRun? @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
 
   @@index([generatedAt])
+}
+
+/// Cross-market Amazon study of a product: its ASIN in every Amazon marketplace (catalog images,
+/// Buy Box, offers, BSR, Amazon Retail, SP-API fees) and the unit economics per marketplace.
+/// The latest one per product is the current study; older ones stay for comparison.
+model MarketStudy {
+  id              String       @id @default(cuid())
+  productId       String
+  opsRunId        String?
+  asin            String
+  generatedAt     DateTime
+  policyVersion   String
+  /// Evaluation whose costs (sourcing, duties, FX) were used; null → market data only.
+  evaluationId    String?
+  listed          Int
+  viable          Int
+  /// Marketplace with the highest profit per unit among the viable ones.
+  bestMarketplace Marketplace?
+  /// Catalog images (MAIN first) — the product's gallery.
+  images          Json
+  /// One row per marketplace (presence, prices, fees, economics, classification, reasons).
+  rows            Json
+  summary         Json
+  createdAt       DateTime     @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  opsRun  OpsRun? @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([productId, generatedAt])
 }

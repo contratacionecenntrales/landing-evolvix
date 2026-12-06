@@ -4,7 +4,8 @@
  * product, fetches the audit JSON, and sends the evaluation to the Hunter (which consults
  * Compliance) and to the CFO agents, checking their evidence-backed reports. Finally drives
  * Jarvis in the Command Center: a streamed order delegated in parallel, a proposal, the CEO's
- * decision and its recall from memory in a later turn. Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
+ * decision and its recall from memory in a later turn. Then the marketplace sync, alerts, and the
+ * product images + cross-market Amazon study (6 marketplaces), linking an ASIN from the UI. Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
  */
 const { chromium } = require("playwright");
 const path = require("node:path");
@@ -150,6 +151,27 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
     }
   }
   await page.screenshot({ path: OUT + "11-alertas.png", fullPage: true });
+  // Phase 5+: product images and the cross-market Amazon study (US, UK, DE, FR, IT, ES)
+  await page.goto(BASE + "/productos");
+  console.log("products with catalog image:", await page.getByTestId("product-image").count(), "of", await page.getByTestId("product-card").count());
+  await page.screenshot({ path: OUT + "12-productos.png", fullPage: true });
+  await page.locator('[data-testid="product-card"] a.font-medium', { hasText: "Silicone Food Storage" }).first().click();
+  await page.getByTestId("study-table").waitFor();
+  const classes = await page.getByTestId("study-row").evaluateAll((rows) => rows.map((r) => r.getAttribute("data-class")));
+  console.log("study rows:", classes.length, classes.join(","), "| summary:", (await page.getByTestId("study-summary").innerText()).replace(/\s+/g, " "));
+  await page.screenshot({ path: OUT + "13-producto-estudio.png", fullPage: true });
+  // The E2E product has no ASIN: link one from its evaluation and study it on the spot
+  await page.goto(evalUrl);
+  await page.click('a:has-text("estudio de mercado en Amazon")');
+  await page.waitForURL(/\/productos\//);
+  await page.fill('input[name="asin"]', "b0c7k2m4qx");
+  await page.click('button:has-text("Vincular y estudiar")');
+  await page.getByText(/ASIN B0C7K2M4QX vinculado/).waitFor({ timeout: 30000 });
+  await page.reload();
+  console.log("linked product: gallery images", await page.getByTestId("gallery").locator("button").count(), "| study rows", await page.getByTestId("study-row").count());
+  await page.goto(evalUrl);
+  console.log("evaluation shows product image:", await page.getByTestId("evaluation-image").count() === 1);
+
   await page.goto(BASE + "/jarvis");
   await page.fill('textarea[name="message"]', "Dame el briefing de hoy");
   await page.click('button:has-text("Enviar")');

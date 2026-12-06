@@ -1,5 +1,5 @@
 import type { MarketplaceId } from "@evolvix/gatekeeper";
-import type { ConnectorMode, FeeDetail, FeeQuote, MarketObservation } from "../types.js";
+import type { ConnectorMode, FeeDetail, FeeQuote, MarketObservation, ProductImage } from "../types.js";
 import type { AmazonMarketplace } from "./endpoints.js";
 import type { CatalogItem, FeeDetailRaw, FeesEstimateResult, ItemOffersPayload } from "./sp-api.js";
 
@@ -23,11 +23,25 @@ export function amazonObservation(
   else if (offers?.Summary.SalesRankings?.[0]) { obs.bsr = offers.Summary.SalesRankings[0].Rank; obs.bsrCategory = offers.Summary.SalesRankings[0].ProductCategoryId; }
   if (buyBox) obs.price = (buyBox.LandedPrice ?? buyBox.ListingPrice).Amount;
   if (landed.length) obs.lowestPrice = Math.min(...landed);
+  const images = amazonImages(catalog, mp.id);
+  if (images.length) obs.images = images;
   if (offers) {
     obs.offerCount = offers.Summary.TotalOfferCount;
     obs.amazonRetailOffer = offers.Offers.some((o) => o.SellerId === mp.retailSellerId);
   }
   return obs;
+}
+
+/** Catalog images of one marketplace: MAIN first, then the other variants in their order; one per variant (largest). */
+export function amazonImages(catalog: CatalogItem | null, marketplaceId: string): ProductImage[] {
+  const raw = catalog?.images?.find((i) => i.marketplaceId === marketplaceId)?.images ?? [];
+  const best = new Map<string, ProductImage>();
+  for (const i of raw) {
+    const prev = best.get(i.variant);
+    if (!prev || i.width * i.height > prev.width * prev.height) best.set(i.variant, { variant: i.variant, url: i.link, width: i.width, height: i.height });
+  }
+  const order = (v: string) => (v === "MAIN" ? "" : v);
+  return [...best.values()].sort((a, b) => order(a.variant).localeCompare(order(b.variant)));
 }
 
 const REFERRAL = "ReferralFee";

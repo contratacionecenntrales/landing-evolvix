@@ -3,7 +3,8 @@ import type { CandidateInput, GatekeeperResult, MarketplaceId } from "@evolvix/g
 import type { Briefing } from "@evolvix/jarvis";
 import type { FeeQuote, ListingRef, MarketObservation } from "@evolvix/marketplaces";
 import {
-  OPS_POLICY, type DetectedAlert, type LatestEvaluation, type OpsJobKind, type OpsRunStatus, type OpsStore, type StoredAlert,
+  OPS_POLICY, type DetectedAlert, type LatestEvaluation, type MarketStudyResult, type OpsJobKind, type OpsRunStatus, type OpsStore,
+  type StoredAlert, type StudyTarget,
 } from "@evolvix/ops";
 import type { EvaluationsRepo } from "./evaluations.js";
 
@@ -154,7 +155,93 @@ export class OpsRepo implements OpsStore {
     });
   }
 
+  async studyTargets(productIds?: string[]): Promise<StudyTarget[]> {
+    const products = await this.db.product.findMany({
+      where: {
+        stage: { notIn: [...OPS_POLICY.study.excludeStages] as PipelineStage[] },
+        ...(productIds ? { id: { in: productIds } } : {}),
+      },
+      select: { id: true, name: true, referenceAsin: true, listings: { where: { externalId: { not: null } }, select: { marketplace: true, externalId: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+    const out: StudyTarget[] = [];
+    for (const p of products) {
+      const amazon = p.listings.filter((l) => l.marketplace.startsWith("AMAZON_"))
+        .sort((a, b) => Number(b.marketplace === "AMAZON_US") - Number(a.marketplace === "AMAZON_US"));
+      const asin = p.referenceAsin ?? amazon[0]?.externalId ?? null;
+      if (asin) out.push({ productId: p.id, productName: p.name, asin });
+    }
+    return out;
+  }
+
+  async saveMarketStudy(runId: string, study: MarketStudyResult) {
+    return this.db.marketStudy.create({
+      data: {
+        productId: study.productId, opsRunId: runId, asin: study.asin, generatedAt: new Date(study.generatedAt), policyVersion: study.version,
+        evaluationId: study.evaluationId, listed: study.summary.listed, viable: study.summary.viable,
+        bestMarketplace: study.summary.best?.marketplace ?? null,
+        images: json(study.images), rows: json(study.rows), summary: json({ ...study.summary, modes: study.modes }),
+      },
+      select: { id: true },
+    });
+  }
+
   // ─── Screens ───────────────────────────────────────────────────────────────
+  /** Every product with its latest market study (null when it has none yet) — the /productos grid. */
+  async productsWithStudies() {
+    const products = await this.db.product.findMany({
+      where: { stage: { not: "ARCHIVED" } },
+      select: {
+        id: true, name: true, category: true, stage: true, primaryMarketplace: true, referenceAsin: true, projectId: true,
+        listings: { where: { externalId: { not: null }, marketplace: { in: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES"] } }, select: { marketplace: true, externalId: true } },
+        marketStudies: { orderBy: { generatedAt: "desc" }, take: 1 },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    return products.map((p) => {
+      const st = p.marketStudies[0];
+      const listingAsin = [...p.listings].sort((a, b) => Number(b.marketplace === "AMAZON_US") - Number(a.marketplace === "AMAZON_US"))[0]?.externalId ?? null;
+      return {
+        id: p.id, name: p.name, category: p.category, stage: p.stage, primaryMarketplace: p.primaryMarketplace, projectId: p.projectId,
+        asin: p.referenceAsin ?? listingAsin,
+        study: st ? {
+          id: st.id, asin: st.asin, generatedAt: st.generatedAt, listed: st.listed, viable: st.viable, bestMarketplace: st.bestMarketplace,
+          images: st.images as unknown as MarketStudyResult["images"], rows: st.rows as unknown as MarketStudyResult["rows"],
+          summary: st.summary as unknown as MarketStudyResult["summary"] & { modes: string[] },
+        } : null,
+      };
+    });
+  }
+
+  /** A product's latest market study and the dates of the previous ones. */
+  async productStudy(productId: string) {
+    const product = await this.db.product.findUnique({
+      where: { id: productId },
+      select: { id: true, name: true, category: true, stage: true, primaryMarketplace: true, referenceAsin: true, projectId: true,
+        listings: { where: { externalId: { not: null } }, select: { marketplace: true, externalId: true } } },
+    });
+    if (!product) return null;
+    const studies = await this.db.marketStudy.findMany({ where: { productId }, orderBy: { generatedAt: "desc" }, take: 10 });
+    const latest = studies[0];
+    const evaluation = await this.db.gatekeeperEvaluation.findFirst({ where: { productId }, orderBy: { evaluatedAt: "desc" }, select: { id: true, verdict: true, totalScore: true } });
+    const amazon = product.listings.filter((l) => l.marketplace.startsWith("AMAZON_"))
+      .sort((a, b) => Number(b.marketplace === "AMAZON_US") - Number(a.marketplace === "AMAZON_US"));
+    return {
+      product: { ...product, asin: product.referenceAsin ?? amazon[0]?.externalId ?? null },
+      evaluation: evaluation ? { id: evaluation.id, verdict: evaluation.verdict, totalScore: Number(evaluation.totalScore) } : null,
+      study: latest ? {
+        id: latest.id, asin: latest.asin, generatedAt: latest.generatedAt, policyVersion: latest.policyVersion, evaluationId: latest.evaluationId,
+        images: latest.images as unknown as MarketStudyResult["images"], rows: latest.rows as unknown as MarketStudyResult["rows"],
+        summary: latest.summary as unknown as MarketStudyResult["summary"] & { modes: string[] },
+      } : null,
+      history: studies.map((s) => ({ id: s.id, generatedAt: s.generatedAt, listed: s.listed, viable: s.viable, bestMarketplace: s.bestMarketplace })),
+    };
+  }
+
+  async setReferenceAsin(productId: string, asin: string | null) {
+    return this.db.product.update({ where: { id: productId }, data: { referenceAsin: asin }, select: { id: true, referenceAsin: true } });
+  }
+
   alerts(filter: { status?: AlertStatus[]; limit?: number } = {}) {
     return this.db.alert.findMany({
       where: filter.status ? { status: { in: filter.status } } : {},
