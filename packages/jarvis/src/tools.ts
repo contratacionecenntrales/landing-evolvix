@@ -140,12 +140,16 @@ export const remember = tool({
 
 export const dailyBriefing = tool({
   name: "daily_briefing",
-  description: "Briefing ejecutivo del día: oportunidades activas, alertas (knockouts, erosión de margen, margen al límite, datos incompletos, agentes fallidos) y siguientes pasos por responsable.",
+  description: "Briefing ejecutivo del día: oportunidades activas, alertas del pipeline (knockouts, erosión de margen, margen al límite, datos incompletos, agentes fallidos), alertas de mercado activas de los marketplaces (Amazon Retail, precio por debajo, subida de tarifas…) y siguientes pasos por responsable.",
   input: z.object({}),
   async run(_i, env) {
     const since = new Date(env.asOf.getTime() - env.policy.briefing.failedRunsWindowHours * 3_600_000);
-    const [products, runs] = await Promise.all([env.data.pipeline(), env.data.recentRuns(since)]);
-    return buildBriefing(products, runs, env.asOf, env.gatekeeper, env.policy);
+    const [products, runs, market] = await Promise.all([
+      env.data.pipeline(), env.data.recentRuns(since), env.data.marketAlerts ? env.data.marketAlerts() : Promise.resolve([]),
+    ]);
+    const rank = { CRITICAL: 0, WARNING: 1, INFO: 2 } as const;
+    const marketAlerts = [...market].sort((a, b) => rank[a.severity] - rank[b.severity] || b.lastSeenAt.localeCompare(a.lastSeenAt)).slice(0, 10);
+    return { ...buildBriefing(products, runs, env.asOf, env.gatekeeper, env.policy), marketAlerts };
   },
 });
 

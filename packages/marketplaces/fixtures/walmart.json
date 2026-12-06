@@ -1,0 +1,91 @@
+{
+ "note": "SANDBOX: respuestas con la forma de la API oficial (no son datos reales)",
+ "recordings": [
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "marketplace.walmartapis.com",
+   "path": "/v3/token",
+   "status": 200,
+   "body": {
+    "access_token": "eyJ.SANDBOX.TOKEN",
+    "token_type": "Bearer",
+    "expires_in": 900
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "marketplace.walmartapis.com",
+   "path": "/v3/items/walmart/search",
+   "query": {
+    "query": "Collapsible Silicone Food Storage Containers (4-pack)"
+   },
+   "status": 200,
+   "body": {
+    "items": [
+     {
+      "itemId": "5381927460",
+      "title": "Kitchtic Collapsible Silicone Food Storage Containers, 4 Pack",
+      "brand": "Kitchtic",
+      "price": {
+       "amount": 23.47,
+       "currencyUnit": "USD"
+      },
+      "customerRating": "4.5",
+      "reviewsCount": 1284,
+      "offerCount": 3
+     },
+     {
+      "itemId": "2916403318",
+      "title": "Mainstays Silicone Collapsible Containers, 3 Count",
+      "brand": "Mainstays",
+      "price": {
+       "amount": 14.97,
+       "currencyUnit": "USD"
+      },
+      "customerRating": "4.2",
+      "reviewsCount": 412,
+      "offerCount": 1
+     },
+     {
+      "itemId": "4407718251",
+      "title": "Stuff4Kitchen Silicone Lunch Containers 4 Pack",
+      "brand": "Stuff4Kitchen",
+      "price": {
+       "amount": 26.99,
+       "currencyUnit": "USD"
+      },
+      "customerRating": "4.6",
+      "reviewsCount": 877,
+      "offerCount": 2
+     },
+     {
+      "itemId": "1873029954",
+      "title": "Collapsible Food Storage Set, 4 Piece",
+      "brand": "Generic",
+      "price": {
+       "amount": 19.88,
+       "currencyUnit": "USD"
+      },
+      "customerRating": "4.0",
+      "reviewsCount": 96,
+      "offerCount": 4
+     },
+     {
+      "itemId": "6620183375",
+      "title": "Silicone Meal Prep Containers with Vented Lids",
+      "brand": "Generic",
+      "price": {
+       "amount": 29.99,
+       "currencyUnit": "USD"
+      },
+      "customerRating": "4.3",
+      "reviewsCount": 233,
+      "offerCount": 1
+     }
+    ]
+   }
+  }
+ ]
+}

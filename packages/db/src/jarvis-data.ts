@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { keywordInsightsFromRows, type AgentContext } from "@evolvix/agents";
 import type { CandidateInput, GatekeeperResult, MarketplaceId } from "@evolvix/gatekeeper";
-import { summarizeEvaluation, type DecisionType, type JarvisData, type PipelineProduct, type RecentRun } from "@evolvix/jarvis";
+import { summarizeEvaluation, type DecisionType, type JarvisData, type PipelineProduct, type RecentRun, type MarketAlert } from "@evolvix/jarvis";
 import type { DatasetsRepo } from "./datasets.js";
 import type { ActiveRows, ImportsRepo } from "./imports.js";
 
@@ -78,6 +78,20 @@ export class JarvisDataRepo implements JarvisData {
       runId: r.id, agent: r.agent, status: r.status, task: r.task, startedAt: r.startedAt.toISOString(),
       productName: r.product?.name ?? null, error: r.error,
       recommendation: ((r.output as { recommendation?: string } | null)?.recommendation) ?? null,
+    }));
+  }
+
+  async marketAlerts(): Promise<MarketAlert[]> {
+    const rows = await this.db.alert.findMany({
+      where: { status: { in: ["OPEN", "ACKNOWLEDGED"] } },
+      orderBy: [{ severity: "asc" }, { lastSeenAt: "desc" }],
+      take: 50,
+      include: { product: { select: { name: true } } },
+    });
+    return rows.map((a) => ({
+      id: a.id, severity: a.severity, kind: a.kind, status: a.status as "OPEN" | "ACKNOWLEDGED", title: a.title, body: a.body,
+      productId: a.productId, productName: a.product.name, marketplace: (a.marketplace as MarketplaceId | null) ?? null,
+      lastSeenAt: a.lastSeenAt.toISOString(),
     }));
   }
 }

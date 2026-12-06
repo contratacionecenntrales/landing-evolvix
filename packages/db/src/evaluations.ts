@@ -14,20 +14,22 @@ export interface SaveEvaluationInput {
   /** Re-evaluate an existing product instead of creating one. */
   productId?: string;
   triggeredBy?: string;
+  /** Re-evaluation (e.g. fresh fees): do not move the product through the pipeline. */
+  keepStage?: boolean;
 }
 
 export class EvaluationsRepo {
   constructor(private readonly db: PrismaClient) {}
 
   /** Persist the full auditable evaluation (input snapshot, result, per-metric rows). */
-  save({ input, result, projectId, productId, triggeredBy }: SaveEvaluationInput) {
+  save({ input, result, projectId, productId, triggeredBy, keepStage }: SaveEvaluationInput) {
     const p = input.product;
     return this.db.$transaction(async (tx) => {
       const productData = {
         name: p.name, category: p.category, primaryMarketplace: input.primaryMarketplace,
         lengthCm: p.dimensions.lengthCm, widthCm: p.dimensions.widthCm, heightCm: p.dimensions.heightCm,
         weightKg: p.dimensions.weightKg, attributes: p.attributes as unknown as Prisma.InputJsonValue,
-        stage: STAGE_BY_VERDICT[result.verdict],
+        ...(keepStage && productId ? {} : { stage: STAGE_BY_VERDICT[result.verdict] }),
       };
       const product = productId
         ? await tx.product.update({ where: { id: productId }, data: productData })

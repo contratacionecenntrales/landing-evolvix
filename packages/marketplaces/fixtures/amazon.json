@@ -1,0 +1,1820 @@
+{
+ "note": "SANDBOX: respuestas con la forma de la API oficial (no son datos reales)",
+ "recordings": [
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.amazon.com",
+   "path": "/auth/o2/token",
+   "status": 200,
+   "body": {
+    "access_token": "Atza|SANDBOX-ACCESS-TOKEN",
+    "refresh_token": "Atzr|SANDBOX",
+    "token_type": "bearer",
+    "expires_in": 3600
+   }
+  },
+  {
+   "recordedAt": "2026-12-05T06:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items/B0C7K2M4QX",
+   "query": {
+    "marketplaceIds": "ATVPDKIKX0DER"
+   },
+   "status": 200,
+   "body": {
+    "asin": "B0C7K2M4QX",
+    "summaries": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "brand": "Kitchtic",
+      "itemName": "Kitchtic Collapsible Silicone Food Storage Containers with Lids, 4 Pack"
+     }
+    ],
+    "salesRanks": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "classificationRanks": [
+       {
+        "classificationId": "3743561",
+        "title": "Food Storage Sets",
+        "rank": 37
+       }
+      ],
+      "displayGroupRanks": [
+       {
+        "websiteDisplayGroup": "home_garden_display_on_website",
+        "title": "Home & Kitchen",
+        "rank": 2841
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "recordedAt": "2026-12-06T06:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items/B0C7K2M4QX",
+   "query": {
+    "marketplaceIds": "ATVPDKIKX0DER"
+   },
+   "status": 200,
+   "body": {
+    "asin": "B0C7K2M4QX",
+    "summaries": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "brand": "Kitchtic",
+      "itemName": "Kitchtic Collapsible Silicone Food Storage Containers with Lids, 4 Pack"
+     }
+    ],
+    "salesRanks": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "classificationRanks": [
+       {
+        "classificationId": "3743561",
+        "title": "Food Storage Sets",
+        "rank": 52
+       }
+      ],
+      "displayGroupRanks": [
+       {
+        "websiteDisplayGroup": "home_garden_display_on_website",
+        "title": "Home & Kitchen",
+        "rank": 4120
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "recordedAt": "2026-12-05T06:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/pricing/v0/items/B0C7K2M4QX/offers",
+   "query": {
+    "MarketplaceId": "ATVPDKIKX0DER",
+    "ItemCondition": "New"
+   },
+   "status": 200,
+   "body": {
+    "payload": {
+     "ASIN": "B0C7K2M4QX",
+     "status": "Success",
+     "ItemCondition": "New",
+     "MarketplaceID": "ATVPDKIKX0DER",
+     "Summary": {
+      "TotalOfferCount": 6,
+      "NumberOfOffers": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "OfferCount": 6
+       }
+      ],
+      "LowestPrices": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 22.49
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 22.49
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ],
+      "BuyBoxPrices": [
+       {
+        "condition": "New",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 23.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 23.99
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ]
+     },
+     "Offers": [
+      {
+       "SellerId": "A2KX8EVX3QW1Q7",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 23.99
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": true,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A1M0D8ZK2VN5PB",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 22.49
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A3QW7L9TRB2XUE",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 24.49
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-06T06:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/pricing/v0/items/B0C7K2M4QX/offers",
+   "query": {
+    "MarketplaceId": "ATVPDKIKX0DER",
+    "ItemCondition": "New"
+   },
+   "status": 200,
+   "body": {
+    "payload": {
+     "ASIN": "B0C7K2M4QX",
+     "status": "Success",
+     "ItemCondition": "New",
+     "MarketplaceID": "ATVPDKIKX0DER",
+     "Summary": {
+      "TotalOfferCount": 9,
+      "NumberOfOffers": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "OfferCount": 9
+       }
+      ],
+      "LowestPrices": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 19.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 19.99
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ],
+      "BuyBoxPrices": [
+       {
+        "condition": "New",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 20.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 20.99
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ]
+     },
+     "Offers": [
+      {
+       "SellerId": "A1M0D8ZK2VN5PB",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 20.99
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": true,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A2KX8EVX3QW1Q7",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 21.49
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A1Z9SX4YH6CRDM",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 19.99
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/fees/v0/items/B0C7K2M4QX/feesEstimate",
+   "bodyIncludes": "\"MarketplaceId\":\"ATVPDKIKX0DER\"",
+   "status": 200,
+   "body": {
+    "payload": {
+     "FeesEstimateResult": {
+      "Status": "Success",
+      "FeesEstimateIdentifier": {
+       "MarketplaceId": "ATVPDKIKX0DER",
+       "IdType": "ASIN",
+       "IdValue": "B0C7K2M4QX",
+       "IsAmazonFulfilled": true,
+       "SellerInputIdentifier": "evolvix"
+      },
+      "FeesEstimate": {
+       "TimeOfFeesEstimation": "2026-12-01T00:00:00Z",
+       "TotalFeesEstimate": {
+        "CurrencyCode": "USD",
+        "Amount": 9.06
+       },
+       "FeeDetailList": [
+        {
+         "FeeType": "ReferralFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 3.75
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 3.75
+         }
+        },
+        {
+         "FeeType": "VariableClosingFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "PerItemFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "FBAFees",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 5.31
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 5.31
+         },
+         "IncludedFeeDetailList": [
+          {
+           "FeeType": "FBAPerUnitFulfillmentFee",
+           "FeeAmount": {
+            "CurrencyCode": "USD",
+            "Amount": 5.31
+           },
+           "FinalFee": {
+            "CurrencyCode": "USD",
+            "Amount": 5.31
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "Error": null
+     }
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items/B0CN7T5VXD",
+   "query": {
+    "marketplaceIds": "ATVPDKIKX0DER"
+   },
+   "status": 200,
+   "body": {
+    "asin": "B0CN7T5VXD",
+    "summaries": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "brand": "Coolvane",
+      "itemName": "Coolvane Bladeless Neck Fan, Rechargeable 4000mAh, 3 Speeds"
+     }
+    ],
+    "salesRanks": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "classificationRanks": [
+       {
+        "classificationId": "3737671",
+        "title": "Neck Fans",
+        "rank": 12
+       }
+      ],
+      "displayGroupRanks": [
+       {
+        "websiteDisplayGroup": "home_garden_display_on_website",
+        "title": "Home & Kitchen",
+        "rank": 1920
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/pricing/v0/items/B0CN7T5VXD/offers",
+   "query": {
+    "MarketplaceId": "ATVPDKIKX0DER",
+    "ItemCondition": "New"
+   },
+   "status": 200,
+   "body": {
+    "payload": {
+     "ASIN": "B0CN7T5VXD",
+     "status": "Success",
+     "ItemCondition": "New",
+     "MarketplaceID": "ATVPDKIKX0DER",
+     "Summary": {
+      "TotalOfferCount": 11,
+      "NumberOfOffers": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "OfferCount": 11
+       }
+      ],
+      "LowestPrices": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 26.49
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 26.49
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ],
+      "BuyBoxPrices": [
+       {
+        "condition": "New",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 27.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 27.99
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ]
+     },
+     "Offers": [
+      {
+       "SellerId": "A3PZ1YV2XJ9K4M",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 27.99
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": true,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A2B4C6D8E1F3G5",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 26.49
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/fees/v0/items/B0CN7T5VXD/feesEstimate",
+   "bodyIncludes": "\"MarketplaceId\":\"ATVPDKIKX0DER\"",
+   "status": 200,
+   "body": {
+    "payload": {
+     "FeesEstimateResult": {
+      "Status": "Success",
+      "FeesEstimateIdentifier": {
+       "MarketplaceId": "ATVPDKIKX0DER",
+       "IdType": "ASIN",
+       "IdValue": "B0CN7T5VXD",
+       "IsAmazonFulfilled": true,
+       "SellerInputIdentifier": "evolvix"
+      },
+      "FeesEstimate": {
+       "TimeOfFeesEstimation": "2026-12-01T00:00:00Z",
+       "TotalFeesEstimate": {
+        "CurrencyCode": "USD",
+        "Amount": 10.12
+       },
+       "FeeDetailList": [
+        {
+         "FeeType": "ReferralFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 4.5
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 4.5
+         }
+        },
+        {
+         "FeeType": "VariableClosingFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "PerItemFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "FBAFees",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 5.62
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 5.62
+         },
+         "IncludedFeeDetailList": [
+          {
+           "FeeType": "FBAPerUnitFulfillmentFee",
+           "FeeAmount": {
+            "CurrencyCode": "USD",
+            "Amount": 5.62
+           },
+           "FinalFee": {
+            "CurrencyCode": "USD",
+            "Amount": 5.62
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "Error": null
+     }
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items/B0BZ3QK8RM",
+   "query": {
+    "marketplaceIds": "ATVPDKIKX0DER"
+   },
+   "status": 200,
+   "body": {
+    "asin": "B0BZ3QK8RM",
+    "summaries": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "brand": "Sitwell",
+      "itemName": "Sitwell Ergonomic Mesh Office Chair, High Back with Lumbar Support"
+     }
+    ],
+    "salesRanks": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "classificationRanks": [
+       {
+        "classificationId": "1069242",
+        "title": "Home Office Desk Chairs",
+        "rank": 88
+       }
+      ],
+      "displayGroupRanks": [
+       {
+        "websiteDisplayGroup": "office_product_display_on_website",
+        "title": "Office Products",
+        "rank": 5310
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/pricing/v0/items/B0BZ3QK8RM/offers",
+   "query": {
+    "MarketplaceId": "ATVPDKIKX0DER",
+    "ItemCondition": "New"
+   },
+   "status": 200,
+   "body": {
+    "payload": {
+     "ASIN": "B0BZ3QK8RM",
+     "status": "Success",
+     "ItemCondition": "New",
+     "MarketplaceID": "ATVPDKIKX0DER",
+     "Summary": {
+      "TotalOfferCount": 4,
+      "NumberOfOffers": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "OfferCount": 4
+       }
+      ],
+      "LowestPrices": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 149.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 149.99
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ],
+      "BuyBoxPrices": [
+       {
+        "condition": "New",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 159.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 159.99
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ]
+     },
+     "Offers": [
+      {
+       "SellerId": "A9SITWELL0001",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 159.99
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": true,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A7OFFICE22B9X",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 149.99
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": false
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/fees/v0/items/B0BZ3QK8RM/feesEstimate",
+   "bodyIncludes": "\"MarketplaceId\":\"ATVPDKIKX0DER\"",
+   "status": 200,
+   "body": {
+    "payload": {
+     "FeesEstimateResult": {
+      "Status": "Success",
+      "FeesEstimateIdentifier": {
+       "MarketplaceId": "ATVPDKIKX0DER",
+       "IdType": "ASIN",
+       "IdValue": "B0BZ3QK8RM",
+       "IsAmazonFulfilled": true,
+       "SellerInputIdentifier": "evolvix"
+      },
+      "FeesEstimate": {
+       "TimeOfFeesEstimation": "2026-12-01T00:00:00Z",
+       "TotalFeesEstimate": {
+        "CurrencyCode": "USD",
+        "Amount": 70.35
+       },
+       "FeeDetailList": [
+        {
+         "FeeType": "ReferralFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 22.5
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 22.5
+         }
+        },
+        {
+         "FeeType": "VariableClosingFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "PerItemFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "FBAFees",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 47.85
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 47.85
+         },
+         "IncludedFeeDetailList": [
+          {
+           "FeeType": "FBAPerUnitFulfillmentFee",
+           "FeeAmount": {
+            "CurrencyCode": "USD",
+            "Amount": 47.85
+           },
+           "FinalFee": {
+            "CurrencyCode": "USD",
+            "Amount": 47.85
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "Error": null
+     }
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/catalog/2022-04-01/items/B0D2W4H6PJ",
+   "query": {
+    "marketplaceIds": "ATVPDKIKX0DER"
+   },
+   "status": 200,
+   "body": {
+    "asin": "B0D2W4H6PJ",
+    "summaries": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "brand": "Vitalnest",
+      "itemName": "Vitalnest Magnesium Glycinate Gummies, 60 Count"
+     }
+    ],
+    "salesRanks": [
+     {
+      "marketplaceId": "ATVPDKIKX0DER",
+      "classificationRanks": [
+       {
+        "classificationId": "6939071",
+        "title": "Magnesium Mineral Supplements",
+        "rank": 19
+       }
+      ],
+      "displayGroupRanks": [
+       {
+        "websiteDisplayGroup": "hpc_display_on_website",
+        "title": "Health & Household",
+        "rank": 860
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "recordedAt": "2026-12-05T06:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/pricing/v0/items/B0D2W4H6PJ/offers",
+   "query": {
+    "MarketplaceId": "ATVPDKIKX0DER",
+    "ItemCondition": "New"
+   },
+   "status": 200,
+   "body": {
+    "payload": {
+     "ASIN": "B0D2W4H6PJ",
+     "status": "Success",
+     "ItemCondition": "New",
+     "MarketplaceID": "ATVPDKIKX0DER",
+     "Summary": {
+      "TotalOfferCount": 3,
+      "NumberOfOffers": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "OfferCount": 3
+       }
+      ],
+      "LowestPrices": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 20.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 20.99
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ],
+      "BuyBoxPrices": [
+       {
+        "condition": "New",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 21.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 21.99
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ]
+     },
+     "Offers": [
+      {
+       "SellerId": "A4VITALNEST01",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 21.99
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": true,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A8GENERIC77QZ",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 20.99
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-06T06:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/pricing/v0/items/B0D2W4H6PJ/offers",
+   "query": {
+    "MarketplaceId": "ATVPDKIKX0DER",
+    "ItemCondition": "New"
+   },
+   "status": 200,
+   "body": {
+    "payload": {
+     "ASIN": "B0D2W4H6PJ",
+     "status": "Success",
+     "ItemCondition": "New",
+     "MarketplaceID": "ATVPDKIKX0DER",
+     "Summary": {
+      "TotalOfferCount": 4,
+      "NumberOfOffers": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "OfferCount": 3
+       }
+      ],
+      "LowestPrices": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 20.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 20.99
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ],
+      "BuyBoxPrices": [
+       {
+        "condition": "New",
+        "LandedPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 21.49
+        },
+        "ListingPrice": {
+         "CurrencyCode": "USD",
+         "Amount": 21.49
+        },
+        "Shipping": {
+         "CurrencyCode": "USD",
+         "Amount": 0
+        }
+       }
+      ]
+     },
+     "Offers": [
+      {
+       "SellerId": "ATVPDKIKX0DER",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 21.49
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": true,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A4VITALNEST01",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 21.99
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A8GENERIC77QZ",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "USD",
+        "Amount": 20.99
+       },
+       "Shipping": {
+        "CurrencyCode": "USD",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "sellingpartnerapi-na.amazon.com",
+   "path": "/products/fees/v0/items/B0D2W4H6PJ/feesEstimate",
+   "bodyIncludes": "\"MarketplaceId\":\"ATVPDKIKX0DER\"",
+   "status": 200,
+   "body": {
+    "payload": {
+     "FeesEstimateResult": {
+      "Status": "Success",
+      "FeesEstimateIdentifier": {
+       "MarketplaceId": "ATVPDKIKX0DER",
+       "IdType": "ASIN",
+       "IdValue": "B0D2W4H6PJ",
+       "IsAmazonFulfilled": true,
+       "SellerInputIdentifier": "evolvix"
+      },
+      "FeesEstimate": {
+       "TimeOfFeesEstimation": "2026-12-01T00:00:00Z",
+       "TotalFeesEstimate": {
+        "CurrencyCode": "USD",
+        "Amount": 7.22
+       },
+       "FeeDetailList": [
+        {
+         "FeeType": "ReferralFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 3.45
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 3.45
+         }
+        },
+        {
+         "FeeType": "VariableClosingFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "PerItemFee",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "FBAFees",
+         "FeeAmount": {
+          "CurrencyCode": "USD",
+          "Amount": 3.77
+         },
+         "FeePromotion": {
+          "CurrencyCode": "USD",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "USD",
+          "Amount": 3.77
+         },
+         "IncludedFeeDetailList": [
+          {
+           "FeeType": "FBAPerUnitFulfillmentFee",
+           "FeeAmount": {
+            "CurrencyCode": "USD",
+            "Amount": 3.77
+           },
+           "FinalFee": {
+            "CurrencyCode": "USD",
+            "Amount": 3.77
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "Error": null
+     }
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-eu.amazon.com",
+   "path": "/catalog/2022-04-01/items/B0C7K2M4QX",
+   "query": {
+    "marketplaceIds": "A1PA6795UKMFR9"
+   },
+   "status": 200,
+   "body": {
+    "asin": "B0C7K2M4QX",
+    "summaries": [
+     {
+      "marketplaceId": "A1PA6795UKMFR9",
+      "brand": "Kitchtic",
+      "itemName": "Kitchtic Faltbare Silikon-Frischhaltedosen mit Deckel, 4er Set"
+     }
+    ],
+    "salesRanks": [
+     {
+      "marketplaceId": "A1PA6795UKMFR9",
+      "classificationRanks": [
+       {
+        "classificationId": "3169321",
+        "title": "Frischhaltedosen",
+        "rank": 21
+       }
+      ],
+      "displayGroupRanks": [
+       {
+        "websiteDisplayGroup": "kitchen_display_on_website",
+        "title": "Küche, Haushalt & Wohnen",
+        "rank": 1240
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-eu.amazon.com",
+   "path": "/products/pricing/v0/items/B0C7K2M4QX/offers",
+   "query": {
+    "MarketplaceId": "A1PA6795UKMFR9",
+    "ItemCondition": "New"
+   },
+   "status": 200,
+   "body": {
+    "payload": {
+     "ASIN": "B0C7K2M4QX",
+     "status": "Success",
+     "ItemCondition": "New",
+     "MarketplaceID": "A1PA6795UKMFR9",
+     "Summary": {
+      "TotalOfferCount": 5,
+      "NumberOfOffers": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "OfferCount": 5
+       }
+      ],
+      "LowestPrices": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "LandedPrice": {
+         "CurrencyCode": "EUR",
+         "Amount": 24.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "EUR",
+         "Amount": 24.99
+        },
+        "Shipping": {
+         "CurrencyCode": "EUR",
+         "Amount": 0
+        }
+       }
+      ],
+      "BuyBoxPrices": [
+       {
+        "condition": "New",
+        "LandedPrice": {
+         "CurrencyCode": "EUR",
+         "Amount": 25.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "EUR",
+         "Amount": 25.99
+        },
+        "Shipping": {
+         "CurrencyCode": "EUR",
+         "Amount": 0
+        }
+       }
+      ]
+     },
+     "Offers": [
+      {
+       "SellerId": "A1EUSELLER0DE",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "EUR",
+        "Amount": 25.99
+       },
+       "Shipping": {
+        "CurrencyCode": "EUR",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": true,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A2EUSELLER1DE",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "EUR",
+        "Amount": 24.99
+       },
+       "Shipping": {
+        "CurrencyCode": "EUR",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "sellingpartnerapi-eu.amazon.com",
+   "path": "/products/fees/v0/items/B0C7K2M4QX/feesEstimate",
+   "bodyIncludes": "\"MarketplaceId\":\"A1PA6795UKMFR9\"",
+   "status": 200,
+   "body": {
+    "payload": {
+     "FeesEstimateResult": {
+      "Status": "Success",
+      "FeesEstimateIdentifier": {
+       "MarketplaceId": "A1PA6795UKMFR9",
+       "IdType": "ASIN",
+       "IdValue": "B0C7K2M4QX",
+       "IsAmazonFulfilled": true,
+       "SellerInputIdentifier": "evolvix"
+      },
+      "FeesEstimate": {
+       "TimeOfFeesEstimation": "2026-12-01T00:00:00Z",
+       "TotalFeesEstimate": {
+        "CurrencyCode": "EUR",
+        "Amount": 7.74
+       },
+       "FeeDetailList": [
+        {
+         "FeeType": "ReferralFee",
+         "FeeAmount": {
+          "CurrencyCode": "EUR",
+          "Amount": 4.05
+         },
+         "FeePromotion": {
+          "CurrencyCode": "EUR",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "EUR",
+          "Amount": 4.05
+         }
+        },
+        {
+         "FeeType": "VariableClosingFee",
+         "FeeAmount": {
+          "CurrencyCode": "EUR",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "EUR",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "EUR",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "PerItemFee",
+         "FeeAmount": {
+          "CurrencyCode": "EUR",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "EUR",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "EUR",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "FBAFees",
+         "FeeAmount": {
+          "CurrencyCode": "EUR",
+          "Amount": 3.69
+         },
+         "FeePromotion": {
+          "CurrencyCode": "EUR",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "EUR",
+          "Amount": 3.69
+         },
+         "IncludedFeeDetailList": [
+          {
+           "FeeType": "FBAPerUnitFulfillmentFee",
+           "FeeAmount": {
+            "CurrencyCode": "EUR",
+            "Amount": 3.69
+           },
+           "FinalFee": {
+            "CurrencyCode": "EUR",
+            "Amount": 3.69
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "Error": null
+     }
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-eu.amazon.com",
+   "path": "/catalog/2022-04-01/items/B0C7K2M4QX",
+   "query": {
+    "marketplaceIds": "A1F83G8C2ARO7P"
+   },
+   "status": 200,
+   "body": {
+    "asin": "B0C7K2M4QX",
+    "summaries": [
+     {
+      "marketplaceId": "A1F83G8C2ARO7P",
+      "brand": "Kitchtic",
+      "itemName": "Kitchtic Collapsible Silicone Food Storage Containers, 4 Pack"
+     }
+    ],
+    "salesRanks": [
+     {
+      "marketplaceId": "A1F83G8C2ARO7P",
+      "classificationRanks": [
+       {
+        "classificationId": "3147471",
+        "title": "Food Storage Containers",
+        "rank": 15
+       }
+      ],
+      "displayGroupRanks": [
+       {
+        "websiteDisplayGroup": "kitchen_display_on_website",
+        "title": "Home & Kitchen",
+        "rank": 980
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "sellingpartnerapi-eu.amazon.com",
+   "path": "/products/pricing/v0/items/B0C7K2M4QX/offers",
+   "query": {
+    "MarketplaceId": "A1F83G8C2ARO7P",
+    "ItemCondition": "New"
+   },
+   "status": 200,
+   "body": {
+    "payload": {
+     "ASIN": "B0C7K2M4QX",
+     "status": "Success",
+     "ItemCondition": "New",
+     "MarketplaceID": "A1F83G8C2ARO7P",
+     "Summary": {
+      "TotalOfferCount": 4,
+      "NumberOfOffers": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "OfferCount": 4
+       }
+      ],
+      "LowestPrices": [
+       {
+        "condition": "new",
+        "fulfillmentChannel": "Amazon",
+        "LandedPrice": {
+         "CurrencyCode": "GBP",
+         "Amount": 20.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "GBP",
+         "Amount": 20.99
+        },
+        "Shipping": {
+         "CurrencyCode": "GBP",
+         "Amount": 0
+        }
+       }
+      ],
+      "BuyBoxPrices": [
+       {
+        "condition": "New",
+        "LandedPrice": {
+         "CurrencyCode": "GBP",
+         "Amount": 21.99
+        },
+        "ListingPrice": {
+         "CurrencyCode": "GBP",
+         "Amount": 21.99
+        },
+        "Shipping": {
+         "CurrencyCode": "GBP",
+         "Amount": 0
+        }
+       }
+      ]
+     },
+     "Offers": [
+      {
+       "SellerId": "A1UKSELLER0UK",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "GBP",
+        "Amount": 21.99
+       },
+       "Shipping": {
+        "CurrencyCode": "GBP",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": true,
+       "IsFulfilledByAmazon": true
+      },
+      {
+       "SellerId": "A2UKSELLER1UK",
+       "SubCondition": "new",
+       "ListingPrice": {
+        "CurrencyCode": "GBP",
+        "Amount": 20.99
+       },
+       "Shipping": {
+        "CurrencyCode": "GBP",
+        "Amount": 0
+       },
+       "IsBuyBoxWinner": false,
+       "IsFulfilledByAmazon": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-05T06:00:00Z",
+   "method": "POST",
+   "host": "sellingpartnerapi-eu.amazon.com",
+   "path": "/products/fees/v0/items/B0C7K2M4QX/feesEstimate",
+   "bodyIncludes": "\"MarketplaceId\":\"A1F83G8C2ARO7P\"",
+   "status": 200,
+   "body": {
+    "payload": {
+     "FeesEstimateResult": {
+      "Status": "Success",
+      "FeesEstimateIdentifier": {
+       "MarketplaceId": "A1F83G8C2ARO7P",
+       "IdType": "ASIN",
+       "IdValue": "B0C7K2M4QX",
+       "IsAmazonFulfilled": true,
+       "SellerInputIdentifier": "evolvix"
+      },
+      "FeesEstimate": {
+       "TimeOfFeesEstimation": "2026-12-01T00:00:00Z",
+       "TotalFeesEstimate": {
+        "CurrencyCode": "GBP",
+        "Amount": 6.53
+       },
+       "FeeDetailList": [
+        {
+         "FeeType": "ReferralFee",
+         "FeeAmount": {
+          "CurrencyCode": "GBP",
+          "Amount": 3.45
+         },
+         "FeePromotion": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "GBP",
+          "Amount": 3.45
+         }
+        },
+        {
+         "FeeType": "VariableClosingFee",
+         "FeeAmount": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "PerItemFee",
+         "FeeAmount": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "FBAFees",
+         "FeeAmount": {
+          "CurrencyCode": "GBP",
+          "Amount": 3.08
+         },
+         "FeePromotion": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "GBP",
+          "Amount": 3.08
+         },
+         "IncludedFeeDetailList": [
+          {
+           "FeeType": "FBAPerUnitFulfillmentFee",
+           "FeeAmount": {
+            "CurrencyCode": "GBP",
+            "Amount": 3.08
+           },
+           "FinalFee": {
+            "CurrencyCode": "GBP",
+            "Amount": 3.08
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "Error": null
+     }
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-06T06:00:00Z",
+   "method": "POST",
+   "host": "sellingpartnerapi-eu.amazon.com",
+   "path": "/products/fees/v0/items/B0C7K2M4QX/feesEstimate",
+   "bodyIncludes": "\"MarketplaceId\":\"A1F83G8C2ARO7P\"",
+   "status": 200,
+   "body": {
+    "payload": {
+     "FeesEstimateResult": {
+      "Status": "Success",
+      "FeesEstimateIdentifier": {
+       "MarketplaceId": "A1F83G8C2ARO7P",
+       "IdType": "ASIN",
+       "IdValue": "B0C7K2M4QX",
+       "IsAmazonFulfilled": true,
+       "SellerInputIdentifier": "evolvix"
+      },
+      "FeesEstimate": {
+       "TimeOfFeesEstimation": "2026-12-06T06:00:00Z",
+       "TotalFeesEstimate": {
+        "CurrencyCode": "GBP",
+        "Amount": 6.86
+       },
+       "FeeDetailList": [
+        {
+         "FeeType": "ReferralFee",
+         "FeeAmount": {
+          "CurrencyCode": "GBP",
+          "Amount": 3.45
+         },
+         "FeePromotion": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "GBP",
+          "Amount": 3.45
+         }
+        },
+        {
+         "FeeType": "VariableClosingFee",
+         "FeeAmount": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "PerItemFee",
+         "FeeAmount": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FeePromotion": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         }
+        },
+        {
+         "FeeType": "FBAFees",
+         "FeeAmount": {
+          "CurrencyCode": "GBP",
+          "Amount": 3.41
+         },
+         "FeePromotion": {
+          "CurrencyCode": "GBP",
+          "Amount": 0
+         },
+         "FinalFee": {
+          "CurrencyCode": "GBP",
+          "Amount": 3.41
+         },
+         "IncludedFeeDetailList": [
+          {
+           "FeeType": "FBAPerUnitFulfillmentFee",
+           "FeeAmount": {
+            "CurrencyCode": "GBP",
+            "Amount": 3.41
+           },
+           "FinalFee": {
+            "CurrencyCode": "GBP",
+            "Amount": 3.41
+           }
+          }
+         ]
+        }
+       ]
+      },
+      "Error": null
+     }
+    }
+   }
+  }
+ ]
+}

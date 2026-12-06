@@ -1,6 +1,6 @@
 import type { Currency, FxRates, MarketEconomicsInput, MarketplaceId, ProductSpec, SourcingInput } from "../types.js";
-import { MARKETPLACE_PROFILES } from "./fee-schedules/marketplaces.js";
-import { AMAZON_US_STORAGE_PER_CUFT_MONTH, estimateAmazonUsFbaFee } from "./fee-schedules/amazon-us-fba.js";
+import { FEE_SCHEDULE_AS_OF, MARKETPLACE_PROFILES } from "./fee-schedules/marketplaces.js";
+import { AMAZON_US_FBA_AS_OF, AMAZON_US_STORAGE_PER_CUFT_MONTH, estimateAmazonUsFbaFee } from "./fee-schedules/amazon-us-fba.js";
 import { computeLandedCost, type LandedCost } from "./landed-cost.js";
 import { volumeCubicFeet } from "./units.js";
 
@@ -26,6 +26,8 @@ export interface UnitEconomics {
   digitalServicesFee: number;
   fulfillmentFee: number;
   fulfillmentFeeEstimated: boolean;
+  /** Provenance of each fee actually used: the caller's source, "input", a schedule or "missing". */
+  feeSources: { referral: string; fulfillment: string };
   storageCost: number;
   affiliateCost: number;
   /** Expected cost of returns per order shipped. */
@@ -70,20 +72,33 @@ export function computeUnitEconomics(
   const vatAmount = grossPrice - netRevenue;
 
   const referralRate = market.referralRate ?? profile.defaultReferralRate;
-  if (market.referralRate === undefined) assumptions.push(`Referral rate default ${pct(referralRate)}`);
+  const feeSources = { referral: "input", fulfillment: "input" };
+  if (market.referralRate === undefined) {
+    assumptions.push(`Referral rate default ${pct(referralRate)}`);
+    feeSources.referral = `default ${FEE_SCHEDULE_AS_OF}`;
+  } else if (market.feeSource?.referral) {
+    feeSources.referral = market.feeSource.referral;
+    assumptions.push(`Referral ${pct(referralRate)} from ${market.feeSource.referral}`);
+  }
   const referralFee = Math.max(profile.minReferralFee, referralRate * grossPrice);
 
   let fulfillmentFee = 0;
   let fulfillmentFeeEstimated = false;
   if (market.fulfillmentFee !== undefined) {
     fulfillmentFee = market.fulfillmentFee;
+    if (market.feeSource?.fulfillment) {
+      feeSources.fulfillment = market.feeSource.fulfillment;
+      assumptions.push(`Fulfilment fee from ${market.feeSource.fulfillment}`);
+    }
   } else if (market.marketplace === "AMAZON_US") {
     const est = estimateAmazonUsFbaFee(product.dimensions);
     fulfillmentFee = est.fee;
     fulfillmentFeeEstimated = true;
     assumptions.push(`FBA fee estimated from reference schedule (${est.sizeTier.tier})`);
+    feeSources.fulfillment = `reference schedule ${AMAZON_US_FBA_AS_OF}`;
   } else {
     missing.push("fulfillmentFee");
+    feeSources.fulfillment = "missing";
   }
 
   const digitalServicesFee = profile.digitalServicesFeeRate * (referralFee + fulfillmentFee);
@@ -141,6 +156,7 @@ export function computeUnitEconomics(
     digitalServicesFee,
     fulfillmentFee,
     fulfillmentFeeEstimated,
+    feeSources,
     storageCost,
     affiliateCost,
     returnsCost,

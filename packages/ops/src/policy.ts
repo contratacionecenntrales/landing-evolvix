@@ -1,0 +1,54 @@
+/**
+ * Operations policy `evolvix-ops-2026.12`: schedules, queue behaviour and alert thresholds.
+ * Configuration, not logic — change it by bumping the version.
+ */
+import type { AlertSeverity } from "./alerts.js";
+
+export interface OpsPolicy {
+  version: string;
+  schedule: { timezone: string; briefingCron: string; syncCron: string };
+  /** Pipeline stages whose listings are no longer synchronised. */
+  sync: { excludeStages: readonly string[] };
+  queue: { prefix: string; attempts: number; backoffMs: number; keepCompleted: number; keepFailed: number; concurrency: number };
+  alerts: {
+    priceDropPct: number; undercutPct: number; bsrWorsenPct: number; offerSurgePct: number; offerSurgeMin: number;
+    feeIncreaseAbs: number; feeIncreasePct: number; marginErosionPts: number; notify: readonly AlertSeverity[];
+  };
+}
+
+export const OPS_POLICY: OpsPolicy = {
+  version: "evolvix-ops-2026.12",
+  schedule: {
+    timezone: "Europe/Madrid",
+    /** Daily executive briefing, before the CEO's day starts. */
+    briefingCron: "40 6 * * *",
+    /** Marketplace sync (observations + fees → re-evaluation → alerts). */
+    syncCron: "17 */6 * * *",
+  },
+  sync: { excludeStages: ["REJECTED", "ARCHIVED"] },
+  queue: {
+    prefix: "evolvix",
+    attempts: 3,
+    backoffMs: 30_000,
+    keepCompleted: 200,
+    keepFailed: 500,
+    concurrency: 1,
+  },
+  alerts: {
+    /** Buy Box falls this much vs the previous observation. */
+    priceDropPct: 0.08,
+    /** Buy Box sits this much below our selling price. */
+    undercutPct: 0.1,
+    /** BSR number grows this much (worse rank). */
+    bsrWorsenPct: 0.3,
+    offerSurgePct: 0.5,
+    offerSurgeMin: 3,
+    /** Fees per unit rise by at least this much (local currency) or this share. */
+    feeIncreaseAbs: 0.25,
+    feeIncreasePct: 0.05,
+    /** Primary net margin drop between evaluations. */
+    marginErosionPts: 0.03,
+    /** Only these severities are pushed to the external channel; every alert stays in-app. */
+    notify: ["CRITICAL", "WARNING"],
+  },
+};

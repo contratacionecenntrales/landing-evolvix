@@ -74,6 +74,27 @@ pnpm jarvis:briefing
 Memoria vectorial en pgvector. Embeddings LIVE con Voyage AI (`VOYAGE_API_KEY`,
 `EVOLVIX_EMBEDDING_MODEL`); sin ellos, embedder determinista.
 
+## Conectores, tarifas reales y alertas (Fase 5)
+
+- **Amazon SP-API** (LWA, `x-amz-access-token`): catálogo (BSR, marca), ofertas (Buy Box, precio mínimo, nº de
+  ofertas, Amazon Retail) y **tarifas reales** `getMyFeesEstimate` a nuestro precio, en NA y EU.
+- **TikTok Shop** (Partner API 202309, firma HMAC-SHA256): producto propio y **tarifas efectivas de las
+  liquidaciones** (comisión, FBT); con menos de 20 unidades liquidadas se usa la tabla publicada.
+- **Walmart Marketplace** (client credentials): artículo de referencia en la búsqueda; tarifas con la tabla
+  publicada de comisiones y WFS (Walmart no ofrece API de tarifas).
+- Cada sincronización guarda la observación y la tarifa, **re-evalúa** el producto si las tarifas cambian
+  (sin moverlo en el pipeline) y genera **alertas**: Amazon Retail, precio por debajo del nuestro, caída de
+  precio, BSR, más vendedores, subida de tarifas, margen bajo el mínimo, veredicto que baja, erosión de margen.
+- **Colas BullMQ** (`REDIS_URL`): `pnpm worker` registra el **briefing diario** (06:40 Madrid) y la
+  sincronización cada 6 h. Sin Redis los trabajos se ejecutan al momento desde *Operaciones*.
+
+```bash
+pnpm marketplaces:demo --at=2026-12-06T08:00:00Z   # conectores sobre los listings SANDBOX
+pnpm ops:sync                                      # sincronizar ahora (o --queue para el worker)
+pnpm ops:briefing                                  # briefing ahora
+pnpm worker                                        # BullMQ: trabajos y tareas programadas
+```
+
 ## Uso del Gatekeeper como librería
 
 ```ts

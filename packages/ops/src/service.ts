@@ -1,0 +1,175 @@
+import { DEFAULT_POLICY, type GatekeeperPolicy } from "@evolvix/gatekeeper";
+import { buildBriefing, JARVIS_POLICY, type JarvisData, type JarvisPolicy } from "@evolvix/jarvis";
+import type { FeeQuote, ListingSync, MarketplaceGateway } from "@evolvix/marketplaces";
+import {
+  evaluationChangeAlerts, evaluationStateAlerts, feeAlerts, observationAlerts, reconcileAlerts, SEVERITY_RANK, syncErrorAlert,
+  type DetectedAlert, type EvaluationRef,
+} from "./alerts.js";
+import type { Notification, Notifier } from "./notifier.js";
+import { OPS_POLICY, type OpsPolicy } from "./policy.js";
+import { refreshEvaluation } from "./refresh.js";
+import type { OpsStore } from "./store.js";
+
+export interface OpsDeps {
+  store: OpsStore;
+  /** A fresh gateway per job (token caches and TikTok settlement samples live for one run). */
+  gateway: () => MarketplaceGateway;
+  data: JarvisData;
+  notifier: Notifier;
+  clock: () => Date;
+  policy?: OpsPolicy;
+  gatekeeper?: GatekeeperPolicy;
+  jarvisPolicy?: JarvisPolicy;
+}
+
+export interface SyncPayload { productIds?: string[]; trigger: string }
+
+export interface SyncSummary {
+  runId: string;
+  status: "SUCCEEDED" | "PARTIAL" | "FAILED";
+  listings: number;
+  observations: number;
+  feeQuotes: number;
+  apiCalls: number;
+  reevaluated: Array<{ productId: string; evaluationId: string; verdict: string; totalScore: number; changes: number }>;
+  alertsCreated: number;
+  alertsUpdated: number;
+  alertsResolved: number;
+  errors: Array<{ listingId: string; marketplace: string; step: string; message: string }>;
+  modes: string[];
+  notified: string;
+}
+
+export interface BriefingSummary { runId: string; briefingId: string; openAlerts: number; notified: string }
+
+const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** The operations jobs. Pure orchestration over ports: same code inline (no Redis) or in a BullMQ worker. */
+export class OpsService {
+  constructor(private readonly deps: OpsDeps) {}
+
+  private get policy() { return this.deps.policy ?? OPS_POLICY; }
+
+  /**
+   * Marketplace sync: observation + fees per listing → snapshots and fee quotes → re-evaluation
+   * of each product whose fees changed → alert detection, reconciliation and notification.
+   */
+  async syncMarketplaces(payload: SyncPayload): Promise<SyncSummary> {
+    const { store, clock } = this.deps;
+    const run = await store.startRun("MARKETPLACE_SYNC", payload.trigger, clock());
+    try {
+      const summary = await this.doSync(run.id, payload);
+      await store.finishRun(run.id, summary.status, clock(), { ...summary });
+      return summary;
+    } catch (e) {
+      await store.finishRun(run.id, "FAILED", clock(), {}, errMsg(e));
+      throw e;
+    }
+  }
+
+  private async doSync(runId: string, payload: SyncPayload): Promise<SyncSummary> {
+    const { store, clock } = this.deps;
+    const gateway = this.deps.gateway();
+    const listings = await store.listingsToSync(payload.productIds);
+    const detected: DetectedAlert[] = [];
+    const syncs: ListingSync[] = [];
+    const summary: SyncSummary = {
+      runId, status: "SUCCEEDED", listings: listings.length, observations: 0, feeQuotes: 0, apiCalls: 0, reevaluated: [],
+      alertsCreated: 0, alertsUpdated: 0, alertsResolved: 0, errors: [], modes: [], notified: "",
+    };
+
+    // Sequential on purpose: marketplace rate limits are per seller account.
+    for (const listing of listings) {
+      const s = await gateway.sync(listing);
+      syncs.push(s);
+      summary.apiCalls += s.calls;
+      if (!summary.modes.includes(s.mode)) summary.modes.push(s.mode);
+      for (const e of s.errors) summary.errors.push({ listingId: listing.listingId, marketplace: listing.marketplace, ...e });
+      if (s.observation) {
+        const prev = await store.lastObservation(listing.listingId);
+        await store.saveObservation(listing.listingId, s.observation, runId);
+        summary.observations++;
+        detected.push(...observationAlerts(s, prev, s.observation, this.policy));
+      }
+      if (s.fees) {
+        const prev = await store.lastFeeQuote(listing.listingId);
+        await store.saveFeeQuote(listing.listingId, s.fees, runId);
+        summary.feeQuotes++;
+        detected.push(...feeAlerts(s, prev, s.fees, this.policy));
+      }
+      detected.push(...syncErrorAlert(s));
+    }
+
+    const productIds = [...new Set(listings.map((l) => l.productId))];
+    for (const productId of productIds) {
+      const latest = await store.latestEvaluation(productId);
+      if (!latest) continue;
+      const ref = (evaluationId: string, result: typeof latest.result): EvaluationRef => ({
+        evaluationId, productId, productName: latest.productName, primary: latest.input.primaryMarketplace, result,
+      });
+      const quotes = syncs.filter((s) => s.listing.productId === productId && s.fees).map((s) => s.fees as FeeQuote);
+      const refreshed = refreshEvaluation(latest.input, quotes, clock(), this.deps.gatekeeper);
+      let current = ref(latest.evaluationId, latest.result);
+      if (refreshed) {
+        const saved = await store.saveEvaluation(productId, refreshed.input, refreshed.result, `sync:${runId}`);
+        current = ref(saved.id, refreshed.result);
+        summary.reevaluated.push({ productId, evaluationId: saved.id, verdict: refreshed.result.verdict, totalScore: refreshed.result.totalScore, changes: refreshed.changes.length });
+        detected.push(...evaluationChangeAlerts(ref(latest.evaluationId, latest.result), current, this.policy));
+      }
+      detected.push(...evaluationStateAlerts(current, this.deps.gatekeeper ?? DEFAULT_POLICY));
+    }
+
+    const open = await store.openAlerts();
+    const scope = { productIds, listingIds: syncs.filter((s) => s.observation || !s.errors.length).map((s) => s.listing.listingId) };
+    const { upsert, resolve } = reconcileAlerts(open, detected, scope);
+    const created: DetectedAlert[] = [];
+    for (const a of upsert) {
+      const r = await store.upsertAlert(a, clock(), runId);
+      if (r.created) { summary.alertsCreated++; created.push(a); } else summary.alertsUpdated++;
+    }
+    summary.alertsResolved = await store.resolveAlerts(resolve, clock(), `condición no detectada en la sincronización ${runId}`);
+
+    const notifiable = created
+      .filter((a) => this.policy.alerts.notify.includes(a.severity))
+      .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
+    const n = await this.deps.notifier.notify(notifiable.map((a): Notification => ({ severity: a.severity, title: a.title, body: a.body, path: "/alertas" })));
+    summary.notified = n.detail;
+
+    if (summary.errors.length) summary.status = summary.observations + summary.feeQuotes > 0 ? "PARTIAL" : "FAILED";
+    return summary;
+  }
+
+  /** Daily briefing: the same pure function Jarvis uses, plus the open marketplace alerts. Stored and pushed. */
+  async dailyBriefing(trigger: string): Promise<BriefingSummary> {
+    const { store, clock, data } = this.deps;
+    const now = clock();
+    const run = await store.startRun("DAILY_BRIEFING", trigger, now);
+    try {
+      const jp = this.deps.jarvisPolicy ?? JARVIS_POLICY;
+      const since = new Date(now.getTime() - jp.briefing.failedRunsWindowHours * 3_600_000);
+      const [products, runs, open] = await Promise.all([data.pipeline(), data.recentRuns(since), store.openAlerts()]);
+      const briefing = buildBriefing(products, runs, now, this.deps.gatekeeper ?? DEFAULT_POLICY, jp);
+      const names = new Map(products.map((p) => [p.productId, p.name]));
+      const alerts = open
+        .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])
+        .map((a) => ({ id: a.id, severity: a.severity, kind: a.kind, title: a.title, productId: a.productId, firstSeenAt: a.firstSeenAt }));
+
+      const lines = [
+        `Oportunidades: ${briefing.opportunities.length} · Alertas del pipeline: ${briefing.alerts.length} · Alertas de mercado abiertas: ${alerts.length}`,
+        ...briefing.opportunities.slice(0, 3).map((o) => `• ${o.title}`),
+        ...alerts.filter((a) => a.severity === "CRITICAL").slice(0, 3).map((a) => `🔴 ${a.title}`),
+        ...briefing.nextSteps.slice(0, 3).map((s) => `→ ${s.title}`),
+      ];
+      const delivery = await this.deps.notifier.notify([{
+        severity: alerts.some((a) => a.severity === "CRITICAL") ? "CRITICAL" : "INFO",
+        title: `Briefing diario Evolvix · ${now.toISOString().slice(0, 10)}`, body: lines.join("\n"), path: "/jarvis",
+      }]);
+      const saved = await store.saveBriefing({ runId: run.id, generatedAt: now, trigger, briefing, alerts, delivery: { ...delivery } });
+      await store.finishRun(run.id, "SUCCEEDED", clock(), { briefingId: saved.id, opportunities: briefing.opportunities.length, alerts: alerts.length, products: names.size });
+      return { runId: run.id, briefingId: saved.id, openAlerts: alerts.length, notified: delivery.detail };
+    } catch (e) {
+      await store.finishRun(run.id, "FAILED", clock(), {}, errMsg(e));
+      throw e;
+    }
+  }
+}

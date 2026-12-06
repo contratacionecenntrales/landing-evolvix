@@ -141,6 +141,37 @@ enum MemoryKind {
   CONVERSATION
 }
 
+enum FeeSourceKind {
+  SP_API_FEES_ESTIMATE
+  TIKTOK_SETTLEMENTS
+  TIKTOK_RATE_CARD
+  WALMART_RATE_CARD
+}
+
+enum OpsJobKind {
+  MARKETPLACE_SYNC
+  DAILY_BRIEFING
+}
+
+enum OpsRunStatus {
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum AlertSeverity {
+  CRITICAL
+  WARNING
+  INFO
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
 // ─── Catalogue & pipeline ──────────────────────────────────────────────────────
 model Product {
   id                 String        @id @default(cuid())
@@ -169,6 +200,7 @@ model Product {
   agentRuns      AgentRun[]
   memories       MemoryEntry[]
   datasets       ProductDataset[]
+  alerts         Alert[]
   project        ResearchProject?        @relation(fields: [projectId], references: [id])
 
   @@index([stage])
@@ -201,6 +233,7 @@ model MarketListing {
 
   product   Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
   snapshots MarketSnapshot[]
+  feeQuotes FeeQuote[]
 
   @@unique([productId, marketplace])
   @@index([marketplace, externalId])
@@ -222,9 +255,12 @@ model MarketSnapshot {
   /// Full normalised payload (e.g. Xray first-page competitor list).
   payload        Json?
   importId       String?
+  /// Marketplace sync that produced the observation (connectors, Phase 5).
+  opsRunId       String?
 
   listing    MarketListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
   dataImport DataImport?   @relation(fields: [importId], references: [id])
+  opsRun     OpsRun?       @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
 
   @@index([listingId, observedAt])
 }
@@ -543,4 +579,105 @@ model ProductDataset {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, kind, createdAt])
+}
+
+// ─── Operations (Phase 5): marketplace sync, fees, alerts, scheduled briefing ──
+/// One execution of a scheduled/manual job (BullMQ worker or inline).
+model OpsRun {
+  id         String       @id @default(cuid())
+  kind       OpsJobKind
+  /// "schedule" | "manual:<who>" | "seed" …
+  trigger    String
+  status     OpsRunStatus @default(RUNNING)
+  startedAt  DateTime
+  finishedAt DateTime?
+  stats      Json?
+  error      String?
+
+  snapshots MarketSnapshot[]
+  feeQuotes FeeQuote[]
+  alerts    Alert[]
+  briefings BriefingRecord[]
+
+  @@index([kind, startedAt])
+}
+
+/// Per-unit marketplace fees at our price, with provenance (SP-API estimate, settlements, rate card).
+model FeeQuote {
+  id             String        @id @default(cuid())
+  listingId      String
+  opsRunId       String?
+  observedAt     DateTime
+  source         FeeSourceKind
+  sourceLabel    String
+  /// API operation or rate-card version.
+  version        String
+  asOf           String
+  /// True for rate cards; false for marketplace-computed estimates and real settlements.
+  estimated      Boolean
+  mode           String
+  price          Decimal       @db.Decimal(14, 4)
+  currency       CurrencyCode
+  referralFee    Decimal       @db.Decimal(14, 4)
+  referralRate   Decimal       @db.Decimal(12, 10)
+  fulfillmentFee Decimal?      @db.Decimal(14, 4)
+  otherFees      Decimal       @db.Decimal(14, 4)
+  totalFees      Decimal       @db.Decimal(14, 4)
+  details        Json
+
+  listing MarketListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  opsRun  OpsRun?       @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([listingId, observedAt])
+}
+
+/// Market / economics alert. At most one OPEN-or-ACKNOWLEDGED alert per `key`: partial unique index
+/// "Alert_active_key" created in SQL (migration ops_alerts) — keep it in future `migrate diff` output.
+model Alert {
+  id             String         @id @default(cuid())
+  key            String
+  kind           String
+  severity       AlertSeverity
+  status         AlertStatus    @default(OPEN)
+  /// State alerts close themselves when the condition disappears; event alerts wait for the CEO.
+  stateful       Boolean
+  productId      String
+  listingId      String?
+  marketplace    Marketplace?
+  title          String
+  body           String
+  data           Json
+  occurrences    Int            @default(1)
+  firstSeenAt    DateTime
+  lastSeenAt     DateTime
+  opsRunId       String?
+  acknowledgedAt DateTime?
+  acknowledgedBy String?
+  resolvedAt     DateTime?
+  resolvedBy     String?
+  resolution     String?
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  opsRun  OpsRun? @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([status, severity, lastSeenAt])
+  @@index([key, status])
+  @@index([productId, status])
+}
+
+/// Daily executive briefing as generated (scheduled or on demand) and how it was delivered.
+model BriefingRecord {
+  id          String   @id @default(cuid())
+  generatedAt DateTime
+  trigger     String
+  /// Briefing (opportunities, pipeline alerts, next steps) — @evolvix/jarvis buildBriefing.
+  content     Json
+  /// Open market alerts at generation time.
+  alerts      Json
+  delivery    Json
+  opsRunId    String?
+
+  opsRun OpsRun? @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([generatedAt])
 }

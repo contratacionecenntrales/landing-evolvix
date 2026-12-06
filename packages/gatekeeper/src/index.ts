@@ -14,3 +14,9 @@ export { sha256, canonicalJson } from "./math/hash.js";
 export * as stats from "./math/stats.js";
 export type { Dimensions } from "./finance/units.js";
 export * from "./sandbox/candidates.js";
+export {
+  WALMART_US_REFERRAL, TIKTOK_SHOP_REFERRAL, WALMART_WFS, referralCategory, referralFeeFor, estimateWfsFee,
+  type ReferralRateCard, type ReferralCategory, type ReferralTier, type WfsRateCard, type WfsFee,
+} from "./finance/fee-schedules/rate-cards.js";
+export { FEE_SCHEDULE_AS_OF } from "./finance/fee-schedules/marketplaces.js";
+export { AMAZON_US_FBA_AS_OF } from "./finance/fee-schedules/amazon-us-fba.js";

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bot, FolderSearch, LayoutDashboard, Sparkles } from "lucide-react";
+import { Bell, Bot, FolderSearch, LayoutDashboard, Sparkles, Workflow } from "lucide-react";
+import { alertCounts } from "@/lib/ops";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,9 +14,14 @@ const NAV = [
   { href: "/", label: "Panel", Icon: LayoutDashboard },
   { href: "/nichos", label: "Nichos e importaciones", Icon: FolderSearch },
   { href: "/agentes", label: "Agentes", Icon: Bot },
+  { href: "/alertas", label: "Alertas", Icon: Bell },
+  { href: "/operaciones", label: "Operaciones", Icon: Workflow },
 ];
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export const dynamic = "force-dynamic";
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const counts = await alertCounts();
   const mode = process.env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX";
   return (
     <html lang="es">
@@ -31,6 +37,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <Link key={href} href={href} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-2">
                   <Icon aria-hidden className="size-4 text-ink-2" />
                   {label}
+                  {href === "/alertas" && counts.open + counts.acknowledged > 0 ? (
+                    <span
+                      data-testid="alerts-badge"
+                      className={`ml-auto rounded-full px-1.5 text-xs font-semibold ${counts.critical ? "bg-critical text-white" : "bg-surface-2 text-ink"}`}
+                      title={`${counts.open} nuevas · ${counts.critical} críticas`}
+                    >
+                      {counts.open + counts.acknowledged}
+                    </span>
+                  ) : null}
                 </Link>
               ))}
             </nav>

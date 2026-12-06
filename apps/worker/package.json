@@ -1,0 +1,21 @@
+{
+  "name": "@evolvix/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "sync": "tsx src/cli.ts sync",
+    "briefing": "tsx src/cli.ts briefing",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@evolvix/db": "workspace:*",
+    "@evolvix/ops": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3"
+  }
+}

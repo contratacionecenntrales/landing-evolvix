@@ -4,9 +4,10 @@ import { DatasetsRepo } from "./datasets.js";
 import { DecisionsRepo } from "./decisions.js";
 import { JarvisDataRepo } from "./jarvis-data.js";
 import { MemoryRepo } from "./memory.js";
-import { EvaluationsRepo } from "./evaluations.js";
 import { ImportsRepo } from "./imports.js";
 import { ProjectsRepo } from "./projects.js";
+import { OpsRepo } from "./ops.js";
+import { EvaluationsRepo as Evals } from "./evaluations.js";
 
 export { getPrisma, PrismaClient } from "./client.js";
 export { ProjectsRepo, type CreateProjectInput } from "./projects.js";
@@ -17,15 +18,18 @@ export { DatasetsRepo } from "./datasets.js";
 export { DecisionsRepo, type CeoDecision, type DecideInput } from "./decisions.js";
 export { JarvisDataRepo } from "./jarvis-data.js";
 export { MemoryRepo } from "./memory.js";
-export type { Marketplace, Verdict, PipelineStage, DataSource, AgentKind } from "@prisma/client";
+export { OpsRepo } from "./ops.js";
+export type { Marketplace, Verdict, PipelineStage, DataSource, AgentKind, AlertStatus, AlertSeverity } from "@prisma/client";
 
 /** Repositories bound to one Prisma client (dependency injection point). */
 export function createRepos(db = getPrisma()) {
   const imports = new ImportsRepo(db);
   const datasets = new DatasetsRepo(db);
+  const evaluations = new Evals(db);
   return {
-    projects: new ProjectsRepo(db), imports, evaluations: new EvaluationsRepo(db), agentRuns: new AgentRunsRepo(db),
+    projects: new ProjectsRepo(db), imports, evaluations, agentRuns: new AgentRunsRepo(db), ops: new OpsRepo(db, evaluations),
     datasets, decisions: new DecisionsRepo(db), memory: new MemoryRepo(db), jarvisData: new JarvisDataRepo(db, imports, datasets),
   };
 }
 export type Repos = ReturnType<typeof createRepos>;
+export { createOpsRuntime, type OpsRuntime } from "./ops-runtime.js";

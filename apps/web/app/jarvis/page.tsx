@@ -118,6 +118,23 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
                   })}</ul>
                 ) : <p className="text-xs text-ink-2">Sin alertas.</p>}
               </section>
+              <section data-testid="market-alerts">
+                <h3 className="mb-1 flex items-center justify-between text-xs font-medium text-ink-2">
+                  <span>Alertas de mercado</span>
+                  <Link className="font-normal hover:underline" href="/alertas">Ver todas ({cc.marketAlerts.length})</Link>
+                </h3>
+                {cc.marketAlerts.length ? (
+                  <ul className="flex flex-col gap-2">{cc.marketAlerts.slice(0, 4).map((a) => {
+                    const s = SEVERITY[a.severity === "WARNING" ? "WARN" : a.severity];
+                    return (
+                      <li key={a.id} className="flex items-start gap-2">
+                        <s.Icon aria-label={s.label} className="mt-0.5 size-4 shrink-0" style={{ color: s.color }} />
+                        <div>{a.title}{a.status === "ACKNOWLEDGED" ? <span className="text-xs text-ink-2"> · vista</span> : null}</div>
+                      </li>
+                    );
+                  })}</ul>
+                ) : <p className="text-xs text-ink-2">Sin alertas de los marketplaces.</p>}
+              </section>
               <section>
                 <h3 className="mb-1 text-xs font-medium text-ink-2">Siguientes pasos</h3>
                 <ul className="flex flex-col gap-1 text-xs">{briefing.nextSteps.slice(0, 8).map((n, i) => (

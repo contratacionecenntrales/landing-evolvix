@@ -1,6 +1,6 @@
 import { sandboxContext, type AgentContext } from "@evolvix/agents";
 import { evaluateCandidate, SANDBOX_CANDIDATES, SILICONE_CONTAINERS, type CandidateInput, type GatekeeperResult, type MarketplaceId } from "@evolvix/gatekeeper";
-import { summarizeEvaluation, type DecisionType, type JarvisData, type PipelineProduct, type PipelineStage, type RecentRun } from "./data.js";
+import { summarizeEvaluation, type DecisionType, type JarvisData, type PipelineProduct, type PipelineStage, type RecentRun, type MarketAlert } from "./data.js";
 
 export interface SandboxEntry {
   productId: string;
@@ -22,6 +22,8 @@ export const SANDBOX_NICHE = "Contenedores de silicona plegables (SANDBOX)";
 export class InMemoryJarvisData implements JarvisData {
   readonly products: SandboxEntry[] = [];
   readonly runs: RecentRun[] = [];
+  /** Market alerts as the sync jobs would leave them (tests / demo). */
+  readonly alerts: MarketAlert[] = [];
 
   static async sandbox(asOf: Date): Promise<InMemoryJarvisData> {
     const d = new InMemoryJarvisData();
@@ -92,6 +94,10 @@ export class InMemoryJarvisData implements JarvisData {
       asOf: asOf.toISOString(), candidate: f.e.candidate, ...f.p.extra,
       productId: f.p.productId, evaluationId, ...(f.p.projectId ? { projectId: f.p.projectId } : {}),
     };
+  }
+
+  async marketAlerts(): Promise<MarketAlert[]> {
+    return [...this.alerts];
   }
 
   async recentRuns(since: Date): Promise<RecentRun[]> {

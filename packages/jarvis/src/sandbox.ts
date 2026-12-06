@@ -248,6 +248,9 @@ function compose(s: State, policy: JarvisPolicy): string {
     parts.push(`**Briefing ${b.date}** — ${b.headline}.`);
     if (b.opportunities.length) parts.push(["**Oportunidades**", ...b.opportunities.slice(0, 3).map((x) => `- ${x.title}: ${x.detail}`)].join("\n"));
     if (b.alerts.length) parts.push(["**Alertas**", ...b.alerts.slice(0, 5).map((x) => `- ${x.severity === "CRITICAL" ? "🔴" : x.severity === "WARN" ? "🟠" : "⚪"} ${x.title}: ${x.detail}`)].join("\n"));
+    if (b.marketAlerts.length) {
+      parts.push(["**Alertas de mercado**", ...b.marketAlerts.slice(0, 5).map((x) => `- ${x.severity === "CRITICAL" ? "🔴" : x.severity === "WARNING" ? "🟠" : "🔵"} ${x.title}${x.status === "ACKNOWLEDGED" ? " (vista)" : ""}`)].join("\n"));
+    }
   }
 
   const pl = o.pipeline_overview;

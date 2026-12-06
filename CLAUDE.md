@@ -42,7 +42,8 @@ departamentales y sirve al CEO como interfaz ejecutiva.
 | Frontend (F2+) | Next.js 15 App Router, Tailwind, shadcn/ui, Recharts |
 | Agentes (F3 ✅) | `@evolvix/agents` (TS): runtime propio sobre `@anthropic-ai/sdk` (Claude API) + proveedor SANDBOX determinista; el scoring se invoca en proceso, **nunca se re-implementa** |
 | Orquestador (F4 ✅) | `@evolvix/jarvis` (TS): JarvisCore, memoria vectorial pgvector (embeddings Voyage en LIVE / hashing determinista en SANDBOX), streaming NDJSON |
-| Colas (F5) | BullMQ + Redis |
+| Conectores (F5 ✅) | `@evolvix/marketplaces`: SP-API (LWA), TikTok Shop Partner API (firma HMAC), Walmart Marketplace; transporte inyectable (fetch con reintentos / respuestas grabadas en SANDBOX) |
+| Operaciones (F5 ✅) | `@evolvix/ops`: sincronización → tarifas reales → re-evaluación → alertas; briefing programado; BullMQ + Redis (`apps/worker`) o ejecución en línea sin Redis |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -56,7 +57,8 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── .env.example
 ├── apps/
-│   └── web/                      # F2-F4 ✅ Next.js 15 (App Router) — Command Center, Panel, Nichos, Evaluaciones, Agentes
+│   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing)
+│   └── web/                      # F2-F5 ✅ Next.js 15 (App Router) — Command Center, Panel, Nichos, Evaluaciones, Agentes, Alertas, Operaciones
 │       ├── app/                  #   /  ·  /nichos  ·  /nichos/[id]  ·  /evaluaciones/[id](/json)
 │       │   │                     #   /agentes  ·  /agentes/[id] (informe + consultas + traza)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
@@ -73,6 +75,23 @@ evolvix/
 ├── services/
 │   └── agents/                   # reservado (servicios Python si alguna vez hacen falta)
 ├── packages/
+│   ├── marketplaces/             # F5 ✅ Conectores oficiales
+│   │   ├── src/http.ts           #   Transport (puerto), fetch con reintentos 429/5xx + Retry-After
+│   │   ├── src/amazon/           #   endpoints/ids · lwa.ts · sp-api.ts (catálogo, ofertas, fees) · map.ts
+│   │   ├── src/tiktok/           #   sign.ts (HMAC-SHA256) · client.ts (tokens, tiendas, producto, finanzas) · map.ts
+│   │   ├── src/walmart/          #   client.ts (token client-credentials, búsqueda) · map.ts
+│   │   ├── src/fees.ts           #   rateCardQuote + applyFeeQuotes (precedencia: real > tabla > input vacío)
+│   │   ├── src/gateway.ts        #   MarketplaceGateway.sync(listing) → observación + tarifa + errores por paso
+│   │   ├── src/factory.ts        #   LIVE (credenciales por canal) / SANDBOX (ReplayTransport)
+│   │   └── fixtures/             #   respuestas grabadas con la forma de la API (2 días: 05-12 y 06-12)
+│   ├── ops/                      # F5 ✅ Operaciones
+│   │   ├── src/policy.ts         #   evolvix-ops-2026.12: cron (Europe/Madrid), cola, umbrales de alertas
+│   │   ├── src/alerts.ts         #   reglas puras (observación, tarifas, evaluación, sync) + reconcile
+│   │   ├── src/refresh.ts        #   re-evaluación con las tarifas frescas (Gatekeeper)
+│   │   ├── src/service.ts        #   OpsService: syncMarketplaces, dailyBriefing
+│   │   ├── src/queue.ts · bull.ts#   JobQueue: InlineQueue / BullQueue + startWorker + job schedulers
+│   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
+│   │   └── src/store.ts          #   OpsStore (puerto) · memory-store.ts (tests)
 │   ├── agents/                   # F3 ✅ Núcleo multi-agente
 │   │   ├── src/policy.ts         #   política versionada evolvix-agents-2026.12 (PPC, caja,
 │   │   │                         #   afiliados, reglas de listing/claims, léxico de reseñas)
@@ -110,8 +129,8 @@ evolvix/
 │   │   │   ├── policy.ts         # umbrales y pesos (versionados) de Evolvix
 │   │   │   ├── engine.ts         # evaluateCandidate() → GatekeeperResult
 │   │   │   ├── math/             # interpolación piecewise, estadística, hash canónico
-│   │   │   ├── finance/          # unidades, size tiers, landed cost, unit economics,
-│   │   │   │   └── fee-schedules/#   tablas de tarifas por marketplace (versionadas)
+│   │   │   ├── finance/          # unidades, size tiers, landed cost, unit economics (+ feeSources),
+│   │   │   │   └── fee-schedules/#   tablas versionadas: FBA US, perfiles, rate-cards.ts (Walmart referral+WFS, TikTok)
 │   │   │   ├── compliance/       # reglas deterministas FDA/CPSC/CE/GPSR/REACH…
 │   │   │   ├── metrics/          # m01…m12, una función pura por métrica
 │   │   │   └── sandbox/          # candidatos realistas para modo SANDBOX
@@ -126,9 +145,9 @@ evolvix/
 │   │   │                         #   (→ MarketSignals), client.ts (SANDBOX / API)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
-│                                 #   MemoryRepo (pgvector), JarvisDataRepo, seed.ts
+│                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 ```
 
 ## 5. Convenciones
@@ -195,6 +214,11 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - `Decision` (APPROVE/REJECT/HOLD del CEO, etapa antes/después, `jarvisRunId` de la propuesta)
 - `MemoryEntry` (`vector(1024)` + `embeddingModel` + `sourceKey` único; índice HNSW coseno en SQL)
 - `ProductDataset` (reseñas de competencia y cotizaciones pegadas; la última de cada tipo es la activa)
+- `OpsRun` (cada trabajo: sincronización o briefing, origen, estado, cifras) · `MarketSnapshot.opsRunId`
+  (observaciones de los conectores, con la observación completa en `payload`)
+- `FeeQuote` (tarifa por unidad a nuestro precio: fuente SP-API/liquidaciones/tabla, versión, `estimated`)
+- `Alert` (clave de deduplicación, gravedad, OPEN/ACKNOWLEDGED/RESOLVED, `stateful`, ocurrencias;
+  índice único parcial `Alert_active_key` en SQL) · `BriefingRecord` (briefing generado + entrega)
 
 ## 8. Comandos
 
@@ -212,7 +236,11 @@ pnpm db:migrate    # aplica migraciones (DATABASE_URL)
 pnpm db:seed       # nicho SANDBOX + 4 exports + evaluaciones de ejemplo
 pnpm dev           # http://localhost:3000  (pnpm build && pnpm --filter @evolvix/web start)
 pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
-# Tests de integración de BD: TEST_DATABASE_URL=… pnpm test (se omiten si falta)
+pnpm marketplaces:demo [--at=ISO]   # conectores sobre los listings SANDBOX (o LIVE con credenciales)
+pnpm ops:sync [--queue]    # sincronizar marketplaces ahora (en línea, o encolar para el worker)
+pnpm ops:briefing [--queue]
+pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + sincronización cada 6 h
+# Tests de integración: TEST_DATABASE_URL=… TEST_REDIS_URL=… pnpm test (se omiten si faltan)
 ```
 
 ## 9. Estado de fases
@@ -253,13 +281,57 @@ pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
   - Command Center `/jarvis`: chat en streaming con agentes en vivo, propuestas y decisiones del CEO
     (Decision + etapa + memoria), briefing, memoria y conversaciones.
   - 257 tests (95 gatekeeper · 53 connectors · 57 agents · 35 jarvis · 10 integración Postgres · 7 web) + smoke E2E.
-- [ ] **Fase 5 — Conectores oficiales** (SP-API, TikTok Shop, Walmart) y alertas.
+- [x] **Fase 5 — Conectores oficiales, tarifas reales, colas y alertas** (completada 2026-12-06, pendiente de confirmación)
+  - `@evolvix/marketplaces`: SP-API (LWA; catálogo, ofertas, `getMyFeesEstimate` NA/EU), TikTok Shop
+    (firma HMAC, renovación de token, liquidaciones → comisión y FBT efectivas), Walmart (token, búsqueda).
+    Reintentos 429/5xx con `Retry-After`. SANDBOX = los mismos clientes sobre respuestas grabadas.
+  - Tarifas reales en el Gatekeeper con procedencia (`feeSource` → `feeSources` + supuestos);
+    tablas versionadas Walmart (comisión por categoría + WFS) y TikTok para los canales sin API de tarifas.
+  - `@evolvix/ops`: sincronización → snapshots + `FeeQuote` → re-evaluación (sin mover el pipeline) →
+    10 tipos de alerta, deduplicadas, con cierre automático de las de estado y aviso por webhook.
+  - BullMQ (`apps/worker`): briefing diario 06:40 Europe/Madrid y sincronización cada 6 h (job schedulers);
+    sin Redis, ejecución en línea. Jarvis incluye las alertas de mercado en su briefing.
+  - UI: `/alertas` (vista/resolver, contador en la navegación) y `/operaciones` (conectores, cola,
+    listings con tarifas y fuente, ejecuciones, último briefing); fuente de tarifas en la evaluación.
+  - 296 tests (104 gatekeeper · 53 connectors · 16 marketplaces · 57 agents · 36 jarvis · 12 ops ·
+    11 integración Postgres · 7 web; incluye BullMQ contra Redis) + smoke E2E.
 
 ## 10. Decisiones y deuda conocida
 
 - **Tarifas de referencia:** la tabla FBA US y los defaults de referral (TikTok 8 % US / 9 % EU,
-  Walmart 15 %, Amazon 15 %) y MPF FY2025 son *referencias*; en Fase 5 se sustituyen por
-  SP-API `getMyFeesEstimate` y rate cards. FBA solo aplica la banda de precio $10–$50.
+  Walmart 15 %, Amazon 15 %) y MPF FY2025 son *referencias* para candidatos sin sincronizar; al
+  sincronizar se sustituyen por SP-API `getMyFeesEstimate`, liquidaciones TikTok o rate cards.
+  FBA de referencia solo aplica la banda de precio $10–$50.
+- **Precedencia de tarifas** (`applyFeeQuotes`): una tarifa real (SP-API, liquidaciones) sustituye al
+  input; una tabla publicada solo rellena huecos o refresca lo que otra tabla rellenó. Nunca pisa un
+  valor tecleado por una persona (sin `feeSource`) ni una tarifa real. Diferencias < 1e-9 no cuentan
+  (JSONB/Decimal) → sin re-evaluaciones fantasma.
+- **SP-API fees**: se usa `FeeAmount` (antes de promociones y del Digital Services Fee, que el
+  Gatekeeper añade desde el perfil) → sin doble conteo. `referralRate` = comisión / precio.
+- **TikTok Shop**: no hay API de tarifas para productos no vendidos → tabla; con ≥ 20 unidades
+  liquidadas en 30 días se usan las tasas efectivas. Los nombres de campo de Finance 202309
+  (`referral_fee_amount`, `transaction_fee_amount`, `affiliate_commission_amount`,
+  `fbt_fulfillment_fee_amount`) **deben verificarse con la primera tienda real**: si difieren, solo
+  cambia `tiktok/map.ts`.
+- **Walmart**: sin API de tarifas → rate card versionada (`walmart-us-referral-2025.1`,
+  `walmart-wfs-2025.1`): **verificar los importes en Seller Center** y subir la versión si cambian.
+  La observación es el artículo de referencia (item id) en la búsqueda del nombre del producto.
+- **ID de Amazon Retail** por marketplace (`AMAZON_MARKETPLACES.retailSellerId`): configuración;
+  verificar los de EU (el de US es `ATVPDKIKX0DER`).
+- **LIVE sin credenciales de un canal → «sin configurar»** (error explícito por listing); nunca se
+  mezclan respuestas SANDBOX con datos reales.
+- **Re-evaluación por sincronización** guarda una evaluación nueva (`triggeredBy: sync:<run>`) pero
+  **no cambia la etapa** del producto: eso es decisión del CEO; las alertas le avisan.
+- **Productos REJECTED/ARCHIVED no se sincronizan** (`OPS_POLICY.sync.excludeStages`).
+- **Alertas**: de estado (Amazon Retail, precio por debajo, margen bajo mínimo, sync fallida) se cierran
+  solas si la condición desaparece; de evento (caída de precio, BSR, vendedores, tarifas, veredicto,
+  erosión) esperan al CEO. «Vista» = ACKNOWLEDGED (sigue activa); un evento repetido la reabre.
+  Una sola alerta activa por clave: índice único parcial `Alert_active_key` creado a mano en la
+  migración `ops_alerts` (Prisma no lo modela: **quitar su DROP** de futuras migraciones, igual que HNSW).
+- **Notificaciones**: webhook (`EVOLVIX_ALERT_WEBHOOK_URL`, formato Slack) solo en LIVE, solo alertas
+  nuevas CRITICAL/WARNING y el briefing. En SANDBOX todo queda en la app.
+- **Seed**: replays del 05-12 (línea base) y de hoy → el entorno arranca con historial de alertas.
+  `createOpsRuntime({ marketClock })` separa el reloj de los conectores del de las evaluaciones.
 - **Fulfilment fuera de Amazon US** (FBA EU, WFS, FBT) es obligatorio como input; si falta, el
   marketplace queda `complete: false` y no cuenta como viable en M11.
 - **Size tier** se clasifica siempre con las reglas de Amazon US (también para M06 en EU).
@@ -281,8 +353,8 @@ pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
   para no perder valores (sobre todo `<select>`) cuando hay errores de validación.
 - `prisma migrate reset` está bloqueado para agentes de IA: los tests de BD usan `migrate deploy`
   sobre `TEST_DATABASE_URL` y acotan sus aserciones a los datos que crean.
-- BullMQ aún no se usa: las subidas manuales se procesan de forma síncrona (< 20 MB). Las colas
-  entran con el scraping/sincronización programada (F5).
+- **Colas**: BullMQ solo para operaciones (sincronización, briefing). Las subidas manuales siguen
+  síncronas (< 20 MB). Sin `REDIS_URL` el `InlineQueue` ejecuta el mismo handler en la petición.
 - **Agentes en TypeScript, no Python** (cambio respecto al plan inicial): comparten tipos con el
   Gatekeeper y los conectores y los llaman en proceso — sin endpoint intermedio ni riesgo de
   re-implementar el scoring. LangGraph no aporta nada que el bucle propio no cubra hoy.
@@ -295,8 +367,8 @@ pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
   y credenciales (`ANTHROPIC_API_KEY` / `ant auth login`). Fallback de rechazo en servidor activo.
 - **SANDBOX** de agentes: playbook fijo por agente sobre las herramientas reales; el informe se
   compone solo con salidas de herramientas → mismo input, mismo informe.
-- Los runs son **síncronos** dentro de la server action (SANDBOX < 1 s). En LIVE pasarán a
-  BullMQ con streaming en Fase 4.
+- Los runs de agentes son **síncronos** dentro de la server action / turno de Jarvis (SANDBOX < 1 s);
+  moverlos a la cola es deuda abierta si los runs LIVE se alargan.
 - **Jarvis nunca decide**: `propose_decision` solo registra una propuesta (regla: Gatekeeper REJECT o
   algún NO_GO → REJECT; PASS y todos GO/INFO → APPROVE; si no, HOLD). La decisión la toma el CEO en
   el Command Center y queda en `Decision`, en la etapa del producto y en la memoria (`DECISION`).
@@ -311,7 +383,7 @@ pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
   propuesta) sobre las herramientas reales; la respuesta se compone solo con sus salidas y se
   emite en trozos fijos. En LIVE el modelo enruta con las mismas herramientas.
 - **Streaming**: `POST /api/jarvis` devuelve NDJSON; el turno sigue y se persiste aunque el cliente
-  se desconecte. Los agentes delegados corren en el mismo proceso (BullMQ llegará en F5).
+  se desconecte. Los agentes delegados corren en el mismo proceso (deuda: llevarlos a BullMQ).
 - **Historial de conversación**: se reenvían como texto los últimos 6 turnos (pregunta + respuesta);
   las llamadas a herramientas de turnos anteriores no se reenvían (están en la traza).
 - **Datasets de agentes**: las reseñas y cotizaciones pegadas en el lanzador se guardan como

@@ -1,0 +1,140 @@
+import { MARKETPLACE_PROFILES } from "@evolvix/gatekeeper";
+import { amazonMarketplace, type SpApiRegion } from "./amazon/endpoints.js";
+import { amazonFeeQuote, amazonObservation } from "./amazon/map.js";
+import type { CatalogItem, ItemOffersPayload, SpApiClient } from "./amazon/sp-api.js";
+import { rateCardQuote } from "./fees.js";
+import type { Clock } from "./http.js";
+import { MARKETPLACES_POLICY, type MarketplacesPolicy } from "./policy.js";
+import type { TikTokOrderStatement, TikTokShopClient } from "./tiktok/client.js";
+import { settlementSample, tiktokObservation, tiktokSettlementQuote } from "./tiktok/map.js";
+import type { ConnectorChannel, ConnectorMode, FeeQuote, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
+import type { WalmartClient } from "./walmart/client.js";
+import { walmartObservation } from "./walmart/map.js";
+
+export interface Connector<C> { client: C; mode: ConnectorMode }
+
+export interface MarketplaceConnectors {
+  amazon: Partial<Record<SpApiRegion, Connector<SpApiClient>>>;
+  tiktok: Connector<TikTokShopClient> | null;
+  walmart: Connector<WalmartClient> | null;
+  /** Why a channel is not configured (LIVE without credentials). */
+  unconfigured: Partial<Record<ConnectorChannel | `AMAZON_${SpApiRegion}`, string>>;
+}
+
+export type ConnectorStatus = { channel: string; mode: ConnectorMode | "UNCONFIGURED"; detail: string };
+
+const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/**
+ * Pulls what each marketplace says about a listing — observation (price, BSR, offers) and fees
+ * at our price — through the connectors. Each step fails independently: a partial sync keeps
+ * whatever succeeded and records the error.
+ */
+export class MarketplaceGateway {
+  private tiktokOrders: Promise<TikTokOrderStatement[]> | null = null;
+
+  constructor(
+    private readonly connectors: MarketplaceConnectors,
+    private readonly clock: Clock,
+    private readonly policy: MarketplacesPolicy = MARKETPLACES_POLICY,
+  ) {}
+
+  status(): ConnectorStatus[] {
+    const c = this.connectors;
+    const row = (channel: string, conn: Connector<unknown> | null | undefined, key: keyof MarketplaceConnectors["unconfigured"]): ConnectorStatus =>
+      conn ? { channel, mode: conn.mode, detail: conn.mode === "LIVE" ? "API oficial" : "respuestas grabadas (SANDBOX)" }
+        : { channel, mode: "UNCONFIGURED", detail: c.unconfigured[key] ?? "sin credenciales" };
+    return [
+      row("Amazon SP-API (NA)", c.amazon.NA, "AMAZON_NA"),
+      row("Amazon SP-API (EU)", c.amazon.EU, "AMAZON_EU"),
+      row("TikTok Shop", c.tiktok, "TIKTOK"),
+      row("Walmart Marketplace", c.walmart, "WALMART"),
+    ];
+  }
+
+  async sync(listing: ListingRef): Promise<ListingSync> {
+    const channel = MARKETPLACE_PROFILES[listing.marketplace].channel;
+    const errors: SyncStepError[] = [];
+    const observedAt = this.clock().toISOString();
+    if (channel === "AMAZON") return this.syncAmazon(listing, observedAt, errors);
+    if (channel === "TIKTOK") return this.syncTikTok(listing, observedAt, errors);
+    return this.syncWalmart(listing, observedAt, errors);
+  }
+
+  private async syncAmazon(listing: ListingRef, observedAt: string, errors: SyncStepError[]): Promise<ListingSync> {
+    const mp = amazonMarketplace(listing.marketplace);
+    const conn = this.connectors.amazon[mp.region];
+    if (!conn) return this.unconfigured(listing, `AMAZON_${mp.region}`);
+    const { client, mode } = conn;
+    const before = client.calls;
+    const asin = listing.externalId;
+    const [catalog, offers, fees] = await Promise.all([
+      client.getCatalogItem(asin, mp.id).catch((e): CatalogItem | null => { errors.push({ step: "catalog", message: msg(e) }); return null; }),
+      client.getItemOffers(asin, mp.id).catch((e): ItemOffersPayload | null => { errors.push({ step: "offers", message: msg(e) }); return null; }),
+      client.getMyFeesEstimateForAsin(asin, mp.id, { CurrencyCode: mp.currency, Amount: listing.sellingPrice }, { fba: true, identifier: listing.listingId })
+        .then((r) => amazonFeeQuote(listing.marketplace, asin, listing.sellingPrice, mp.currency, r, mode))
+        .catch((e): FeeQuote | null => { errors.push({ step: "fees", message: msg(e) }); return null; }),
+    ]);
+    const observation = catalog || offers ? amazonObservation(listing.marketplace, mp, asin, catalog, offers, observedAt, mode) : null;
+    return { listing, mode, observation, fees, errors, calls: client.calls - before };
+  }
+
+  private async syncTikTok(listing: ListingRef, observedAt: string, errors: SyncStepError[]): Promise<ListingSync> {
+    const conn = this.connectors.tiktok;
+    if (!conn) return this.unconfigured(listing, "TIKTOK");
+    const { client, mode } = conn;
+    const before = client.calls;
+    let observation: MarketObservation | null = null;
+    try {
+      observation = tiktokObservation(listing.marketplace, await client.getProduct(listing.externalId), observedAt, mode);
+    } catch (e) { errors.push({ step: "product", message: msg(e) }); }
+
+    let fees: FeeQuote | null = null;
+    try {
+      const sample = settlementSample(listing.externalId, await this.tiktokSettlements(client));
+      if (sample.units >= this.policy.tiktok.minSettledUnits) {
+        fees = tiktokSettlementQuote(listing.marketplace, listing.externalId, listing.sellingPrice,
+          MARKETPLACE_PROFILES[listing.marketplace].currency, sample, observedAt.slice(0, 10), mode);
+      }
+    } catch (e) { errors.push({ step: "settlements", message: msg(e) }); }
+    fees ??= rateCardQuote(listing, mode);
+    return { listing, mode, observation, fees, errors, calls: client.calls - before };
+  }
+
+  private async syncWalmart(listing: ListingRef, observedAt: string, errors: SyncStepError[]): Promise<ListingSync> {
+    const conn = this.connectors.walmart;
+    if (!conn) return this.unconfigured(listing, "WALMART");
+    const { client, mode } = conn;
+    const before = client.calls;
+    let observation: MarketObservation | null = null;
+    try {
+      observation = walmartObservation(listing.marketplace, listing.externalId, await client.searchCatalog(listing.productName), observedAt, mode);
+      if (!observation) errors.push({ step: "search", message: `el artículo ${listing.externalId} no aparece en la búsqueda de Walmart` });
+    } catch (e) { errors.push({ step: "search", message: msg(e) }); }
+    return { listing, mode, observation, fees: rateCardQuote(listing, mode), errors, calls: client.calls - before };
+  }
+
+  /** Settled orders of the window, fetched once per gateway (shared by every TikTok listing of a run). */
+  private tiktokSettlements(client: TikTokShopClient): Promise<TikTokOrderStatement[]> {
+    this.tiktokOrders ??= (async () => {
+      const to = Math.floor(this.clock().getTime() / 1000);
+      const from = to - this.policy.tiktok.settlementWindowDays * 86_400;
+      const statements = (await client.statements(from, to)).slice(0, this.policy.tiktok.maxStatements);
+      const orderIds: string[] = [];
+      for (const s of statements) {
+        for (const id of await client.statementOrderIds(s.id)) if (!orderIds.includes(id)) orderIds.push(id);
+      }
+      const out: TikTokOrderStatement[] = [];
+      for (const id of orderIds.slice(0, this.policy.tiktok.maxOrders)) out.push(await client.orderStatement(id));
+      return out;
+    })();
+    return this.tiktokOrders;
+  }
+
+  private unconfigured(listing: ListingRef, key: keyof MarketplaceConnectors["unconfigured"]): ListingSync {
+    return {
+      listing, mode: "LIVE", observation: null, fees: null, calls: 0,
+      errors: [{ step: "config", message: this.connectors.unconfigured[key] ?? "conector sin credenciales" }],
+    };
+  }
+}

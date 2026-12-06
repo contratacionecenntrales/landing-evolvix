@@ -108,6 +108,13 @@ export interface MarketEconomicsInput {
   affiliateCommissionRate?: number;
   /** Share of orders that come through affiliates (TikTok). */
   affiliateOrderShare?: number;
+  /** Where the fee overrides come from (e.g. "SP-API getMyFeesEstimate 2026-12-06"). Audit only. */
+  feeSource?: FeeProvenance;
+}
+
+export interface FeeProvenance {
+  referral?: string;
+  fulfillment?: string;
 }
 
 // ─── Market intelligence signals (primary marketplace) ───────────────────────

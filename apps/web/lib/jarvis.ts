@@ -35,9 +35,10 @@ export async function conversationHistory(conversationId: string): Promise<NonNu
 export async function commandCenter(now: Date) {
   const repos = getRepos();
   const since = new Date(now.getTime() - 24 * 3_600_000);
-  const [pipeline, runs, proposals, memories, decisions, conversations] = await Promise.all([
+  const [pipeline, runs, proposals, memories, decisions, conversations, marketAlerts] = await Promise.all([
     repos.jarvisData.pipeline(), repos.jarvisData.recentRuns(since), repos.agentRuns.latestProposals(),
     repos.memory.recent({ limit: 8 }), repos.decisions.list({ limit: 50 }), repos.agentRuns.conversations(8),
+    repos.jarvisData.marketAlerts(),
   ]);
   const briefing = buildBriefing(pipeline, runs, now);
   const pending = pipeline.filter(awaitsDecision)
@@ -48,7 +49,7 @@ export async function commandCenter(now: Date) {
     .map((p) => ({ evaluationId: p.latest!.evaluationId, label: `${p.name} · ${fmt.num(p.latest!.totalScore, 1)} ${p.latest!.verdict}` }));
   const decidedByEvaluation: Record<string, string> = {};
   for (const d of decisions) if (d.evaluationId && !decidedByEvaluation[d.evaluationId]) decidedByEvaluation[d.evaluationId] = d.type;
-  return { briefing, pending, memories, decisions: decisions.slice(0, 6), decidedByEvaluation, conversations, focusOptions };
+  return { briefing, pending, memories, decisions: decisions.slice(0, 6), decidedByEvaluation, conversations, focusOptions, marketAlerts };
 }
 
 /**

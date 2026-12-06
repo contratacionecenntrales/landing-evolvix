@@ -124,6 +124,38 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.getByText("Respuesta de Jarvis").waitFor();
   console.log("jarvis trace", page.url());
 
+  // Phase 5: marketplace sync (SANDBOX recordings through the real connectors), alerts, briefing
+  await page.goto(BASE + "/operaciones");
+  await page.click('button:has-text("Sincronizar ahora")');
+  const syncMsg = await page.getByText(/Sincronización (correcta|parcial|encolada)/).first();
+  await syncMsg.waitFor({ timeout: 30000 });
+  console.log("sync:", await syncMsg.innerText());
+  await page.reload();
+  console.log("connectors:", (await page.getByTestId("connectors").innerText()).replace(/\s+/g, " ").slice(0, 120));
+  console.log("listings with SP-API fees:", await page.locator('[data-testid="listings"] td:has-text("SP-API (Amazon)")').count());
+  await page.screenshot({ path: OUT + "10-operaciones.png", fullPage: true });
+  await page.click('button:has-text("Generar briefing ahora")');
+  await page.getByText(/Briefing generado|Briefing encolado/).first().waitFor({ timeout: 30000 });
+  console.log("briefing generated");
+
+  await page.goto(BASE + "/alertas");
+  const active = page.getByTestId("alert-item");
+  console.log("active alerts:", await active.count(), "| badge:", await page.getByTestId("alerts-badge").innerText());
+  const retail = page.locator('[data-testid="alert-item"][data-kind="AMAZON_RETAIL_ENTERED"]').first();
+  if (await retail.count()) {
+    if (await retail.locator('button:has-text("Vista")').count()) {
+      await retail.locator('button:has-text("Vista")').click();
+      await page.getByText("Marcada como vista.").waitFor();
+      console.log("alert acknowledged");
+    }
+  }
+  await page.screenshot({ path: OUT + "11-alertas.png", fullPage: true });
+  await page.goto(BASE + "/jarvis");
+  await page.fill('textarea[name="message"]', "Dame el briefing de hoy");
+  await page.click('button:has-text("Enviar")');
+  await page.getByTestId("jarvis-answer").first().waitFor({ timeout: 30000 });
+  console.log("jarvis briefing has market alerts:", (await page.getByTestId("jarvis-answer").first().innerText()).includes("Alertas de mercado"));
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

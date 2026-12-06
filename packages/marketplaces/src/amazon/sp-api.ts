@@ -1,0 +1,129 @@
+import { HttpError, parseJson, query, type HttpResponse, type Transport } from "../http.js";
+import { SP_API_ENDPOINTS, type SpApiRegion } from "./endpoints.js";
+import type { LwaTokenProvider } from "./lwa.js";
+
+// ─── Response shapes (only the fields we read) ────────────────────────────────
+export interface Money { CurrencyCode: string; Amount: number }
+
+export interface CatalogItem {
+  asin: string;
+  summaries?: Array<{ marketplaceId: string; brand?: string; itemName?: string }>;
+  salesRanks?: Array<{
+    marketplaceId: string;
+    classificationRanks?: Array<{ classificationId: string; title: string; rank: number }>;
+    displayGroupRanks?: Array<{ websiteDisplayGroup: string; title: string; rank: number }>;
+  }>;
+}
+
+export interface ItemOffersPayload {
+  ASIN: string;
+  status: string;
+  Summary: {
+    TotalOfferCount: number;
+    LowestPrices?: Array<{ condition: string; fulfillmentChannel: string; LandedPrice?: Money; ListingPrice: Money }>;
+    BuyBoxPrices?: Array<{ condition: string; LandedPrice?: Money; ListingPrice: Money }>;
+    SalesRankings?: Array<{ ProductCategoryId: string; Rank: number }>;
+  };
+  Offers: Array<{
+    SellerId?: string;
+    SubCondition: string;
+    ListingPrice: Money;
+    Shipping?: Money;
+    IsBuyBoxWinner?: boolean;
+    IsFulfilledByAmazon?: boolean;
+  }>;
+}
+
+export interface FeeDetailRaw {
+  FeeType: string;
+  FeeAmount: Money;
+  FinalFee: Money;
+  FeePromotion?: Money;
+  IncludedFeeDetailList?: FeeDetailRaw[];
+}
+
+export interface FeesEstimateResult {
+  Status: "Success" | "ClientError" | "ServiceError";
+  FeesEstimateIdentifier?: { MarketplaceId: string; IdValue: string; SellerInputIdentifier?: string };
+  FeesEstimate?: { TimeOfFeesEstimation: string; TotalFeesEstimate?: Money; FeeDetailList?: FeeDetailRaw[] };
+  Error?: { Type: string; Code: string; Message: string } | null;
+}
+
+interface SpApiErrorBody { errors?: Array<{ code: string; message: string }> }
+
+/**
+ * Amazon Selling Partner API client (LWA access token in `x-amz-access-token`; SP-API no longer
+ * requires AWS SigV4). Operations used:
+ *  - Catalog Items 2022-04-01 getCatalogItem → title, brand, sales ranks
+ *  - Product Pricing v0 getItemOffers → Buy Box, lowest price, offer count, Amazon Retail
+ *  - Product Fees v0 getMyFeesEstimateForASIN → real referral + FBA fees at our price
+ */
+export class SpApiClient {
+  calls = 0;
+
+  constructor(
+    private readonly region: SpApiRegion,
+    private readonly tokens: LwaTokenProvider,
+    private readonly transport: Transport,
+    private readonly endpoint = SP_API_ENDPOINTS[region],
+    private readonly userAgent = "EvolvixCommerceOS/0.5 (Language=TypeScript)",
+  ) {}
+
+  async getCatalogItem(asin: string, marketplaceId: string): Promise<CatalogItem> {
+    const res = await this.request("GET", `/catalog/2022-04-01/items/${encodeURIComponent(asin)}${query({
+      marketplaceIds: marketplaceId, includedData: "summaries,salesRanks",
+    })}`);
+    return parseJson<CatalogItem>("SP-API", res);
+  }
+
+  async getItemOffers(asin: string, marketplaceId: string): Promise<ItemOffersPayload> {
+    const res = await this.request("GET", `/products/pricing/v0/items/${encodeURIComponent(asin)}/offers${query({
+      MarketplaceId: marketplaceId, ItemCondition: "New",
+    })}`);
+    return parseJson<{ payload: ItemOffersPayload }>("SP-API", res).payload;
+  }
+
+  async getMyFeesEstimateForAsin(
+    asin: string, marketplaceId: string, price: Money, opts: { fba: boolean; identifier: string },
+  ): Promise<FeesEstimateResult> {
+    const body = {
+      FeesEstimateRequest: {
+        MarketplaceId: marketplaceId,
+        IsAmazonFulfilled: opts.fba,
+        PriceToEstimateFees: { ListingPrice: price, Shipping: { CurrencyCode: price.CurrencyCode, Amount: 0 } },
+        Identifier: opts.identifier,
+      },
+    };
+    const res = await this.request("POST", `/products/fees/v0/items/${encodeURIComponent(asin)}/feesEstimate`, JSON.stringify(body));
+    const result = parseJson<{ payload: { FeesEstimateResult: FeesEstimateResult } }>("SP-API", res).payload.FeesEstimateResult;
+    if (result.Status !== "Success") {
+      throw new HttpError("SP-API", res.status, result.Error?.Code ?? result.Status, result.Error?.Message ?? "fees estimate failed");
+    }
+    return result;
+  }
+
+  private async request(method: "GET" | "POST", pathAndQuery: string, body?: string): Promise<HttpResponse> {
+    this.calls++;
+    const res = await this.transport({
+      method,
+      url: `${this.endpoint}${pathAndQuery}`,
+      headers: {
+        "x-amz-access-token": await this.tokens.token(),
+        "user-agent": this.userAgent,
+        accept: "application/json",
+        ...(body ? { "content-type": "application/json" } : {}),
+      },
+      ...(body ? { body } : {}),
+    });
+    if (res.status >= 400) {
+      let code = "HTTP_ERROR";
+      let message = res.body.slice(0, 200);
+      try {
+        const e = (JSON.parse(res.body) as SpApiErrorBody).errors?.[0];
+        if (e) { code = e.code; message = e.message; }
+      } catch { /* keep raw */ }
+      throw new HttpError("SP-API", res.status, code, message);
+    }
+    return res;
+  }
+}

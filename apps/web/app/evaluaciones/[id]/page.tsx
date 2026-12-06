@@ -147,10 +147,15 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
                   ["Preparación", u.landed.prep], ["Inbound", u.landed.inbound], ["IVA importación (recuperable)", u.landed.importVatRecoverable]] as const)
                   .map(([k, v]) => <div key={k} className="flex justify-between gap-2"><span className="text-ink-2">{k}</span><span className="tabular">{money(v, u.currency)}</span></div>)}
               </div>
+              {u.feeSources ? (
+                <p className="mt-2" data-testid="fee-sources">
+                  <span className="text-ink-2">Fuente de tarifas — comisión:</span> {u.feeSources.referral} · <span className="text-ink-2">logística:</span> {u.feeSources.fulfillment}
+                </p>
+              ) : null}
               {u.assumptions.length ? <ul className="mt-2 list-disc pl-5 text-ink-2">{u.assumptions.map((a) => <li key={a}>{a}</li>)}</ul> : null}
             </details>
           ))}
-          <p className="text-xs text-ink-2">* Tarifa estimada con la tabla de referencia (sin dato de SP-API).</p>
+          <p className="text-xs text-ink-2">* Tarifa estimada con la tabla de referencia (sin dato de SP-API). Las tarifas reales entran al sincronizar los marketplaces (Operaciones) y generan una nueva evaluación.</p>
         </CardContent>
       </Card>
 

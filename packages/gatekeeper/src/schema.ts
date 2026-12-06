@@ -41,6 +41,7 @@ export const marketSchema = z.object({
   referralRate: rate.optional(), fulfillmentFee: nonNeg.optional(), vatRate: rate.optional(),
   storageCostPerUnitMonth: nonNeg.optional(), inboundFeePerUnit: nonNeg.optional(),
   returnProcessingFee: nonNeg.optional(), affiliateCommissionRate: rate.optional(), affiliateOrderShare: rate.optional(),
+  feeSource: z.object({ referral: z.string().min(1).max(200).optional(), fulfillment: z.string().min(1).max(200).optional() }).optional(),
 });
 
 const competitorSchema = z.object({

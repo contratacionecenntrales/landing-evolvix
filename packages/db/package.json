@@ -24,6 +24,8 @@
     "@evolvix/connectors": "workspace:*",
     "@evolvix/gatekeeper": "workspace:*",
     "@evolvix/jarvis": "workspace:*",
+    "@evolvix/marketplaces": "workspace:*",
+    "@evolvix/ops": "workspace:*",
     "@prisma/client": "6.19.3"
   },
   "main": "./src/index.ts",

@@ -95,9 +95,21 @@ describe("JarvisCore · SANDBOX", () => {
     expect(b.answer).toContain("**Briefing 2026-12-06** — 2 producto(s) esperan tu decisión");
     const p = await core.ask({ message: "¿Cómo va el pipeline?", conversationId: "c" });
     expect(p.answer).toContain("**Pipeline**: 4 producto(s) — Pendiente de decisión 2 · Rechazado 2.");
+    expect(b.answer).not.toContain("Alertas de mercado");
     const u = await core.ask({ message: "Analiza los drones plegables", conversationId: "c" });
     expect(u.delegated).toEqual([]);
     expect(u.answer).toContain("No identifico el producto");
+  });
+
+  it("the briefing includes the active market alerts of the sync jobs, most severe first", async () => {
+    const { core, data } = await sandboxJarvis();
+    const gummies = data.products.find((p) => p.name.startsWith("Magnesium"))!;
+    data.alerts.push(
+      { id: "a1", severity: "INFO", kind: "BSR_WORSENED", status: "OPEN", title: "El BSR empeora un 45,0 %", body: "", productId: gummies.productId, productName: gummies.name, marketplace: "AMAZON_US", lastSeenAt: "2026-12-06T08:00:00Z" },
+      { id: "a2", severity: "CRITICAL", kind: "AMAZON_RETAIL_ENTERED", status: "ACKNOWLEDGED", title: "Amazon Retail vende en Magnesium Glycinate Gummies 60ct (AMAZON_US)", body: "", productId: gummies.productId, productName: gummies.name, marketplace: "AMAZON_US", lastSeenAt: "2026-12-06T08:00:00Z" },
+    );
+    const b = await core.ask({ message: "Dame el briefing", conversationId: "c" });
+    expect(b.answer).toContain("**Alertas de mercado**\n- 🔴 Amazon Retail vende en Magnesium Glycinate Gummies 60ct (AMAZON_US) (vista)\n- 🔵 El BSR empeora un 45,0 %");
   });
 
   it("focus product: delegates on it without name matching", async () => {

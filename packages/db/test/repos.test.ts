@@ -4,7 +4,9 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { createRepos } from "../src/index.js";
+import { createRepos, createOpsRuntime } from "../src/index.js";
+import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
+import { SANDBOX_CANDIDATES } from "@evolvix/gatekeeper";
 
 const url = process.env.TEST_DATABASE_URL;
 const db = url ? new PrismaClient({ datasources: { db: { url } } }) : undefined;
@@ -191,5 +193,57 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(d.decision).toMatchObject({ type: "APPROVE", stageBefore: before, stageAfter: "APPROVED", jarvisRunId: r.runId });
     const pipeline = await repos.jarvisData.pipeline();
     expect(pipeline.find((p) => p.productId === saved.productId)).toMatchObject({ stage: "APPROVED", lastDecision: { type: "APPROVE" } });
+  });
+
+  it("marketplace sync over Postgres: snapshots, fee quotes, re-evaluation, alerts and briefing", async () => {
+    const productIds: string[] = [];
+    for (const c of SANDBOX_CANDIDATES) {
+      const e = await repos.evaluations.save({ input: c, result: evaluateCandidate(c, { evaluatedAt: new Date("2026-12-04T08:00:00Z") }), triggeredBy: "test" });
+      productIds.push(e.productId);
+      for (const l of SANDBOX_LISTINGS.filter((x) => x.candidateId === c.id)) await repos.ops.setExternalId(e.productId, l.marketplace, l.externalId);
+    }
+    const clock = { now: new Date("2026-12-05T08:00:00Z") };
+    const rt = createOpsRuntime({ db: db!, env: {}, clock: () => clock.now });
+    // REJECTED products (neck fan, office chair) are no longer synchronised
+    expect((await repos.ops.listingsToSync(productIds)).map((l) => l.externalId).sort()).toEqual(
+      ["1729587463920817215", "1729601245578934331", "5381927460", "B0C7K2M4QX", "B0C7K2M4QX", "B0C7K2M4QX", "B0D2W4H6PJ"]);
+
+    const s1 = await rt.ops.syncMarketplaces({ trigger: "test", productIds });
+    expect(s1).toMatchObject({ status: "SUCCEEDED", listings: 7, observations: 7, feeQuotes: 7 });
+    const silicone = productIds[0]!;
+    const stageBefore = (await db!.product.findUniqueOrThrow({ where: { id: silicone } })).stage;
+    clock.now = new Date("2026-12-06T08:00:00Z");
+    const s2 = await rt.ops.syncMarketplaces({ trigger: "test", productIds });
+    expect(s2.reevaluated.map((r) => r.productId)).toEqual([silicone]);
+    // a re-evaluation never moves the product through the pipeline
+    expect((await db!.product.findUniqueOrThrow({ where: { id: silicone } })).stage).toBe(stageBefore);
+
+    const latest = await repos.ops.latestEvaluation(silicone);
+    expect(latest!.result.unitEconomics.AMAZON_UK!.fulfillmentFee).toBe(3.41);
+    expect((await repos.ops.lastFeeQuote((await repos.ops.listingsToSync([silicone])).find((l) => l.marketplace === "AMAZON_UK")!.listingId)))
+      .toMatchObject({ source: "SP_API_FEES_ESTIMATE", fulfillmentFee: 3.41, currency: "GBP", externalId: "B0C7K2M4QX" });
+
+    const mine = await db!.alert.findMany({ where: { productId: { in: productIds } }, orderBy: { kind: "asc" } });
+    expect(mine.map((a) => a.kind)).toEqual(["AMAZON_RETAIL_ENTERED", "BSR_WORSENED", "FEE_INCREASE", "OFFER_SURGE", "PRICE_DROP", "UNDERCUT"]);
+
+    // idempotent: the same day again refreshes alerts without duplicating them (partial unique index)
+    const s3 = await rt.ops.syncMarketplaces({ trigger: "test", productIds });
+    expect(s3).toMatchObject({ alertsCreated: 0, reevaluated: [] });
+    const retail = mine.find((a) => a.kind === "AMAZON_RETAIL_ENTERED")!;
+    expect((await db!.alert.findUniqueOrThrow({ where: { id: retail.id } })).occurrences).toBe(2);
+    await expect(db!.alert.create({ data: { ...retail, id: undefined, data: {} } })).rejects.toThrow(/Unique constraint/);
+
+    // CEO acknowledges; the state alert stays active and is still not duplicated
+    expect(await repos.ops.setAlertStatus(retail.id, "ACKNOWLEDGED", "CEO", new Date())).toBe(true);
+    await rt.ops.syncMarketplaces({ trigger: "test", productIds });
+    expect((await db!.alert.findUniqueOrThrow({ where: { id: retail.id } })).status).toBe("ACKNOWLEDGED");
+
+    const b = await rt.ops.dailyBriefing("test");
+    const rec = await db!.briefingRecord.findUniqueOrThrow({ where: { id: b.briefingId } });
+    expect(rec.opsRunId).toBe(b.runId);
+    expect((rec.alerts as Array<{ productId: string }>).some((a) => productIds.includes(a.productId))).toBe(true);
+    const runs = await db!.opsRun.findMany({ where: { id: { in: [s1.runId, s2.runId, b.runId] } } });
+    expect(runs.every((r) => r.status === "SUCCEEDED" && r.finishedAt)).toBe(true);
+    expect(await db!.marketSnapshot.count({ where: { opsRunId: s2.runId } })).toBe(7);
   });
 });

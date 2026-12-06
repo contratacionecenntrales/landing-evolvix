@@ -50,6 +50,22 @@ export interface JarvisData {
   /** Department-agent context for an evaluation: candidate snapshot + niche keywords + latest reviews/quotes. */
   agentContext(evaluationId: string, asOf: Date): Promise<AgentContext | null>;
   recentRuns(since: Date): Promise<RecentRun[]>;
+  /** Active marketplace alerts from the sync jobs (Phase 5). Optional: absent → none. */
+  marketAlerts?(): Promise<MarketAlert[]>;
+}
+
+/** Alert raised by the marketplace sync (Amazon Retail, undercut, fee increase…), as Jarvis sees it. */
+export interface MarketAlert {
+  id: string;
+  severity: "CRITICAL" | "WARNING" | "INFO";
+  kind: string;
+  status: "OPEN" | "ACKNOWLEDGED";
+  title: string;
+  body: string;
+  productId: string;
+  productName: string;
+  marketplace: MarketplaceId | null;
+  lastSeenAt: string;
 }
 
 /** Compact, auditable view of a stored Gatekeeper result. */

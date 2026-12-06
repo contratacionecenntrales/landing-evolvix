@@ -2,13 +2,16 @@
  * pnpm db:seed — load SANDBOX data into the dev database:
  * one research niche with the four Helium 10 fixture uploads, the Gatekeeper evaluations of
  * every SANDBOX candidate, the competitor reviews and supplier quotes of the silicone containers
- * (agent inputs) and Evolvix's risk criteria in Jarvis's memory. Skips anything already seeded.
+ * (agent inputs), Evolvix's risk criteria in Jarvis's memory and — Phase 5 — the marketplace ids of the
+ * SANDBOX listings plus two recorded marketplace syncs (05-12 baseline, then today) and a briefing,
+ * so the Alerts screen starts with real alert history. Skips anything already seeded.
  */
 import { parseHelium10, readSandboxFixture, type Helium10Report } from "@evolvix/connectors";
 import { SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { DEFAULT_POLICY, evaluateCandidate, SANDBOX_CANDIDATES, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { createEmbedder, JarvisMemory, policyMemories } from "@evolvix/jarvis";
-import { createRepos, getPrisma } from "./index.js";
+import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
+import { createOpsRuntime, createRepos, getPrisma } from "./index.js";
 
 const NICHE = "Contenedores de silicona plegables (SANDBOX)";
 const FILES: Array<[Helium10Report, string]> = [
@@ -53,6 +56,26 @@ async function main() {
   let added = 0;
   for (const m of policyMemories(DEFAULT_POLICY, evaluatedAt)) if ((await memory.remember(m)).created) added++;
   console.log(`+ ${added} criterios de riesgo en la memoria de Jarvis (${memory.embedder.model})`);
+
+  for (const l of SANDBOX_LISTINGS) {
+    const name = SANDBOX_CANDIDATES.find((c) => c.id === l.candidateId)!.product.name;
+    const product = await db.product.findFirst({ where: { name }, orderBy: { createdAt: "asc" } });
+    if (product) await repos.ops.setExternalId(product.id, l.marketplace, l.externalId).catch(() => undefined);
+  }
+  if (await db.opsRun.count()) {
+    console.log("= Sincronizaciones de marketplaces ya registradas");
+  } else {
+    // Always SANDBOX here: the seed loads demo data, never calls the real marketplaces.
+    // The baseline replays the 05-12 recordings; evaluations and alerts are stamped with the real time.
+    const market = { at: new Date("2026-12-05T08:00:00Z") };
+    const rt = createOpsRuntime({ db, env: {}, marketClock: () => market.at });
+    const base = await rt.ops.syncMarketplaces({ trigger: "seed:baseline" });
+    market.at = new Date(Math.max(Date.now(), Date.parse("2026-12-06T08:00:00Z")));
+    const today = await rt.ops.syncMarketplaces({ trigger: "seed" });
+    const brief = await rt.ops.dailyBriefing("seed");
+    console.log(`+ Sincronización 05-12: ${base.observations} observaciones · ${base.feeQuotes} tarifas · ${base.reevaluated.length} re-evaluados`);
+    console.log(`+ Sincronización hoy: +${today.alertsCreated} alertas · ${today.reevaluated.length} re-evaluados · briefing con ${brief.openAlerts} alertas abiertas`);
+  }
   await db.$disconnect();
 }
 
