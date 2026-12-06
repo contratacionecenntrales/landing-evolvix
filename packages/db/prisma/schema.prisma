@@ -1,0 +1,446 @@
+// Evolvix Commerce OS — PostgreSQL (Supabase) + pgvector
+// Money is stored as Decimal(14,4) in the marketplace currency; ratios as Decimal(9,6) fractions.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+// ─── Enums ─────────────────────────────────────────────────────────────────────
+enum Marketplace {
+  AMAZON_US
+  AMAZON_UK
+  AMAZON_DE
+  AMAZON_FR
+  AMAZON_IT
+  AMAZON_ES
+  TIKTOK_US
+  TIKTOK_UK
+  TIKTOK_DE
+  TIKTOK_FR
+  TIKTOK_IT
+  TIKTOK_ES
+  WALMART_US
+}
+
+enum Region {
+  US
+  EU
+  UK
+}
+
+enum CurrencyCode {
+  USD
+  EUR
+  GBP
+  CNY
+}
+
+enum PipelineStage {
+  DISCOVERED // ingested from Helium 10 / trends
+  SCREENING // Gatekeeper running / awaiting data
+  REVIEW // Gatekeeper REVIEW or awaiting CEO
+  APPROVED // CEO approved → sourcing
+  SOURCING
+  COMPLIANCE
+  LISTING
+  LAUNCHED
+  REJECTED
+  ARCHIVED
+}
+
+enum Verdict {
+  PASS
+  REVIEW
+  REJECT
+}
+
+enum Incoterm {
+  EXW
+  FOB
+  DDP
+}
+
+enum FreightMode {
+  SEA_LCL
+  SEA_FCL
+  AIR
+  EXPRESS
+}
+
+enum CertificationStatus {
+  OBTAINED
+  FEASIBLE
+  NOT_FEASIBLE
+}
+
+enum DataSource {
+  HELIUM10_BLACKBOX
+  HELIUM10_CEREBRO
+  HELIUM10_MAGNET
+  HELIUM10_XRAY
+  HELIUM10_API
+  AMAZON_SPAPI
+  TIKTOK_SHOP_API
+  TIKTOK_CREATIVE_CENTER
+  WALMART_API
+  SCRAPER
+  MANUAL
+  SANDBOX
+}
+
+enum ImportStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum AgentKind {
+  JARVIS
+  HUNTER
+  SOURCING
+  COMPLIANCE
+  LISTING
+  MEDIA_BUYER
+  CFO
+}
+
+enum AgentRunStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum DecisionType {
+  APPROVE
+  REJECT
+  HOLD
+  OVERRIDE_POLICY
+}
+
+enum MemoryKind {
+  DECISION
+  RISK_CRITERIA
+  PRODUCT_NOTE
+  SUPPLIER_NOTE
+  MARKET_INSIGHT
+  CONVERSATION
+}
+
+// ─── Catalogue & pipeline ──────────────────────────────────────────────────────
+model Product {
+  id                 String        @id @default(cuid())
+  name               String
+  category           String
+  stage              PipelineStage @default(DISCOVERED)
+  primaryMarketplace Marketplace
+  /// Packaged unit, metric.
+  lengthCm           Decimal       @db.Decimal(10, 2)
+  widthCm            Decimal       @db.Decimal(10, 2)
+  heightCm           Decimal       @db.Decimal(10, 2)
+  weightKg           Decimal       @db.Decimal(10, 3)
+  /// ProductAttributes flags (fragile, lithiumBattery, isDietarySupplement…).
+  attributes         Json
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  listings       MarketListing[]
+  quotes         SupplierQuote[]
+  compliance     ComplianceRequirement[]
+  evaluations    GatekeeperEvaluation[]
+  reviewInsights ReviewInsight[]
+  keywords       KeywordMetric[]
+  decisions      Decision[]
+  agentRuns      AgentRun[]
+  memories       MemoryEntry[]
+
+  @@index([stage])
+}
+
+/// Product × marketplace: target price and fee overrides used for unit economics.
+model MarketListing {
+  id                      String       @id @default(cuid())
+  productId               String
+  marketplace             Marketplace
+  externalId              String? /// ASIN / TikTok product id / Walmart item id
+  sellingPrice            Decimal      @db.Decimal(14, 4)
+  currency                CurrencyCode
+  dutyRate                Decimal      @db.Decimal(9, 6)
+  additionalTariffRate    Decimal      @default(0) @db.Decimal(9, 6)
+  returnRate              Decimal      @db.Decimal(9, 6)
+  unsellableReturnShare   Decimal      @db.Decimal(9, 6)
+  avgMonthsInStorage      Decimal      @db.Decimal(6, 2)
+  referralRate            Decimal?     @db.Decimal(9, 6)
+  fulfillmentFee          Decimal?     @db.Decimal(14, 4)
+  vatRate                 Decimal?     @db.Decimal(9, 6)
+  storageCostPerUnitMonth Decimal?     @db.Decimal(14, 4)
+  inboundFeePerUnit       Decimal?     @db.Decimal(14, 4)
+  returnProcessingFee     Decimal?     @db.Decimal(14, 4)
+  affiliateCommissionRate Decimal?     @db.Decimal(9, 6)
+  affiliateOrderShare     Decimal?     @db.Decimal(9, 6)
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+
+  product   Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  snapshots MarketSnapshot[]
+
+  @@unique([productId, marketplace])
+  @@index([marketplace, externalId])
+}
+
+/// Time series of market observations (BSR, price, sales, reviews) per listing.
+model MarketSnapshot {
+  id             String     @id @default(cuid())
+  listingId      String
+  observedAt     DateTime
+  source         DataSource
+  bsr            Int?
+  price          Decimal?   @db.Decimal(14, 4)
+  unitsSoldMonth Int?
+  revenueMonth   Decimal?   @db.Decimal(14, 2)
+  reviews        Int?
+  rating         Decimal?   @db.Decimal(3, 2)
+  sellerCount    Int?
+  /// Full normalised payload (e.g. Xray first-page competitor list).
+  payload        Json?
+  importId       String?
+
+  listing    MarketListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  dataImport DataImport?   @relation(fields: [importId], references: [id])
+
+  @@index([listingId, observedAt])
+}
+
+model KeywordMetric {
+  id           String      @id @default(cuid())
+  productId    String
+  marketplace  Marketplace
+  keyword      String
+  searchVolume Int
+  cpc          Decimal?    @db.Decimal(10, 4)
+  /// Cerebro Iq score / competing products etc.
+  extra        Json?
+  source       DataSource
+  observedAt   DateTime
+  importId     String?
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  dataImport DataImport? @relation(fields: [importId], references: [id])
+
+  @@unique([productId, marketplace, keyword, observedAt])
+  @@index([marketplace, keyword])
+}
+
+/// Defect clusters from 1–3★ review mining (Hunter / Listing agents).
+model ReviewInsight {
+  id                     String   @id @default(cuid())
+  productId              String
+  theme                  String
+  shareOfNegativeReviews Decimal  @db.Decimal(9, 6)
+  solvable               Boolean
+  fixCostPerUnit         Decimal  @db.Decimal(14, 4)
+  sampleQuotes           String[]
+  createdAt              DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+// ─── Sourcing ──────────────────────────────────────────────────────────────────
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String
+  platform  String /// Alibaba, 1688, direct, EU/US local…
+  country   String   @db.Char(2)
+  contact   Json?
+  rating    Decimal? @db.Decimal(3, 2)
+  verified  Boolean  @default(false)
+  notes     String?
+  createdAt DateTime @default(now())
+
+  quotes SupplierQuote[]
+}
+
+model SupplierQuote {
+  id                      String        @id @default(cuid())
+  productId               String
+  supplierId              String
+  unitCost                Decimal       @db.Decimal(14, 4)
+  currency                CurrencyCode
+  incoterm                Incoterm
+  moq                     Int
+  unitsPerShipment        Int
+  manufacturingDays       Int
+  prepCostPerUnit         Decimal       @default(0) @db.Decimal(14, 4)
+  freightMode             FreightMode?
+  freightRatePerCbm       Decimal?      @db.Decimal(14, 4)
+  freightRatePerKg        Decimal?      @db.Decimal(14, 4)
+  freightCurrency         CurrencyCode?
+  freightFixedPerShipment Decimal?      @db.Decimal(14, 4)
+  insuranceRate           Decimal?      @db.Decimal(9, 6)
+  transitDays             Int?
+  validUntil              DateTime?
+  selected                Boolean       @default(false)
+  createdAt               DateTime      @default(now())
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+
+  @@index([productId, selected])
+}
+
+// ─── Compliance ────────────────────────────────────────────────────────────────
+model ComplianceRequirement {
+  id        String              @id @default(cuid())
+  productId String
+  region    Region
+  code      String /// e.g. EU_GPSR, US_FDA_SUPPLEMENT (see gatekeeper compliance/rules.ts)
+  title     String
+  authority String
+  status    CertificationStatus @default(FEASIBLE)
+  evidence  Json? /// test reports, certificates, DoC links
+  dueDate   DateTime?
+  updatedAt DateTime            @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, region, code])
+}
+
+// ─── Gatekeeper (auditable) ────────────────────────────────────────────────────
+model GatekeeperEvaluation {
+  id             String   @id @default(cuid())
+  productId      String
+  policyVersion  String
+  /// SHA-256 of canonical input + policy version — reproducibility key.
+  inputHash      String   @db.Char(64)
+  evaluatedAt    DateTime
+  totalScore     Decimal  @db.Decimal(6, 2)
+  verdict        Verdict
+  verdictReasons String[]
+  /// Full CandidateInput snapshot.
+  input          Json
+  /// Full GatekeeperResult (unit economics, compliance, flags…).
+  result         Json
+  triggeredBy    String? /// user id or agent run id
+
+  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  metrics MetricScore[]
+
+  @@index([productId, evaluatedAt])
+  @@index([verdict, totalScore])
+  @@index([inputHash])
+}
+
+model MetricScore {
+  id           String  @id @default(cuid())
+  evaluationId String
+  metricId     String /// M01_DEMAND … M12_LEAD_TIME
+  weight       Decimal @db.Decimal(6, 2)
+  score        Decimal @db.Decimal(9, 6)
+  points       Decimal @db.Decimal(6, 2)
+  dataComplete Boolean
+  components   Json
+  observed     Json
+  explanation  String
+
+  evaluation GatekeeperEvaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+
+  @@unique([evaluationId, metricId])
+}
+
+// ─── Ingestion traceability ───────────────────────────────────────────────────
+model DataImport {
+  id           String       @id @default(cuid())
+  source       DataSource
+  marketplace  Marketplace?
+  fileName     String?
+  fileSha256   String?      @db.Char(64)
+  status       ImportStatus @default(PENDING)
+  rowsTotal    Int          @default(0)
+  rowsOk       Int          @default(0)
+  rowsRejected Int          @default(0)
+  errors       Json?
+  startedAt    DateTime     @default(now())
+  finishedAt   DateTime?
+
+  snapshots MarketSnapshot[]
+  keywords  KeywordMetric[]
+}
+
+// ─── Agents & Jarvis ───────────────────────────────────────────────────────────
+model AgentRun {
+  id          String         @id @default(cuid())
+  agent       AgentKind
+  parentRunId String? /// Jarvis delegation tree
+  productId   String?
+  status      AgentRunStatus @default(QUEUED)
+  task        String
+  /// Structured (JSON Schema-validated) input / output.
+  input       Json
+  output      Json?
+  error       String?
+  tokensIn    Int?
+  tokensOut   Int?
+  startedAt   DateTime       @default(now())
+  finishedAt  DateTime?
+
+  parent   AgentRun?      @relation("RunTree", fields: [parentRunId], references: [id])
+  children AgentRun[]     @relation("RunTree")
+  product  Product?       @relation(fields: [productId], references: [id])
+  messages AgentMessage[]
+
+  @@index([agent, status])
+  @@index([productId])
+}
+
+model AgentMessage {
+  id        String   @id @default(cuid())
+  runId     String
+  role      String /// system | user | assistant | tool
+  content   Json
+  toolName  String?
+  createdAt DateTime @default(now())
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, createdAt])
+}
+
+/// CEO decisions (approve / reject / override) — Jarvis executive memory source of truth.
+model Decision {
+  id           String       @id @default(cuid())
+  productId    String?
+  type         DecisionType
+  rationale    String
+  evaluationId String?
+  decidedBy    String
+  decidedAt    DateTime     @default(now())
+
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@index([productId, decidedAt])
+}
+
+/// Semantic memory for Jarvis (pgvector). Embedding dimension 1536.
+model MemoryEntry {
+  id        String                       @id @default(cuid())
+  kind      MemoryKind
+  productId String?
+  content   String
+  metadata  Json?
+  embedding Unsupported("vector(1536)")?
+  createdAt DateTime                     @default(now())
+
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@index([kind])
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@evolvix/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "validate": "DATABASE_URL=${DATABASE_URL:-postgresql://validate:validate@localhost:5432/validate} prisma validate",
+    "format": "prisma format",
+    "generate": "DATABASE_URL=${DATABASE_URL:-postgresql://validate:validate@localhost:5432/validate} prisma generate",
+    "migrate:dev": "prisma migrate dev",
+    "test": "DATABASE_URL=${DATABASE_URL:-postgresql://validate:validate@localhost:5432/validate} prisma validate"
+  },
+  "devDependencies": {
+    "prisma": "6.19.3"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3"
+  }
+}
