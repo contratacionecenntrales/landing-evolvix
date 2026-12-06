@@ -1,0 +1,74 @@
+/**
+ * Smoke test of the manual-upload flow against a running app (pnpm --filter @evolvix/web start).
+ * Creates a niche, checks wrong-slot rejection, uploads the four Helium 10 fixtures, evaluates a
+ * product and fetches the audit JSON. Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
+ */
+const { chromium } = require("playwright");
+const path = require("node:path");
+const FIX = path.resolve(__dirname, "../../../packages/connectors/fixtures/helium10") + "/";
+const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
+(async () => {
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+
+  await page.goto(BASE + "/");
+  await page.screenshot({ path: OUT + "1-panel.png", fullPage: true });
+
+  // Create a fresh niche
+  await page.goto(BASE + "/nichos");
+  await page.fill('input[name="name"]', "Prueba E2E contenedores");
+  await page.fill('textarea[name="brands"]', "Kitchtic, Stuff4Kitchen");
+  await Promise.all([page.waitForURL(/\/nichos\/c/), page.click('button[type="submit"]')]);
+  const nicheUrl = page.url();
+  console.log("niche", nicheUrl);
+
+  // Wrong slot: Cerebro file into Xray slot
+  await page.setInputFiles("#file-XRAY", FIX + "cerebro-silicone-containers.csv");
+  await page.getByText(/parece un export de Cerebro/).first().waitFor({ timeout: 15000 });
+  console.log("wrong-slot rejected: OK");
+
+  for (const [slot, file] of [["XRAY", "xray-silicone-containers.csv"], ["CEREBRO", "cerebro-silicone-containers.csv"], ["MAGNET", "magnet-silicone-containers.csv"], ["BLACK_BOX", "blackbox-kitchen.csv"]]) {
+    await page.setInputFiles(`#file-${slot}`, FIX + file);
+    await page.getByText(/Entregado a Agente/).first().waitFor({ timeout: 15000 });
+    await page.waitForTimeout(500);
+    console.log("uploaded", slot);
+  }
+  await page.reload();
+  const covered = await page.getByText("● Cubierto").count();
+  console.log("signals covered:", covered);
+  await page.screenshot({ path: OUT + "2-nicho.png", fullPage: true });
+
+  // Submit evaluation with an invalid field first → values must survive
+  const fill = async (n, v) => page.fill(`[name="${n}"]`, v);
+  const values = { name: "Contenedores plegables E2E", lengthCm: "20", widthCm: "15", heightCm: "8", weightKg: "0.55", unitCost: "3.1",
+    moq: "1000", unitsPerShipment: "2000", manufacturingDays: "20", freightRate: "120", transitDays: "30", fixedCostPerShipment: "1200",
+    prepCostPerUnit: "0.25", sellingPrice: "24.99", dutyRate: "3.4", additionalTariffRate: "25", returnRate: "4", unsellableReturnShare: "50",
+    avgMonthsInStorage: "2", inboundFeePerUnit: "0.3", bsr90dAvg: "1800", bsr365dAvg: "2300", ppcConversionRate: "12", tiktokTrendGrowth30d: "18",
+    avgEngagementRate: "6.5", monthlySales12m: "9800, 9400, 10100" };
+  for (const [k, v] of Object.entries(values)) await fill(k, v);
+  await page.check('[name="attr_foodContact"]');
+  await page.selectOption('[name="demoability3s"]', "5");
+  await page.selectOption('[name="patentRisk"]', "LOW");
+  await page.fill('[name="defects"]', "Tapas que gotean; 32; si; 0.15\nOlor a silicona; 12; si; 0.05");
+  await page.click('button:has-text("Evaluar con el Gatekeeper")');
+  await page.getByText(/12 valores/).waitFor({ timeout: 15000 });
+  console.log("validation error shown; name kept:", await page.inputValue('[name="name"]'));
+
+  await fill("monthlySales12m", "9800, 9400, 10100, 10400, 10900, 11200, 10800, 10600, 11000, 11800, 12900, 12400");
+  await Promise.all([page.waitForURL(/\/evaluaciones\//, { timeout: 20000 }), page.click('button:has-text("Evaluar con el Gatekeeper")')]);
+  console.log("evaluation", page.url());
+  console.log("verdict text:", await page.locator("header").innerText());
+  await page.screenshot({ path: OUT + "3-evaluacion.png", fullPage: true });
+  const json = await (await page.request.get(page.url() + "/json")).json();
+  console.log("json score", json.result.totalScore, json.result.verdict, json.result.inputHash.slice(0, 12));
+
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(BASE + "/");
+  await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });
+  console.log("errors:", errors);
+  await browser.close();
+})().catch((e) => { console.error(e); process.exit(1); });

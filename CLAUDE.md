@@ -55,7 +55,13 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── .env.example
 ├── apps/
-│   └── web/                      # F2: Next.js 15 dashboard + F4 Command Center
+│   └── web/                      # F2 ✅ Next.js 15 (App Router) — Panel, Nichos, Evaluaciones
+│       ├── app/                  #   /  ·  /nichos  ·  /nichos/[id]  ·  /evaluaciones/[id](/json)
+│       │   └── nichos/actions.ts #   server actions: crear nicho, subir informe, evaluar
+│       ├── lib/candidate-form.ts #   formulario → CandidateInput (puro, testeado)
+│       ├── lib/niche.ts          #   servicio: subida a su casilla, vista del nicho, señales
+│       ├── components/           #   ui/ (estilo shadcn), charts/ (Recharts), verdict-badge
+│       └── e2e/smoke.cjs         #   smoke test Playwright contra la app arrancada
 ├── services/
 │   └── agents/                   # F3: FastAPI + LangGraph (Hunter, Sourcing, Compliance,
 │                                 #     Listing, MediaBuyer, CFO) · F4: JarvisCore
@@ -74,8 +80,17 @@ evolvix/
 │   │   │   └── sandbox/          # candidatos realistas para modo SANDBOX
 │   │   ├── test/                 # Vitest (math, size-tier, finance, compliance, metrics, engine)
 │   │   └── scripts/demo.ts       # pnpm demo  (--json para el resultado completo)
-│   ├── db/                       # F1 ✅ Prisma schema (PostgreSQL + pgvector)
-│   └── connectors/               # F2: helium10 (CSV/JSON + API), F5: sp-api, tiktok, walmart
+│   ├── connectors/               # F2 ✅ Helium 10
+│   │   ├── src/csv.ts            #   parser RFC 4180 (BOM, comillas, ; , tab)
+│   │   ├── src/values.ts         #   números US/EU ($1,234.56 · 1.234,56 €), %, booleanos
+│   │   ├── src/responsibility.ts #   agentes y su rol
+│   │   ├── src/helium10/         #   reports.ts (alias de columnas + dueño), parse.ts
+│   │   │                         #   (detección + validación por fila), signals.ts
+│   │   │                         #   (→ MarketSignals), client.ts (SANDBOX / API)
+│   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
+│   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
+│       ├── prisma/migrations/    #   init · research_projects_imports
+│       └── src/                  #   ProjectsRepo, ImportsRepo, EvaluationsRepo, seed.ts
 ```
 
 ## 5. Convenciones
@@ -132,7 +147,9 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - `Supplier` · `SupplierQuote` (incoterm, MOQ, lead time, coste)
 - `ComplianceRequirement` (producto × mercado × norma, estado)
 - `GatekeeperEvaluation` + `MetricScore` (resultado auditable, hash de input, versión de política)
-- `DataImport` (trazabilidad de ingestas Helium 10 / APIs)
+- `ResearchProject` (nicho: agrupa las subidas, una activa por informe, y sus productos)
+- `DataImport` (subida: fuente, agente responsable, hash, locale, filas ok/rechazadas, `supersededAt`)
+  · `ImportRow` (cada línea: celdas originales + valores normalizados + errores)
 - `AgentRun` · `AgentMessage` (trazas de agentes, JSON estructurado)
 - `Decision` (aprobaciones/rechazos del CEO) · `MemoryEntry` (`vector(1536)`, pgvector) para Jarvis
 
@@ -145,6 +162,11 @@ pnpm typecheck     # tsc --noEmit en todos los paquetes
 pnpm demo          # evalúa los candidatos SANDBOX y muestra el informe
 pnpm db:validate   # valida el schema Prisma
 docker compose up -d   # Postgres+pgvector y Redis locales
+pnpm db:migrate    # aplica migraciones (DATABASE_URL)
+pnpm db:seed       # nicho SANDBOX + 4 exports + evaluaciones de ejemplo
+pnpm dev           # http://localhost:3000  (pnpm build && pnpm --filter @evolvix/web start)
+pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
+# Tests de integración de BD: TEST_DATABASE_URL=… pnpm test (se omiten si falta)
 ```
 
 ## 9. Estado de fases
@@ -156,7 +178,16 @@ docker compose up -d   # Postgres+pgvector y Redis locales
     afiliados TikTok), reglas de compliance US/EU/UK, política versionada, 4 candidatos SANDBOX.
   - 95 tests Vitest (fórmulas verificadas a mano), `tsc --noEmit` limpio.
   - `@evolvix/db`: schema Prisma 6 validado (PostgreSQL + extensión `vector`).
-- [ ] **Fase 2 — Ingesta Helium 10 & market data** + dashboard inicial.
+- [x] **Fase 2 — Ingesta Helium 10 & dashboard** (completada 2026-12-06, pendiente de confirmación)
+  - Subida **manual**: una casilla por informe, cada archivo a su responsable
+    (Xray y Black Box → Agente Hunter · Cerebro y Magnet → Agente Listing). Si el archivo es de
+    otro informe, se rechaza indicando la casilla correcta; el intento fallido queda registrado.
+  - Parser CSV/JSON con alias de columnas, detección de informe, configuración regional US/EU,
+    validación por fila (las filas inválidas se excluyen con su motivo) y deduplicación.
+  - `buildSignals`: Xray → competidores top 10 + unidades/mes; Cerebro+Magnet → keywords/CPC.
+    Lo que Helium 10 no exporta (BSR 90/365, ventas 12 m, CVR PPC) se pide en el formulario.
+  - Dashboard Next.js 15: panel (KPIs + puntuaciones), nichos, evaluación auditable + JSON.
+  - 161 tests (95 gatekeeper · 53 connectors · 6 integración Postgres · 7 web) + smoke E2E.
 - [ ] **Fase 3 — Núcleo multi-agente** (6 agentes, tools, JSON Schema).
 - [ ] **Fase 4 — JarvisCore** (memoria vectorial, streaming, Command Center).
 - [ ] **Fase 5 — Conectores oficiales** (SP-API, TikTok Shop, Walmart) y alertas.
@@ -175,5 +206,17 @@ docker compose up -d   # Postgres+pgvector y Redis locales
 - **Veredicto PASS** exige: score ≥ 70, cero knockouts, cero flags `WARN`, datos completos.
 - **Índice HNSW de pgvector** en `MemoryEntry.embedding` irá como migración SQL manual (Fase 4).
 - Prisma fijado en 6.19 (estable); migrar a Prisma 7 (`prisma.config.ts`) cuando se estabilice.
+- **Helium 10 API:** sin contrato público → `ApiHelium10Client` falla explícitamente; la vía
+  principal es la subida manual. **XLSX no soportado** (exportar en CSV).
+- **Re-subida** de un informe: la anterior queda `supersededAt` (auditoría), solo cuenta la activa.
+- **Marcas establecidas** (M02) son una lista manual por nicho; Xray no lo indica.
+- **Formulario de evaluación**: evalúa solo el marketplace principal del nicho (M11 marcará
+  SINGLE_MARKET); multi-mercado llegará con los agentes (F3) y las tarifas reales (F5).
+- El formulario se envía sin el reseteo automático de React 19 (`onSubmit` + `startTransition`)
+  para no perder valores (sobre todo `<select>`) cuando hay errores de validación.
+- `prisma migrate reset` está bloqueado para agentes de IA: los tests de BD usan `migrate deploy`
+  sobre `TEST_DATABASE_URL` y acotan sus aserciones a los datos que crean.
+- BullMQ aún no se usa: las subidas manuales se procesan de forma síncrona (< 20 MB). Las colas
+  entran con el scraping/sincronización programada (F5).
 - Agentes Python (Fase 3) consumen el Gatekeeper vía endpoint HTTP del paquete TS; **nunca**
   se reimplementa el scoring en Python.

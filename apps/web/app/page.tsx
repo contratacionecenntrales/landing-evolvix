@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { RankedBars } from "@/components/charts/ranked-bars";
+import { StatTile } from "@/components/stat-tile";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, Td, Th } from "@/components/ui/table";
+import { VerdictBadge } from "@/components/verdict-badge";
+import { dateTime, MARKETPLACE_LABEL } from "@/lib/format";
+import { getRepos } from "@/lib/niche";
+import { DEFAULT_POLICY } from "@evolvix/gatekeeper";
+
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  const { evaluations, projects } = getRepos();
+  const [all, niches] = await Promise.all([evaluations.list(200), projects.list()]);
+
+  // Latest evaluation per product.
+  const latest = [...new Map(all.map((e) => [e.product.id, e])).values()];
+  const count = (v: string) => latest.filter((e) => e.verdict === v).length;
+  const { passMinScore, reviewMinScore } = DEFAULT_POLICY.verdict;
+  const ranked = [...latest].sort((a, b) => Number(b.totalScore) - Number(a.totalScore));
+
+  return (
+    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+      <header>
+        <h1 className="text-xl font-semibold">Panel de evaluación de productos</h1>
+        <p className="text-sm text-ink-2">12-Point Gatekeeper · política {DEFAULT_POLICY.version}</p>
+      </header>
+
+      <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <StatTile label="Productos evaluados" value={String(latest.length)} hint={`${niches.length} nichos en investigación`} />
+        <StatTile label="PASS" value={String(count("PASS"))} hint={`≥ ${passMinScore} puntos, sin alertas`} />
+        <StatTile label="REVIEW" value={String(count("REVIEW"))} hint="Requieren decisión" />
+        <StatTile label="REJECT" value={String(count("REJECT"))} hint="Knockout o < 55 puntos" />
+      </section>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Puntuación Gatekeeper por producto</CardTitle>
+          <CardDescription>Última evaluación de cada producto, sobre 100. Líneas de referencia: revisión ({reviewMinScore}) y aprobación ({passMinScore}).</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {ranked.length === 0 ? (
+            <p className="text-sm text-ink-2">Aún no hay evaluaciones. Crea un nicho y sube las exportaciones de Helium 10.</p>
+          ) : (
+            <RankedBars
+              ariaLabel="Puntuación Gatekeeper por producto"
+              format="score" domainMax={100}
+              references={[{ x: reviewMinScore, label: `Revisión ${reviewMinScore}` }, { x: passMinScore, label: `PASS ${passMinScore}` }]}
+              data={ranked.map((e) => ({ label: e.product.name, value: Number(e.totalScore), detail: `Veredicto: ${e.verdict}` }))}
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Evaluaciones</CardTitle></CardHeader>
+        <CardContent>
+          <Table>
+            <thead>
+              <tr><Th>Producto</Th><Th>Marketplace</Th><Th className="text-right">Puntuación</Th><Th>Veredicto</Th><Th>Evaluado</Th></tr>
+            </thead>
+            <tbody>
+              {ranked.map((e) => (
+                <tr key={e.id} className="hover:bg-surface-2">
+                  <Td><Link className="font-medium underline-offset-2 hover:underline" href={`/evaluaciones/${e.id}`}>{e.product.name}</Link>
+                    <div className="text-xs text-ink-2">{e.product.category}</div></Td>
+                  <Td>{MARKETPLACE_LABEL[e.product.primaryMarketplace]}</Td>
+                  <Td className="tabular text-right">{Number(e.totalScore).toFixed(2)}</Td>
+                  <Td><VerdictBadge verdict={e.verdict} /></Td>
+                  <Td className="text-ink-2">{dateTime(e.evaluatedAt)}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

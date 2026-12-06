@@ -9,3 +9,4 @@ coverage/
 .turbo/
 __pycache__/
 .venv/
+*.tsbuildinfo
