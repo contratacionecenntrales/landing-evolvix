@@ -20,6 +20,7 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
+    "@evolvix/agents": "workspace:*",
     "@evolvix/connectors": "workspace:*",
     "@evolvix/gatekeeper": "workspace:*",
     "@prisma/client": "6.19.3"

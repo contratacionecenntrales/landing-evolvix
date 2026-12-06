@@ -40,7 +40,7 @@ departamentales y sirve al CEO como interfaz ejecutiva.
 | Tests | Vitest |
 | DB | PostgreSQL (Supabase) + `pgvector`, Prisma ORM (`@evolvix/db`) |
 | Frontend (F2+) | Next.js 15 App Router, Tailwind, shadcn/ui, Recharts |
-| Agentes (F3+) | Python FastAPI + LangGraph (`services/agents`); el scoring se invoca vía el paquete TS / endpoint, **nunca se re-implementa en Python** |
+| Agentes (F3 ✅) | `@evolvix/agents` (TS): runtime propio sobre `@anthropic-ai/sdk` (Claude API) + proveedor SANDBOX determinista; el scoring se invoca en proceso, **nunca se re-implementa** |
 | Colas (F2+) | BullMQ + Redis |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
@@ -55,17 +55,35 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── .env.example
 ├── apps/
-│   └── web/                      # F2 ✅ Next.js 15 (App Router) — Panel, Nichos, Evaluaciones
+│   └── web/                      # F2-F3 ✅ Next.js 15 (App Router) — Panel, Nichos, Evaluaciones, Agentes
 │       ├── app/                  #   /  ·  /nichos  ·  /nichos/[id]  ·  /evaluaciones/[id](/json)
-│       │   └── nichos/actions.ts #   server actions: crear nicho, subir informe, evaluar
+│       │   │                     #   /agentes  ·  /agentes/[id] (informe + consultas + traza)
+│       │   ├── nichos/actions.ts #   server actions: crear nicho, subir informe, evaluar
+│       │   └── agentes/actions.ts#   enviar una evaluación a un agente (síncrono)
+│       ├── lib/agents.ts         #   runtime + AgentRunsRepo, contexto desde la evaluación
 │       ├── lib/candidate-form.ts #   formulario → CandidateInput (puro, testeado)
 │       ├── lib/niche.ts          #   servicio: subida a su casilla, vista del nicho, señales
 │       ├── components/           #   ui/ (estilo shadcn), charts/ (Recharts), verdict-badge
 │       └── e2e/smoke.cjs         #   smoke test Playwright contra la app arrancada
 ├── services/
-│   └── agents/                   # F3: FastAPI + LangGraph (Hunter, Sourcing, Compliance,
-│                                 #     Listing, MediaBuyer, CFO) · F4: JarvisCore
+│   └── agents/                   # reservado (F4+ si hace falta Python); F3 vive en packages/agents
 ├── packages/
+│   ├── agents/                   # F3 ✅ Núcleo multi-agente
+│   │   ├── src/policy.ts         #   política versionada evolvix-agents-2026.12 (PPC, caja,
+│   │   │                         #   afiliados, reglas de listing/claims, léxico de reseñas)
+│   │   ├── src/protocol.ts       #   JSON Schema (zod): AgentReport, Finding+evidencia, Action,
+│   │   │                         #   Artifact, consulta entre agentes
+│   │   ├── src/context.ts        #   AgentContext (candidato, keywords, reseñas, presupuestos)
+│   │   ├── src/tools/            #   12 herramientas deterministas: finance.ts (unit economics,
+│   │   │                         #   sensibilidad de precio, estrés FX, afiliados, cash flow del
+│   │   │                         #   lote, presupuestos) · market.ts (gatekeeper, reseñas,
+│   │   │                         #   keywords, lint de listing, compliance, plan PPC)
+│   │   ├── src/agents/definitions.ts # 6 agentes: prompt, herramientas y a quién consultan
+│   │   ├── src/llm/              #   anthropic.ts (LIVE) · sandbox.ts (playbooks) · factory.ts
+│   │   ├── src/runtime.ts        #   bucle de agente: validación zod, submit_report, consult_agent
+│   │   ├── src/store.ts          #   RunStore (MemoryRunStore / AgentRunsRepo en db)
+│   │   ├── src/sandbox/          #   fixtures (reseñas, presupuestos) + playbooks por agente
+│   │   └── scripts/demo.ts       #   pnpm agents:demo [AGENTE] [--json]
 │   ├── gatekeeper/               # F1 ✅ Motor 12-Point Gatekeeper
 │   │   ├── src/
 │   │   │   ├── types.ts          # contratos de entrada/salida
@@ -89,8 +107,8 @@ evolvix/
 │   │   │                         #   (→ MarketSignals), client.ts (SANDBOX / API)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports
-│       └── src/                  #   ProjectsRepo, ImportsRepo, EvaluationsRepo, seed.ts
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace
+│       └── src/                  #   ProjectsRepo, ImportsRepo, EvaluationsRepo, AgentRunsRepo, seed.ts
 ```
 
 ## 5. Convenciones
@@ -150,7 +168,9 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - `ResearchProject` (nicho: agrupa las subidas, una activa por informe, y sus productos)
 - `DataImport` (subida: fuente, agente responsable, hash, locale, filas ok/rechazadas, `supersededAt`)
   · `ImportRow` (cada línea: celdas originales + valores normalizados + errores)
-- `AgentRun` · `AgentMessage` (trazas de agentes, JSON estructurado)
+- `AgentRun` (agente, tarea, modo LIVE/SANDBOX, modelo, versión de política, nicho, evaluación,
+  árbol de consultas `parentRunId`, informe JSON, tokens) · `AgentMessage` (cada turno y cada
+  llamada de herramienta con su entrada/salida)
 - `Decision` (aprobaciones/rechazos del CEO) · `MemoryEntry` (`vector(1536)`, pgvector) para Jarvis
 
 ## 8. Comandos
@@ -160,6 +180,7 @@ pnpm install
 pnpm test          # vitest en todos los paquetes
 pnpm typecheck     # tsc --noEmit en todos los paquetes
 pnpm demo          # evalúa los candidatos SANDBOX y muestra el informe
+pnpm agents:demo   # los 6 agentes en SANDBOX (AGENTE para uno, --json para el informe)
 pnpm db:validate   # valida el schema Prisma
 docker compose up -d   # Postgres+pgvector y Redis locales
 pnpm db:migrate    # aplica migraciones (DATABASE_URL)
@@ -188,11 +209,19 @@ pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
     Lo que Helium 10 no exporta (BSR 90/365, ventas 12 m, CVR PPC) se pide en el formulario.
   - Dashboard Next.js 15: panel (KPIs + puntuaciones), nichos, evaluación auditable + JSON.
   - 161 tests (95 gatekeeper · 53 connectors · 6 integración Postgres · 7 web) + smoke E2E.
-- [ ] **Fase 3 — Núcleo multi-agente** (6 agentes, tools, JSON Schema).
+- [x] **Fase 3 — Núcleo multi-agente** (completada 2026-12-06, pendiente de confirmación)
+  - `@evolvix/agents`: Hunter, Sourcing, Compliance, Listing/SEO, Media Buyer y CFO con
+    prompts profundos (ES), 12 herramientas deterministas y consultas entre agentes.
+  - Protocolo JSON Schema: cada informe se valida; cada hallazgo debe citar llamadas de
+    herramienta exitosas del propio run (evidencia auditable).
+  - LIVE (Claude API, pensamiento adaptativo, caché del system prompt) / SANDBOX (playbooks
+    deterministas sobre las herramientas reales, sin aleatoriedad).
+  - Trazas completas en `AgentRun`/`AgentMessage`; UI `/agentes` y lanzador en la evaluación.
+  - 219 tests (95 gatekeeper · 53 connectors · 57 agents · 7 integración Postgres · 7 web) + smoke E2E.
 - [ ] **Fase 4 — JarvisCore** (memoria vectorial, streaming, Command Center).
 - [ ] **Fase 5 — Conectores oficiales** (SP-API, TikTok Shop, Walmart) y alertas.
 
-## 10. Decisiones y deuda conocida (leer antes de Fase 2)
+## 10. Decisiones y deuda conocida
 
 - **Tarifas de referencia:** la tabla FBA US y los defaults de referral (TikTok 8 % US / 9 % EU,
   Walmart 15 %, Amazon 15 %) y MPF FY2025 son *referencias*; en Fase 5 se sustituyen por
@@ -218,5 +247,19 @@ pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
   sobre `TEST_DATABASE_URL` y acotan sus aserciones a los datos que crean.
 - BullMQ aún no se usa: las subidas manuales se procesan de forma síncrona (< 20 MB). Las colas
   entran con el scraping/sincronización programada (F5).
-- Agentes Python (Fase 3) consumen el Gatekeeper vía endpoint HTTP del paquete TS; **nunca**
-  se reimplementa el scoring en Python.
+- **Agentes en TypeScript, no Python** (cambio respecto al plan inicial): comparten tipos con el
+  Gatekeeper y los conectores y los llaman en proceso — sin endpoint intermedio ni riesgo de
+  re-implementar el scoring. LangGraph no aporta nada que el bucle propio no cubra hoy.
+- **Bucle de agente propio** (no tool runner): valida cada input con zod (errores vuelven como
+  `tool_result` con `is_error`), registra cada paso, limita turnos (`maxTurns` 12) y
+  profundidad de consulta (`maxConsultDepth` 1: un agente consultado no puede consultar).
+  Sin `tool_choice` forzado (incompatible con thinking); un recordatorio si no llama a
+  herramientas y después falla. `stop_reason` `refusal`/`max_tokens` → run `FAILED`.
+- **LIVE** exige `EVOLVIX_MODE=LIVE`, `EVOLVIX_LLM_MODEL` (sin valor por defecto en el código)
+  y credenciales (`ANTHROPIC_API_KEY` / `ant auth login`). Fallback de rechazo en servidor activo.
+- **SANDBOX** de agentes: playbook fijo por agente sobre las herramientas reales; el informe se
+  compone solo con salidas de herramientas → mismo input, mismo informe.
+- Los runs son **síncronos** dentro de la server action (SANDBOX < 1 s). En LIVE pasarán a
+  BullMQ con streaming en Fase 4.
+- **Cash flow del lote**: depósito 30 % al pedir, IVA de importación recuperado a 60 días,
+  liquidaciones con desfase por canal (Amazon/Walmart 14 d, TikTok 8 d) — política, no código.

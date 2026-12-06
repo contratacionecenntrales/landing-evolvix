@@ -1,7 +1,8 @@
 /**
  * Smoke test of the manual-upload flow against a running app (pnpm --filter @evolvix/web start).
  * Creates a niche, checks wrong-slot rejection, uploads the four Helium 10 fixtures, evaluates a
- * product and fetches the audit JSON. Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
+ * product, fetches the audit JSON, and sends the evaluation to the Hunter (which consults
+ * Compliance) and to the CFO agents, checking their evidence-backed reports. Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
  */
 const { chromium } = require("playwright");
 const path = require("node:path");
@@ -65,6 +66,36 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.screenshot({ path: OUT + "3-evaluacion.png", fullPage: true });
   const json = await (await page.request.get(page.url() + "/json")).json();
   console.log("json score", json.result.totalScore, json.result.verdict, json.result.inputHash.slice(0, 12));
+
+  // Phase 3: send the evaluation to agents (SANDBOX playbooks over the real tools)
+  const evalUrl = page.url();
+  await page.click("summary:has-text('Datos adicionales')");
+  await page.fill('[name="reviews"]', [
+    "1; The lids leak every time I put soup in them.",
+    "2; Cracked along the fold after a month in the dishwasher.",
+    "2; Smells like plastic even after washing.",
+    "5; Perfect for meal prep.",
+  ].join("\n"));
+  await page.fill('[name="quotes"]', "Ningbo HomeWare; 3.10; FOB; 1000; 20\nPackPro DDP; 4.95; DDP; 1500; 18; 32");
+  await page.selectOption('[name="agent"]', "HUNTER");
+  await Promise.all([page.waitForURL(/\/agentes\/c/, { timeout: 30000 }), page.click('button:has-text("Enviar a Agente Hunter")')]);
+  await page.getByRole("heading", { name: "Consultas a otros agentes" }).waitFor();
+  console.log("hunter run", page.url(), "|", (await page.locator("header").innerText()).replace(/\s+/g, " "));
+  console.log("hunter findings:", await page.locator("li:has(svg[aria-label]) .font-medium").count(), "evidence links:", await page.locator('a[href^="#toolu_"]').count());
+  await page.screenshot({ path: OUT + "5-agente-hunter.png", fullPage: true });
+  await page.click('a[href^="/agentes/"]:has-text("Agente Compliance")');
+  await page.getByRole("heading", { name: "Plan de certificación" }).waitFor();
+  console.log("compliance child", page.url());
+
+  await page.goto(evalUrl);
+  await page.selectOption('[name="agent"]', "CFO");
+  await Promise.all([page.waitForURL(/\/agentes\/c/, { timeout: 30000 }), page.click('button:has-text("Enviar a Agente CFO")')]);
+  await page.getByRole("heading", { name: "Flujo de caja del lote" }).waitFor();
+  console.log("cfo run", page.url(), "|", (await page.locator("header").innerText()).replace(/\s+/g, " "));
+  await page.screenshot({ path: OUT + "6-agente-cfo.png", fullPage: true });
+  await page.goto(BASE + "/agentes");
+  console.log("runs listed:", await page.locator('tbody tr').count());
+  await page.screenshot({ path: OUT + "7-agentes.png", fullPage: true });
 
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");

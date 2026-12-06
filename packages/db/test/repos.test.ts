@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseHelium10, readSandboxFixture, buildSignals } from "@evolvix/connectors";
 import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
+import { AgentRuntime, SandboxProvider, sandboxContext } from "@evolvix/agents";
 import { PrismaClient } from "@prisma/client";
 import { createRepos } from "../src/index.js";
 
@@ -88,5 +89,29 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(list.some((e) => e.id === again.id)).toBe(true);
     const times = list.map((e) => e.evaluatedAt.getTime());
     expect(times).toEqual([...times].sort((a, b) => b - a));
+  });
+
+  it("persists an agent run tree (Hunter → Compliance consult) with ordered traces", async () => {
+    let t = 0;
+    const clock = () => new Date(Date.UTC(2026, 11, 6, 12, 0, 0, t++));
+    const runtime = new AgentRuntime({ llm: new SandboxProvider(), store: repos.agentRuns, clock });
+    const context = { ...(await sandboxContext("2026-12-06T12:00:00.000Z")), projectId };
+    const r = await runtime.run({ agent: "HUNTER", objective: "Evalúa el candidato.", context });
+    expect(r.status).toBe("SUCCEEDED");
+
+    const run = await repos.agentRuns.get(r.runId);
+    expect(run).toMatchObject({ agent: "HUNTER", status: "SUCCEEDED", mode: "SANDBOX", model: "sandbox-deterministic", projectId });
+    expect(run!.policyVersion).toBe("evolvix-agents-2026.12+evolvix-2026.12");
+    expect((run!.output as { recommendation: string }).recommendation).toBe(r.report!.recommendation);
+    expect(run!.messages[0]!.role).toBe("user");
+    expect(run!.messages.filter((m) => m.role === "tool").map((m) => m.toolName)).toEqual([...r.toolCalls.map((c) => c.name), "submit_report"]);
+    expect(run!.children).toHaveLength(1);
+    expect(run!.children[0]).toMatchObject({ agent: "COMPLIANCE", status: "SUCCEEDED", parentRunId: r.runId });
+    expect(run!.children[0]!.messages.length).toBeGreaterThan(2);
+
+    const list = await repos.agentRuns.list({ projectId });
+    expect(list.map((x) => x.id)).toContain(r.runId);
+    expect(list.map((x) => x.id)).not.toContain(r.children[0]!.runId);
+    expect(list.find((x) => x.id === r.runId)!._count.children).toBe(1);
   });
 });

@@ -35,6 +35,25 @@ pnpm test && pnpm typecheck
    (BSR 90/365 d, ventas de 12 meses, conversión PPC, escandallo) y pulsa
    **Evaluar con el Gatekeeper**.
 
+## Agentes departamentales (Fase 3)
+
+Desde una evaluación, **Enviar a un agente** (Hunter, Sourcing, Compliance, Listing,
+Media Buyer, CFO). Opcionalmente pega reseñas de la competencia (`estrellas; texto`) y
+presupuestos de proveedores (`proveedor; coste; FOB|EXW|DDP; MOQ; días fabricación[; días tránsito DDP]`).
+Cada agente trabaja solo con sus herramientas deterministas (unit economics, cash flow del
+lote, keywords, review mining, compliance, PPC…), puede consultar a otro agente y entrega un
+informe JSON validado en el que **cada hallazgo cita las llamadas de herramienta** que lo
+prueban. Toda la traza queda en **Agentes** (`/agentes`).
+
+```bash
+pnpm agents:demo             # los 6 agentes en SANDBOX sobre el candidato de ejemplo
+pnpm agents:demo CFO --json  # un agente, informe completo
+```
+
+Modo **LIVE** (Claude API): `EVOLVIX_MODE=LIVE`, `EVOLVIX_LLM_MODEL=<id del modelo>` y
+credenciales (`ant auth login` o `ANTHROPIC_API_KEY`). Sin ellas se usa **SANDBOX**:
+playbooks deterministas sobre las mismas herramientas reales.
+
 ## Uso del Gatekeeper como librería
 
 ```ts

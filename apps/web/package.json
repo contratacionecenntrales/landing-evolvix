@@ -12,6 +12,7 @@
     "e2e": "node e2e/smoke.cjs"
   },
   "dependencies": {
+    "@evolvix/agents": "workspace:*",
     "@evolvix/connectors": "workspace:*",
     "@evolvix/db": "workspace:*",
     "@evolvix/gatekeeper": "workspace:*",

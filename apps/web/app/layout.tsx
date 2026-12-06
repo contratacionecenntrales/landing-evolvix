@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { FolderSearch, LayoutDashboard } from "lucide-react";
+import { Bot, FolderSearch, LayoutDashboard } from "lucide-react";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,6 +11,7 @@ export const metadata: Metadata = {
 const NAV = [
   { href: "/", label: "Panel", Icon: LayoutDashboard },
   { href: "/nichos", label: "Nichos e importaciones", Icon: FolderSearch },
+  { href: "/agentes", label: "Agentes", Icon: Bot },
 ];
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

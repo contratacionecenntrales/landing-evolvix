@@ -7,6 +7,10 @@ import { Table, Td, Th } from "@/components/ui/table";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { dateTime, MARKETPLACE_LABEL, money, pct } from "@/lib/format";
 import { getRepos } from "@/lib/niche";
+import { launcherDefaults } from "@/lib/agents";
+import { AGENT_DEFINITIONS, DEPARTMENT_AGENTS } from "@evolvix/agents";
+import { AgentLauncher } from "./agent-launcher";
+import { AgentRunsTable } from "@/components/agent-runs-table";
 import type { GatekeeperResult } from "@evolvix/gatekeeper";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +40,14 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
   const r = e.result;
   const ues = Object.values(r.unitEconomics);
   const warnings = r.flags.filter((f) => f.code !== "INSUFFICIENT_DATA");
+  const repos = getRepos();
+  const project = e.product.projectId ? await repos.projects.get(e.product.projectId) : null;
+  const activeRows = e.product.projectId ? await repos.imports.activeRows(e.product.projectId) : {};
+  const runs = await repos.agentRuns.list({ evaluationId: e.id, limit: 20 });
+  const agents = DEPARTMENT_AGENTS.map((k) => {
+    const a = AGENT_DEFINITIONS[k];
+    return { kind: a.kind, name: a.name, role: a.role, defaultObjective: a.defaultObjective, tools: a.tools };
+  });
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -174,6 +186,18 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Enviar a un agente</CardTitle>
+          <CardDescription>El agente trabaja sobre esta evaluación (candidato, keywords del nicho y los datos que añadas) con herramientas deterministas; cada cifra de su informe cita la llamada que la produjo.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          <AgentLauncher evaluationId={e.id} agents={agents} defaults={launcherDefaults(project?.name)}
+            hasKeywords={Boolean(activeRows.CEREBRO?.length || activeRows.MAGNET?.length)} />
+          {runs.length ? <AgentRunsTable runs={runs} /> : null}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader><CardTitle>Auditoría</CardTitle></CardHeader>
