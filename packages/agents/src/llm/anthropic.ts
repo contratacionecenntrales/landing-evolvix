@@ -1,9 +1,20 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { LlmProvider, LlmRequest, LlmResponse } from "./provider.js";
+import type { LlmProvider, LlmRequest, LlmResponse, ModelRequest, TextSink } from "./provider.js";
+
+/** Minimal streaming surface (the SDK's BetaMessageStream satisfies it). */
+export interface BetaStreamLike {
+  on(event: "text", listener: (delta: string, snapshot: string) => void): unknown;
+  finalMessage(): Promise<Anthropic.Beta.BetaMessage>;
+}
 
 /** Minimal surface of the SDK client used here (lets tests inject a fake). */
 export interface BetaMessagesClient {
-  beta: { messages: { create(params: Anthropic.Beta.MessageCreateParamsNonStreaming): Promise<Anthropic.Beta.BetaMessage> } };
+  beta: {
+    messages: {
+      create(params: Anthropic.Beta.MessageCreateParamsNonStreaming): Promise<Anthropic.Beta.BetaMessage>;
+      stream?(params: Anthropic.Beta.MessageCreateParamsNonStreaming): BetaStreamLike;
+    };
+  };
 }
 
 export interface AnthropicProviderOptions {
@@ -33,7 +44,7 @@ export class AnthropicProvider implements LlmProvider {
     this.fallbacks = opts.fallbacks ?? true;
   }
 
-  buildParams(req: LlmRequest): Anthropic.Beta.MessageCreateParamsNonStreaming {
+  buildParams(req: ModelRequest): Anthropic.Beta.MessageCreateParamsNonStreaming {
     return {
       model: this.model,
       max_tokens: req.maxTokens,
@@ -48,18 +59,34 @@ export class AnthropicProvider implements LlmProvider {
   }
 
   async createMessage(req: LlmRequest): Promise<LlmResponse> {
-    const m = await this.client.beta.messages.create(this.buildParams(req));
-    return {
-      id: m.id,
-      model: m.model,
-      content: m.content,
-      stopReason: m.stop_reason,
-      stopDetails: m.stop_details ? { category: m.stop_details.category ?? null, explanation: m.stop_details.explanation ?? null } : null,
-      usage: {
-        inputTokens: m.usage.input_tokens + (m.usage.cache_creation_input_tokens ?? 0) + (m.usage.cache_read_input_tokens ?? 0),
-        outputTokens: m.usage.output_tokens,
-        cacheReadTokens: m.usage.cache_read_input_tokens ?? 0,
-      },
-    };
+    return this.send(req);
   }
+
+  async send(req: ModelRequest): Promise<LlmResponse> {
+    return toResponse(await this.client.beta.messages.create(this.buildParams(req)));
+  }
+
+  /** Streaming request: text deltas go to `onText` as they arrive; resolves with the full message. */
+  async stream(req: ModelRequest, onText: TextSink): Promise<LlmResponse> {
+    const streamFn = this.client.beta.messages.stream;
+    if (!streamFn) return this.send(req);
+    const s = streamFn.call(this.client.beta.messages, this.buildParams(req));
+    s.on("text", (delta) => onText(delta));
+    return toResponse(await s.finalMessage());
+  }
+}
+
+function toResponse(m: Anthropic.Beta.BetaMessage): LlmResponse {
+  return {
+    id: m.id,
+    model: m.model,
+    content: m.content,
+    stopReason: m.stop_reason,
+    stopDetails: m.stop_details ? { category: m.stop_details.category ?? null, explanation: m.stop_details.explanation ?? null } : null,
+    usage: {
+      inputTokens: m.usage.input_tokens + (m.usage.cache_creation_input_tokens ?? 0) + (m.usage.cache_read_input_tokens ?? 0),
+      outputTokens: m.usage.output_tokens,
+      cacheReadTokens: m.usage.cache_read_input_tokens ?? 0,
+    },
+  };
 }

@@ -1,5 +1,6 @@
 import type { AgentKind, Prisma, PrismaClient } from "@prisma/client";
 import type { NewRun, RunFinish, RunMessage, RunStore } from "@evolvix/agents";
+import type { DecisionProposal } from "@evolvix/jarvis";
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 
@@ -10,7 +11,7 @@ export class AgentRunsRepo implements RunStore {
   async createRun(run: NewRun): Promise<string> {
     const r = await this.db.agentRun.create({
       data: {
-        agent: run.agent as AgentKind, parentRunId: run.parentRunId, productId: run.productId, projectId: run.projectId,
+        agent: run.agent as AgentKind, parentRunId: run.parentRunId, conversationId: run.conversationId ?? null, productId: run.productId, projectId: run.projectId,
         evaluationId: run.evaluationId, status: "RUNNING", task: run.task, mode: run.mode, model: run.model,
         policyVersion: run.policyVersion, input: json(run.input), startedAt: run.startedAt,
       },
@@ -59,8 +60,75 @@ export class AgentRunsRepo implements RunStore {
         ...withTrace,
         project: { select: { id: true, name: true } },
         product: { select: { id: true, name: true } },
+        parent: { select: { id: true, agent: true } },
         children: { orderBy: { startedAt: "asc" }, include: withTrace },
       },
     });
+  }
+
+  /** Jarvis turns of a conversation, oldest first (Command Center transcript + model history). */
+  async conversation(conversationId: string) {
+    const turns = await this.db.agentRun.findMany({
+      where: { agent: "JARVIS", conversationId },
+      orderBy: [{ startedAt: "asc" }, { id: "asc" }],
+      select: {
+        id: true, task: true, status: true, startedAt: true, finishedAt: true, error: true, output: true, mode: true, model: true,
+        children: {
+          orderBy: { startedAt: "asc" },
+          select: {
+            id: true, agent: true, status: true, output: true, error: true,
+            _count: { select: { messages: { where: { role: "tool", NOT: { toolName: "submit_report" } } }, children: true } },
+          },
+        },
+      },
+    });
+    return turns.map((t) => {
+      const out = (t.output ?? {}) as { answer?: string; proposals?: DecisionProposal[] };
+      return {
+        runId: t.id, message: t.task, status: t.status, startedAt: t.startedAt, finishedAt: t.finishedAt, error: t.error,
+        mode: t.mode, model: t.model, answer: out.answer ?? "", proposals: out.proposals ?? [],
+        agents: t.children.map((c) => {
+          const report = c.output as { recommendation?: string; summary?: string } | null;
+          return {
+            runId: c.id, agent: c.agent, status: c.status, recommendation: report?.recommendation ?? null, summary: report?.summary ?? null,
+            error: c.error, tools: c._count.messages, consultations: c._count.children,
+          };
+        }),
+      };
+    });
+  }
+
+  /** Recent conversations: id, first message and last activity. */
+  async conversations(limit = 10) {
+    const turns = await this.db.agentRun.findMany({
+      where: { agent: "JARVIS", conversationId: { not: null } },
+      orderBy: { startedAt: "desc" },
+      take: 300,
+      select: { conversationId: true, task: true, startedAt: true },
+    });
+    const byId = new Map<string, { conversationId: string; firstMessage: string; lastAt: Date; turns: number }>();
+    for (const t of turns) {
+      const c = byId.get(t.conversationId!);
+      if (!c) byId.set(t.conversationId!, { conversationId: t.conversationId!, firstMessage: t.task, lastAt: t.startedAt, turns: 1 });
+      else { c.firstMessage = t.task; c.turns++; }
+    }
+    return [...byId.values()].slice(0, limit);
+  }
+
+  /** Latest Jarvis proposal per evaluation (from successful turns). */
+  async latestProposals(limit = 100) {
+    const turns = await this.db.agentRun.findMany({
+      where: { agent: "JARVIS", status: "SUCCEEDED" },
+      orderBy: { startedAt: "desc" },
+      take: limit,
+      select: { id: true, startedAt: true, output: true },
+    });
+    const out = new Map<string, DecisionProposal & { runId: string; proposedAt: Date }>();
+    for (const t of turns) {
+      for (const p of ((t.output as { proposals?: DecisionProposal[] } | null)?.proposals ?? [])) {
+        if (!out.has(p.evaluationId)) out.set(p.evaluationId, { ...p, runId: t.id, proposedAt: t.startedAt });
+      }
+    }
+    return out;
   }
 }

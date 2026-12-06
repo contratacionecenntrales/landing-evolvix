@@ -1,9 +1,13 @@
 import type { DepartmentAgent } from "./protocol.js";
 
 export type RunStatus = "RUNNING" | "SUCCEEDED" | "FAILED";
+/** Department agents plus the central orchestrator. */
+export type RunAgentKind = DepartmentAgent | "JARVIS";
 
 export interface NewRun {
-  agent: DepartmentAgent;
+  agent: RunAgentKind;
+  /** Jarvis conversation the run belongs to (Command Center), if any. */
+  conversationId?: string | null;
   parentRunId: string | null;
   task: string;
   input: unknown;

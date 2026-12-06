@@ -127,6 +127,11 @@ enum DecisionType {
   OVERRIDE_POLICY
 }
 
+enum DatasetKind {
+  COMPETITOR_REVIEWS // pasted 1–5★ reviews of competitors (review mining input)
+  SUPPLIER_QUOTES // supplier quotes (Sourcing / CFO input)
+}
+
 enum MemoryKind {
   DECISION
   RISK_CRITERIA
@@ -163,6 +168,7 @@ model Product {
   decisions      Decision[]
   agentRuns      AgentRun[]
   memories       MemoryEntry[]
+  datasets       ProductDataset[]
   project        ResearchProject?        @relation(fields: [projectId], references: [id])
 
   @@index([stage])
@@ -427,29 +433,31 @@ model ResearchProject {
 
 // ─── Agents & Jarvis ───────────────────────────────────────────────────────────
 model AgentRun {
-  id            String         @id @default(cuid())
-  agent         AgentKind
-  parentRunId   String? /// Jarvis delegation tree / agent consultations
-  productId     String?
-  projectId     String?
+  id             String         @id @default(cuid())
+  agent          AgentKind
+  parentRunId    String? /// Jarvis delegation tree / agent consultations
+  /// Command Center conversation (JARVIS turns).
+  conversationId String?
+  productId      String?
+  projectId      String?
   /// Gatekeeper evaluation the run worked from (if any).
-  evaluationId  String?
-  status        AgentRunStatus @default(QUEUED)
-  task          String
+  evaluationId   String?
+  status         AgentRunStatus @default(QUEUED)
+  task           String
   /// LIVE (Claude API) or SANDBOX (deterministic playbook).
-  mode          String         @default("SANDBOX")
+  mode           String         @default("SANDBOX")
   /// Model that served the run (configuration value, or "sandbox-deterministic").
-  model         String?
+  model          String?
   /// Agent policy + Gatekeeper policy versions, e.g. "evolvix-agents-2026.12+evolvix-2026.12".
-  policyVersion String?
+  policyVersion  String?
   /// Structured (JSON Schema-validated) input / output.
-  input         Json
-  output        Json?
-  error         String?
-  tokensIn      Int?
-  tokensOut     Int?
-  startedAt     DateTime       @default(now())
-  finishedAt    DateTime?
+  input          Json
+  output         Json?
+  error          String?
+  tokensIn       Int?
+  tokensOut      Int?
+  startedAt      DateTime       @default(now())
+  finishedAt     DateTime?
 
   parent   AgentRun?        @relation("RunTree", fields: [parentRunId], references: [id])
   children AgentRun[]       @relation("RunTree")
@@ -461,6 +469,7 @@ model AgentRun {
   @@index([productId])
   @@index([projectId, startedAt])
   @@index([parentRunId])
+  @@index([conversationId, startedAt])
 }
 
 model AgentMessage {
@@ -478,30 +487,60 @@ model AgentMessage {
 
 /// CEO decisions (approve / reject / override) — Jarvis executive memory source of truth.
 model Decision {
-  id           String       @id @default(cuid())
+  id           String         @id @default(cuid())
   productId    String?
   type         DecisionType
   rationale    String
   evaluationId String?
   decidedBy    String
-  decidedAt    DateTime     @default(now())
+  decidedAt    DateTime       @default(now())
+  /// Jarvis turn whose proposal the CEO acted on (if any).
+  jarvisRunId  String?
+  /// Pipeline stage before / after the decision (audit).
+  stageBefore  PipelineStage?
+  stageAfter   PipelineStage?
 
   product Product? @relation(fields: [productId], references: [id])
 
   @@index([productId, decidedAt])
 }
 
-/// Semantic memory for Jarvis (pgvector). Embedding dimension 1536.
+/// Semantic memory for Jarvis (pgvector). Dimension = JARVIS_POLICY.memory.dimensions (1024).
+/// HNSW cosine index "MemoryEntry_embedding_hnsw" is created in SQL (migration jarvis_core):
+/// keep it when generating future migrations with `migrate diff`.
 model MemoryEntry {
-  id        String                       @id @default(cuid())
-  kind      MemoryKind
-  productId String?
-  content   String
-  metadata  Json?
-  embedding Unsupported("vector(1536)")?
-  createdAt DateTime                     @default(now())
+  id             String                       @id @default(cuid())
+  kind           MemoryKind
+  productId      String?
+  content        String
+  metadata       Json?
+  embedding      Unsupported("vector(1024)")?
+  /// Embedder that produced the vector; vectors of different models are never compared.
+  embeddingModel String?
+  /// Idempotency key (e.g. "policy:evolvix-2026.12:unit-economics", "decision:<id>").
+  sourceKey      String?                      @unique
+  createdAt      DateTime                     @default(now())
 
   product Product? @relation(fields: [productId], references: [id])
 
   @@index([kind])
+  @@index([embeddingModel, kind])
+}
+
+/// Data pasted for the agents (competitor reviews, supplier quotes). Snapshots: the latest of each
+/// kind is the active one; earlier ones stay for audit.
+model ProductDataset {
+  id          String      @id @default(cuid())
+  productId   String
+  kind        DatasetKind
+  /// Normalised rows (ReviewInput[] / SupplierQuoteInput[]).
+  rows        Json
+  rowCount    Int
+  /// SHA-256 of the canonical rows — identical pastes are not stored twice.
+  contentHash String      @db.Char(64)
+  createdAt   DateTime    @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, kind, createdAt])
 }

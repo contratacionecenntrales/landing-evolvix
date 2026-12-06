@@ -193,7 +193,7 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
           <CardDescription>El agente trabaja sobre esta evaluación (candidato, keywords del nicho y los datos que añadas) con herramientas deterministas; cada cifra de su informe cita la llamada que la produjo.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
-          <AgentLauncher evaluationId={e.id} agents={agents} defaults={launcherDefaults(project?.name)}
+          <AgentLauncher evaluationId={e.id} agents={agents} defaults={await launcherDefaults(e.productId, project?.name)}
             hasKeywords={Boolean(activeRows.CEREBRO?.length || activeRows.MAGNET?.length)} />
           {runs.length ? <AgentRunsTable runs={runs} /> : null}
         </CardContent>

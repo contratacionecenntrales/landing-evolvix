@@ -41,7 +41,8 @@ departamentales y sirve al CEO como interfaz ejecutiva.
 | DB | PostgreSQL (Supabase) + `pgvector`, Prisma ORM (`@evolvix/db`) |
 | Frontend (F2+) | Next.js 15 App Router, Tailwind, shadcn/ui, Recharts |
 | Agentes (F3 ✅) | `@evolvix/agents` (TS): runtime propio sobre `@anthropic-ai/sdk` (Claude API) + proveedor SANDBOX determinista; el scoring se invoca en proceso, **nunca se re-implementa** |
-| Colas (F2+) | BullMQ + Redis |
+| Orquestador (F4 ✅) | `@evolvix/jarvis` (TS): JarvisCore, memoria vectorial pgvector (embeddings Voyage en LIVE / hashing determinista en SANDBOX), streaming NDJSON |
+| Colas (F5) | BullMQ + Redis |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -55,18 +56,22 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── .env.example
 ├── apps/
-│   └── web/                      # F2-F3 ✅ Next.js 15 (App Router) — Panel, Nichos, Evaluaciones, Agentes
+│   └── web/                      # F2-F4 ✅ Next.js 15 (App Router) — Command Center, Panel, Nichos, Evaluaciones, Agentes
 │       ├── app/                  #   /  ·  /nichos  ·  /nichos/[id]  ·  /evaluaciones/[id](/json)
 │       │   │                     #   /agentes  ·  /agentes/[id] (informe + consultas + traza)
+│       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
+│       │   │                     #   pendientes de decisión (aprobar/rechazar/en espera), memoria
+│       │   ├── api/jarvis/       #   POST → NDJSON de JarvisEvent (un turno de Jarvis)
 │       │   ├── nichos/actions.ts #   server actions: crear nicho, subir informe, evaluar
 │       │   └── agentes/actions.ts#   enviar una evaluación a un agente (síncrono)
 │       ├── lib/agents.ts         #   runtime + AgentRunsRepo, contexto desde la evaluación
+│       ├── lib/jarvis.ts         #   JarvisCore sobre la BD, datos del Command Center, recordDecision
 │       ├── lib/candidate-form.ts #   formulario → CandidateInput (puro, testeado)
 │       ├── lib/niche.ts          #   servicio: subida a su casilla, vista del nicho, señales
 │       ├── components/           #   ui/ (estilo shadcn), charts/ (Recharts), verdict-badge
 │       └── e2e/smoke.cjs         #   smoke test Playwright contra la app arrancada
 ├── services/
-│   └── agents/                   # reservado (F4+ si hace falta Python); F3 vive en packages/agents
+│   └── agents/                   # reservado (servicios Python si alguna vez hacen falta)
 ├── packages/
 │   ├── agents/                   # F3 ✅ Núcleo multi-agente
 │   │   ├── src/policy.ts         #   política versionada evolvix-agents-2026.12 (PPC, caja,
@@ -84,6 +89,20 @@ evolvix/
 │   │   ├── src/store.ts          #   RunStore (MemoryRunStore / AgentRunsRepo en db)
 │   │   ├── src/sandbox/          #   fixtures (reseñas, presupuestos) + playbooks por agente
 │   │   └── scripts/demo.ts       #   pnpm agents:demo [AGENTE] [--json]
+│   ├── jarvis/                   # F4 ✅ JarvisCore
+│   │   ├── src/policy.ts         #   evolvix-jarvis-2026.12: léxico de enrutado, memoria, briefing
+│   │   ├── src/core.ts           #   turno = AgentRun JARVIS; bucle con herramientas; delega en
+│   │   │                         #   paralelo (runs hijos); eventos en streaming (JarvisEvent)
+│   │   ├── src/tools.ts          #   search_memory, remember, pipeline_overview, find_products,
+│   │   │                         #   get_evaluation, delegate, propose_decision, daily_briefing
+│   │   ├── src/memory.ts         #   MemoryStore (puerto) + JarvisMemory + criterios de la política
+│   │   ├── src/embedding.ts      #   HashingEmbedder (SANDBOX) · VoyageEmbedder (LIVE)
+│   │   ├── src/briefing.ts       #   briefing diario (función pura): oportunidades, alertas, pasos
+│   │   ├── src/proposals.ts      #   regla de propuesta APPROVE/REJECT/HOLD (el CEO decide)
+│   │   ├── src/intent.ts         #   enrutado determinista ES/EN y resolución de producto
+│   │   ├── src/llm.ts · sandbox.ts # LIVE (stream Claude) · planificador SANDBOX determinista
+│   │   ├── src/data.ts           #   puerto JarvisData (pipeline, evaluaciones, contexto, runs)
+│   │   └── scripts/demo.ts       #   pnpm jarvis:demo ["orden"] · pnpm jarvis:briefing
 │   ├── gatekeeper/               # F1 ✅ Motor 12-Point Gatekeeper
 │   │   ├── src/
 │   │   │   ├── types.ts          # contratos de entrada/salida
@@ -107,8 +126,9 @@ evolvix/
 │   │   │                         #   (→ MarketSignals), client.ts (SANDBOX / API)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace
-│       └── src/                  #   ProjectsRepo, ImportsRepo, EvaluationsRepo, AgentRunsRepo, seed.ts
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core
+│       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
+│                                 #   MemoryRepo (pgvector), JarvisDataRepo, seed.ts
 ```
 
 ## 5. Convenciones
@@ -171,7 +191,10 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - `AgentRun` (agente, tarea, modo LIVE/SANDBOX, modelo, versión de política, nicho, evaluación,
   árbol de consultas `parentRunId`, informe JSON, tokens) · `AgentMessage` (cada turno y cada
   llamada de herramienta con su entrada/salida)
-- `Decision` (aprobaciones/rechazos del CEO) · `MemoryEntry` (`vector(1536)`, pgvector) para Jarvis
+- `AgentRun.conversationId` agrupa los turnos de Jarvis (agent `JARVIS`; sus delegaciones son runs hijos)
+- `Decision` (APPROVE/REJECT/HOLD del CEO, etapa antes/después, `jarvisRunId` de la propuesta)
+- `MemoryEntry` (`vector(1024)` + `embeddingModel` + `sourceKey` único; índice HNSW coseno en SQL)
+- `ProductDataset` (reseñas de competencia y cotizaciones pegadas; la última de cada tipo es la activa)
 
 ## 8. Comandos
 
@@ -181,6 +204,8 @@ pnpm test          # vitest en todos los paquetes
 pnpm typecheck     # tsc --noEmit en todos los paquetes
 pnpm demo          # evalúa los candidatos SANDBOX y muestra el informe
 pnpm agents:demo   # los 6 agentes en SANDBOX (AGENTE para uno, --json para el informe)
+pnpm jarvis:demo "orden"   # un turno de Jarvis en streaming sobre el pipeline SANDBOX
+pnpm jarvis:briefing       # briefing diario (oportunidades, alertas, siguientes pasos)
 pnpm db:validate   # valida el schema Prisma
 docker compose up -d   # Postgres+pgvector y Redis locales
 pnpm db:migrate    # aplica migraciones (DATABASE_URL)
@@ -218,7 +243,16 @@ pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
     deterministas sobre las herramientas reales, sin aleatoriedad).
   - Trazas completas en `AgentRun`/`AgentMessage`; UI `/agentes` y lanzador en la evaluación.
   - 219 tests (95 gatekeeper · 53 connectors · 57 agents · 7 integración Postgres · 7 web) + smoke E2E.
-- [ ] **Fase 4 — JarvisCore** (memoria vectorial, streaming, Command Center).
+- [x] **Fase 4 — JarvisCore** (completada 2026-12-06, pendiente de confirmación)
+  - `@evolvix/jarvis`: orquestador con 8 herramientas; enruta órdenes ES/EN, delega en paralelo
+    en los 6 agentes (runs hijos con trazas), propone APPROVE/REJECT/HOLD y responde en streaming.
+  - Memoria ejecutiva en pgvector: criterios de riesgo (derivados de la política), decisiones del
+    CEO, notas que el CEO pide recordar y conclusiones de cada análisis; búsqueda semántica.
+  - Briefing diario determinista: oportunidades, knockouts, erosión de margen, margen al límite,
+    economía incompleta, evaluaciones antiguas, agentes fallidos y siguientes pasos por responsable.
+  - Command Center `/jarvis`: chat en streaming con agentes en vivo, propuestas y decisiones del CEO
+    (Decision + etapa + memoria), briefing, memoria y conversaciones.
+  - 257 tests (95 gatekeeper · 53 connectors · 57 agents · 35 jarvis · 10 integración Postgres · 7 web) + smoke E2E.
 - [ ] **Fase 5 — Conectores oficiales** (SP-API, TikTok Shop, Walmart) y alertas.
 
 ## 10. Decisiones y deuda conocida
@@ -233,7 +267,9 @@ pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
 - **M05 demoability** y **M07 patentRisk** son juicios (analista/agente) — en Fase 3 los
   producirán los agentes Hunter y Compliance con evidencia almacenada en `AgentRun`.
 - **Veredicto PASS** exige: score ≥ 70, cero knockouts, cero flags `WARN`, datos completos.
-- **Índice HNSW de pgvector** en `MemoryEntry.embedding` irá como migración SQL manual (Fase 4).
+- **Índice HNSW de pgvector** (`MemoryEntry_embedding_hnsw`, coseno) creado a mano en la migración
+  `jarvis_core`: Prisma no lo modela, así que `migrate diff` propondrá `DROP INDEX`; **quitar esa
+  línea** de cualquier migración futura.
 - Prisma fijado en 6.19 (estable); migrar a Prisma 7 (`prisma.config.ts`) cuando se estabilice.
 - **Helium 10 API:** sin contrato público → `ApiHelium10Client` falla explícitamente; la vía
   principal es la subida manual. **XLSX no soportado** (exportar en CSV).
@@ -261,5 +297,24 @@ pnpm --filter @evolvix/web e2e   # smoke test Playwright contra la app arrancada
   compone solo con salidas de herramientas → mismo input, mismo informe.
 - Los runs son **síncronos** dentro de la server action (SANDBOX < 1 s). En LIVE pasarán a
   BullMQ con streaming en Fase 4.
+- **Jarvis nunca decide**: `propose_decision` solo registra una propuesta (regla: Gatekeeper REJECT o
+  algún NO_GO → REJECT; PASS y todos GO/INFO → APPROVE; si no, HOLD). La decisión la toma el CEO en
+  el Command Center y queda en `Decision`, en la etapa del producto y en la memoria (`DECISION`).
+- **Embeddings**: Anthropic no ofrece embeddings; LIVE usa Voyage AI (`VOYAGE_API_KEY` +
+  `EVOLVIX_EMBEDDING_MODEL`, sin modelo por defecto en código, salida 1024). SANDBOX usa
+  `evolvix-hash-v1` (feature hashing de palabras, raíces, bigramas y trigramas): solo similitud
+  léxica. Cada vector guarda su `embeddingModel` y nunca se comparan modelos distintos; al cambiar
+  de embedder hay que re-embeber (los criterios se re-siembran con `pnpm db:seed`).
+- **Criterios que el CEO dicta** («recuerda que el margen mínimo es 35 %») van a memoria y guían
+  las recomendaciones, pero **no cambian** los umbrales del Gatekeeper: eso exige versionar la política.
+- **SANDBOX de Jarvis**: plan fijo (memoria → intención → producto → delegación paralela →
+  propuesta) sobre las herramientas reales; la respuesta se compone solo con sus salidas y se
+  emite en trozos fijos. En LIVE el modelo enruta con las mismas herramientas.
+- **Streaming**: `POST /api/jarvis` devuelve NDJSON; el turno sigue y se persiste aunque el cliente
+  se desconecte. Los agentes delegados corren en el mismo proceso (BullMQ llegará en F5).
+- **Historial de conversación**: se reenvían como texto los últimos 6 turnos (pregunta + respuesta);
+  las llamadas a herramientas de turnos anteriores no se reenvían (están en la traza).
+- **Datasets de agentes**: las reseñas y cotizaciones pegadas en el lanzador se guardan como
+  `ProductDataset` (dedupe por hash) y Jarvis las reutiliza al delegar.
 - **Cash flow del lote**: depósito 30 % al pedir, IVA de importación recuperado a 60 días,
   liquidaciones con desfase por canal (Amazon/Walmart 14 d, TikTok 8 d) — política, no código.

@@ -19,10 +19,10 @@ export function AgentRunsTable({ runs, showProduct = false }: { runs: RunRow[]; 
       </thead>
       <tbody>
         {runs.map((r) => {
-          const report = r.output as AgentReport | null;
+          const report = r.agent === "JARVIS" ? null : (r.output as AgentReport | null);
           return (
             <tr key={r.id}>
-              <Td><Link className="font-medium underline-offset-2 hover:underline" href={`/agentes/${r.id}`}>{AGENT_DEFINITIONS[r.agent as DepartmentAgent]?.name ?? r.agent}</Link>
+              <Td><Link className="font-medium underline-offset-2 hover:underline" href={`/agentes/${r.id}`}>{AGENT_DEFINITIONS[r.agent as DepartmentAgent]?.name ?? (r.agent === "JARVIS" ? "Jarvis" : r.agent)}</Link>
                 <div className="text-xs text-ink-2">{r.mode}</div></Td>
               {showProduct ? <Td>{r.product?.name ?? "—"}<div className="text-xs text-ink-2">{r.project?.name ?? ""}</div></Td> : null}
               <Td className="max-w-md"><span className="line-clamp-2">{r.task}</span></Td>

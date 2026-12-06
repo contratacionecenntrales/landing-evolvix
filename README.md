@@ -54,6 +54,26 @@ Modo **LIVE** (Claude API): `EVOLVIX_MODE=LIVE`, `EVOLVIX_LLM_MODEL=<id del mode
 credenciales (`ant auth login` o `ANTHROPIC_API_KEY`). Sin ellas se usa **SANDBOX**:
 playbooks deterministas sobre las mismas herramientas reales.
 
+## Jarvis · Command Center (Fase 4)
+
+Abre **Jarvis · Command Center** (`/jarvis`) y da órdenes en lenguaje natural, p. ej.
+*«Analiza los contenedores de silicona para USA y Europa, dime si pasa nuestros 12 filtros y
+prepárame el escandallo»*. Jarvis consulta su memoria, identifica el producto (o usa el
+**producto en foco**), delega **en paralelo** en los agentes —verás cada uno trabajar en vivo—,
+te responde en streaming y te **propone** aprobar, rechazar o dejar en espera. **Tú decides** con
+los botones: la decisión cambia la etapa del producto y Jarvis la recuerda.
+
+También: *«¿qué hay hoy?»* (briefing diario), *«¿cómo está el pipeline?»*,
+*«recuerda que el margen mínimo para suplementos es 35 %»*, *«¿qué decidimos sobre…?»*.
+
+```bash
+pnpm jarvis:demo "Buenos días, ¿qué hay hoy?"
+pnpm jarvis:briefing
+```
+
+Memoria vectorial en pgvector. Embeddings LIVE con Voyage AI (`VOYAGE_API_KEY`,
+`EVOLVIX_EMBEDDING_MODEL`); sin ellos, embedder determinista.
+
 ## Uso del Gatekeeper como librería
 
 ```ts

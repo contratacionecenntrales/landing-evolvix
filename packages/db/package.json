@@ -23,6 +23,7 @@
     "@evolvix/agents": "workspace:*",
     "@evolvix/connectors": "workspace:*",
     "@evolvix/gatekeeper": "workspace:*",
+    "@evolvix/jarvis": "workspace:*",
     "@prisma/client": "6.19.3"
   },
   "main": "./src/index.ts",

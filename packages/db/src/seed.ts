@@ -1,10 +1,13 @@
 /**
  * pnpm db:seed — load SANDBOX data into the dev database:
- * one research niche with the four Helium 10 fixture uploads and the Gatekeeper
- * evaluations of every SANDBOX candidate. Skips anything already seeded.
+ * one research niche with the four Helium 10 fixture uploads, the Gatekeeper evaluations of
+ * every SANDBOX candidate, the competitor reviews and supplier quotes of the silicone containers
+ * (agent inputs) and Evolvix's risk criteria in Jarvis's memory. Skips anything already seeded.
  */
 import { parseHelium10, readSandboxFixture, type Helium10Report } from "@evolvix/connectors";
-import { evaluateCandidate, SANDBOX_CANDIDATES } from "@evolvix/gatekeeper";
+import { SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
+import { DEFAULT_POLICY, evaluateCandidate, SANDBOX_CANDIDATES, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
+import { createEmbedder, JarvisMemory, policyMemories } from "@evolvix/jarvis";
 import { createRepos, getPrisma } from "./index.js";
 
 const NICHE = "Contenedores de silicona plegables (SANDBOX)";
@@ -39,6 +42,17 @@ async function main() {
     await repos.evaluations.save({ input: candidate, result, projectId, triggeredBy: "seed:sandbox" });
     console.log(`+ ${candidate.product.name}: ${result.totalScore} → ${result.verdict}`);
   }
+  const silicone = await db.product.findFirst({ where: { name: SILICONE_CONTAINERS.product.name }, orderBy: { createdAt: "asc" } });
+  if (silicone) {
+    const r = await repos.datasets.save(silicone.id, "COMPETITOR_REVIEWS", SILICONE_REVIEWS);
+    const q = await repos.datasets.save(silicone.id, "SUPPLIER_QUOTES", SILICONE_QUOTES);
+    console.log(`${r.created ? "+" : "="} ${SILICONE_REVIEWS.length} reseñas · ${q.created ? "+" : "="} ${SILICONE_QUOTES.length} cotizaciones (${silicone.name})`);
+  }
+
+  const memory = new JarvisMemory(createEmbedder(process.env), repos.memory);
+  let added = 0;
+  for (const m of policyMemories(DEFAULT_POLICY, evaluatedAt)) if ((await memory.remember(m)).created) added++;
+  console.log(`+ ${added} criterios de riesgo en la memoria de Jarvis (${memory.embedder.model})`);
   await db.$disconnect();
 }
 

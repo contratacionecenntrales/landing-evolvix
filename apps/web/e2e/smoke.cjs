@@ -2,7 +2,9 @@
  * Smoke test of the manual-upload flow against a running app (pnpm --filter @evolvix/web start).
  * Creates a niche, checks wrong-slot rejection, uploads the four Helium 10 fixtures, evaluates a
  * product, fetches the audit JSON, and sends the evaluation to the Hunter (which consults
- * Compliance) and to the CFO agents, checking their evidence-backed reports. Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
+ * Compliance) and to the CFO agents, checking their evidence-backed reports. Finally drives
+ * Jarvis in the Command Center: a streamed order delegated in parallel, a proposal, the CEO's
+ * decision and its recall from memory in a later turn. Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
  */
 const { chromium } = require("playwright");
 const path = require("node:path");
@@ -96,6 +98,31 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.goto(BASE + "/agentes");
   console.log("runs listed:", await page.locator('tbody tr').count());
   await page.screenshot({ path: OUT + "7-agentes.png", fullPage: true });
+
+  // Phase 4: Jarvis Command Center
+  const evalId = evalUrl.split("/evaluaciones/")[1];
+  await page.goto(BASE + "/jarvis?f=" + evalId);
+  await page.fill('textarea[name="message"]', "¿Pasa nuestros 12 filtros? Prepárame el escandallo");
+  await page.click('button:has-text("Enviar")');
+  await page.getByTestId("agent-card").first().waitFor({ timeout: 30000 });
+  console.log("streaming: agent cards visible before the answer:", await page.getByTestId("jarvis-answer").count() === 0 ? "yes" : "answer already there");
+  await page.waitForURL(/\/jarvis\?c=conv_/, { timeout: 30000 });
+  await page.getByTestId("jarvis-answer").first().waitFor({ timeout: 30000 });
+  console.log("jarvis answer:", (await page.getByTestId("jarvis-answer").first().innerText()).split("\n")[0]);
+  console.log("agents delegated:", await page.getByTestId("agent-card").count(), "| proposal:", (await page.getByTestId("jarvis-proposal").first().innerText()).split("\n")[0]);
+  await page.screenshot({ path: OUT + "8-jarvis.png", fullPage: true });
+  await page.getByTestId("jarvis-proposal").first().locator('button:has-text("Aprobar")').click();
+  await page.getByText(/Decisión registrada: Aprobar|Registrado en el pipeline/).first().waitFor();
+  console.log("decision recorded");
+  await page.fill('textarea[name="message"]', "¿Qué decidimos sobre este producto?");
+  await page.click('button:has-text("Enviar")');
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="jarvis-answer"]').length >= 2, null, { timeout: 30000 });
+  const recall = await page.getByTestId("jarvis-answer").nth(1).innerText();
+  console.log("recall mentions the decision:", /Decisión del CEO/.test(recall));
+  await page.screenshot({ path: OUT + "9-jarvis-memoria.png", fullPage: true });
+  await page.click('a:has-text("Traza auditable de este turno")');
+  await page.getByText("Respuesta de Jarvis").waitFor();
+  console.log("jarvis trace", page.url());
 
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");

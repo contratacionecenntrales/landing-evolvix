@@ -1,0 +1,222 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import { AnthropicProvider, MemoryRunStore, SandboxProvider, type BetaMessagesClient } from "@evolvix/agents";
+import { describe, expect, it } from "vitest";
+import { EventChannel, JarvisCore, LiveJarvisLlm, type JarvisEvent } from "../src/index.js";
+import { AS_OF, sandboxJarvis, silicone, stepClock } from "./helpers.js";
+
+const ORDER = "Analiza el nicho de contenedores de silicona para USA y Europa, dime si pasa nuestros 12 filtros y prepárame el escandallo";
+
+async function collect(it: AsyncIterable<JarvisEvent>) {
+  const out: JarvisEvent[] = [];
+  for await (const e of it) out.push(e);
+  return out;
+}
+
+describe("JarvisCore · SANDBOX", () => {
+  it("routes, delegates in parallel, proposes HOLD and streams a grounded answer", async () => {
+    const { core, store, data } = await sandboxJarvis();
+    const events = await collect(core.chat({ message: ORDER, conversationId: "c1" }));
+
+    expect(events[0]).toMatchObject({ type: "turn.started", runId: "run_0001", mode: "SANDBOX", conversationId: "c1" });
+    const last = events[events.length - 1]!;
+    expect(last).toMatchObject({ type: "turn.finished", status: "SUCCEEDED", error: null });
+    if (last.type !== "turn.finished") throw new Error("unreachable");
+
+    const tools = events.flatMap((e) => (e.type === "tool.finished" ? [e.name] : []));
+    expect(tools).toEqual(["search_memory", "find_products", "get_evaluation", "search_memory", "delegate", "propose_decision"]);
+
+    const started = events.flatMap((e) => (e.type === "agent.started" ? [[e.agent, e.parentRunId]] : []));
+    expect(started).toEqual([["HUNTER", "run_0001"], ["SOURCING", "run_0001"], ["CFO", "run_0001"], ["COMPLIANCE", "run_0002"]]);
+    // Every agent finishes after it starts; agent tool progress is streamed.
+    for (const e of events.filter((x) => x.type === "agent.started")) {
+      const i = events.indexOf(e);
+      expect(events.findIndex((x, j) => j > i && x.type === "agent.finished" && x.runId === (e as { runId: string }).runId)).toBeGreaterThan(i);
+    }
+    expect(events.filter((e) => e.type === "agent.tool").length).toBeGreaterThan(8);
+
+    const proposals = events.filter((e) => e.type === "proposal");
+    expect(proposals).toHaveLength(1);
+    expect(last.proposals[0]).toMatchObject({ type: "HOLD", productName: silicone(data).name, basis: { verdict: "PASS", score: 78.64 } });
+    expect(last.proposals[0]!.basis.agents.map((a) => a.agent)).toEqual(["HUNTER", "SOURCING", "CFO"]);
+
+    // The final streamed text is exactly the answer; numbers come from the tools.
+    const afterLastTool = events.slice(events.map((e) => e.type).lastIndexOf("tool.finished") + 1);
+    const streamed = afterLastTool.flatMap((e) => (e.type === "text" ? [e.delta] : [])).join("");
+    expect(streamed).toBe(last.answer);
+    expect(last.answer).toContain("Gatekeeper **78,6/100 → PASS**");
+    expect(last.answer).toContain("margen 39,3 %, ROI 180 %");
+    expect(last.answer).toContain("- AMAZON_DE: 26,99 € → beneficio");
+    expect(last.answer).toContain("**Propuesta para tu decisión: En espera.**");
+    expect(last.answer).toContain("$10,904.36"); // CFO batch cash need (hand-verified in the agents package)
+
+    // Persistence: one JARVIS run (conversation, policy versions, output) + 4 child runs.
+    const runs = [...store.runs.values()];
+    const jr = store.get("run_0001");
+    expect(jr).toMatchObject({ agent: "JARVIS", conversationId: "c1", parentRunId: null, status: "SUCCEEDED", policyVersion: "evolvix-jarvis-2026.12+evolvix-agents-2026.12+evolvix-2026.12" });
+    expect((jr.finish!.output as { delegated: unknown[] }).delegated).toHaveLength(3);
+    expect(jr.messages.filter((m) => m.role === "tool").map((m) => m.toolName)).toEqual(tools);
+    expect(runs.filter((r) => r.agent !== "JARVIS").map((r) => [r.agent, r.parentRunId, r.status])).toEqual([
+      ["HUNTER", "run_0001", "SUCCEEDED"], ["SOURCING", "run_0001", "SUCCEEDED"], ["CFO", "run_0001", "SUCCEEDED"], ["COMPLIANCE", "run_0002", "SUCCEEDED"],
+    ]);
+  });
+
+  it("is deterministic: same order, same answer and proposals", async () => {
+    const a = await (await sandboxJarvis()).core.ask({ message: ORDER, conversationId: "c" });
+    const b = await (await sandboxJarvis()).core.ask({ message: ORDER, conversationId: "c" });
+    expect(a.answer).toBe(b.answer);
+    expect(a.proposals).toEqual(b.proposals);
+  });
+
+  it("the analysis is remembered and recalled in a later turn", async () => {
+    const { core, memStore } = await sandboxJarvis();
+    await core.ask({ message: ORDER, conversationId: "c" });
+    const conv = memStore.entries.filter((e) => e.kind === "CONVERSATION");
+    expect(conv).toHaveLength(1);
+    expect(conv[0]!.content).toMatch(/^2026-12-06 · Análisis de Collapsible Silicone Food Storage Containers \(4-pack\) \(Gatekeeper 78\.64\/100, PASS\)\. Agente Hunter: Revisar; Agente Sourcing: Revisar; Agente CFO: Revisar\. Propuesta de Jarvis: En espera/);
+
+    const r = await core.ask({ message: "¿Qué dijimos de los contenedores de silicona?", conversationId: "c" });
+    expect(r.answer).toContain("**Memoria aplicada**");
+    expect(r.answer).toContain("[Conversación] 2026-12-06 · Análisis de Collapsible Silicone");
+  });
+
+  it("remember: stores the CEO's criterion and is honest about the Gatekeeper policy", async () => {
+    const { core, memory } = await sandboxJarvis();
+    const r = await core.ask({ message: "Recuerda que el margen mínimo para suplementos es 35 %", conversationId: "c" });
+    expect(r.toolCalls.map((c) => c.name)).toEqual(["search_memory", "remember"]);
+    expect(r.answer).toContain("Anotado en memoria como **Criterio de riesgo**: «El margen mínimo para suplementos es 35 %».");
+    expect(r.answer).toContain("siguen en la política evolvix-2026.12");
+    const hits = await memory.recall("margen mínimo suplementos");
+    expect(hits[0]!.content).toBe("El margen mínimo para suplementos es 35 %");
+  });
+
+  it("briefing and pipeline turns answer from the data; unknown products are not guessed", async () => {
+    const { core } = await sandboxJarvis();
+    const b = await core.ask({ message: "Buenos días, ¿qué hay hoy?", conversationId: "c" });
+    expect(b.answer).toContain("**Briefing 2026-12-06** — 2 producto(s) esperan tu decisión");
+    const p = await core.ask({ message: "¿Cómo va el pipeline?", conversationId: "c" });
+    expect(p.answer).toContain("**Pipeline**: 4 producto(s) — Pendiente de decisión 2 · Rechazado 2.");
+    const u = await core.ask({ message: "Analiza los drones plegables", conversationId: "c" });
+    expect(u.delegated).toEqual([]);
+    expect(u.answer).toContain("No identifico el producto");
+  });
+
+  it("focus product: delegates on it without name matching", async () => {
+    const { core, data } = await sandboxJarvis();
+    const chair = data.products.find((p) => p.name.startsWith("Ergonomic"))!;
+    const r = await core.ask({ message: "Prepárame el listing", conversationId: "c", focusEvaluationId: chair.evaluations[0]!.id });
+    expect(r.toolCalls.map((c) => c.name)).toEqual(["search_memory", "get_evaluation", "search_memory", "delegate"]);
+    expect(r.delegated.map((d) => [d.agent, d.evaluationId])).toEqual([["LISTING", chair.evaluations[0]!.id]]);
+    // No Cerebro/Magnet keywords for the chair → the Listing agent says so instead of inventing.
+    expect(r.delegated[0]!.status).toBe("FAILED");
+    expect(r.answer).toContain("**Agente Listing** · no completó su análisis");
+    expect(r.proposals).toEqual([]); // the chair is REJECTED, nothing to propose
+  });
+});
+
+// ─── LIVE path with a scripted streaming client ────────────────────────────────
+function msg(content: unknown[], stop: string, extra: Record<string, unknown> = {}): Anthropic.Beta.BetaMessage {
+  return {
+    id: `msg_${Math.random().toString(36).slice(2)}`, type: "message", role: "assistant", model: "test-model", content, stop_reason: stop,
+    stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, ...extra,
+  } as unknown as Anthropic.Beta.BetaMessage;
+}
+
+function scriptedClient(script: Array<(params: Anthropic.Beta.MessageCreateParamsNonStreaming) => Anthropic.Beta.BetaMessage>) {
+  const seen: Anthropic.Beta.MessageCreateParamsNonStreaming[] = [];
+  const client: BetaMessagesClient = {
+    beta: {
+      messages: {
+        create: async () => { throw new Error("Jarvis must stream"); },
+        stream(params) {
+          seen.push(structuredClone(params));
+          const m = script[seen.length - 1]!(params);
+          const listeners: Array<(d: string, s: string) => void> = [];
+          return {
+            on: (_e: "text", l: (d: string, s: string) => void) => { listeners.push(l); },
+            finalMessage: async () => {
+              for (const b of m.content) if (b.type === "text") for (const part of b.text.match(/.{1,5}/gs) ?? []) listeners.forEach((l) => l(part, ""));
+              return m;
+            },
+          };
+        },
+      },
+    },
+  };
+  return { client, seen };
+}
+
+describe("JarvisCore · LIVE adapter (scripted client)", () => {
+  it("streams text, validates tool input, delegates and finishes with the model's text", async () => {
+    const { data, memory } = await sandboxJarvis();
+    const evalId = silicone(data).evaluations[0]!.id;
+    const { client, seen } = scriptedClient([
+      () => msg([{ type: "text", text: "Reviso el pipeline." }, { type: "tool_use", id: "tu1", name: "pipeline_overview", input: {} }], "tool_use"),
+      () => msg([{ type: "tool_use", id: "tu2", name: "delegate", input: { tasks: [] } }], "tool_use"),
+      () => msg([{ type: "tool_use", id: "tu3", name: "delegate", input: { tasks: [{ agent: "CFO", objective: "Escandallo del lote", evaluationId: evalId }] } }], "tool_use"),
+      () => msg([{ type: "text", text: "Margen 39,3 % según el CFO." }], "end_turn"),
+    ]);
+    const store = new MemoryRunStore();
+    const core = new JarvisCore({
+      llm: new LiveJarvisLlm(new AnthropicProvider({ model: "test-model", client })), agentLlm: new SandboxProvider(),
+      store, data, memory, clock: stepClock(),
+    });
+    const events = await collect(core.chat({ message: "¿Cuánta caja necesita el lote de silicona?", conversationId: "c", history: [{ role: "user", text: "hola" }, { role: "assistant", text: "Hola, CEO." }] }));
+    const last = events[events.length - 1]!;
+    expect(last).toMatchObject({ type: "turn.finished", status: "SUCCEEDED", answer: "Margen 39,3 % según el CFO." });
+
+    const p = seen[0]!;
+    expect(p.model).toBe("test-model");
+    expect(p.thinking).toEqual({ type: "adaptive" });
+    expect((p.system as Array<{ cache_control?: unknown }>)[0]!.cache_control).toEqual({ type: "ephemeral" });
+    expect(p.tools!.map((t) => (t as { name: string }).name).sort()).toEqual(["daily_briefing", "delegate", "find_products", "get_evaluation", "pipeline_overview", "propose_decision", "remember", "search_memory"]);
+    expect(p.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(p.messages[2]!.content as string).toContain("Producto en foco: ninguno.");
+
+    // The invalid delegate input came back as an is_error tool_result.
+    const third = seen[2]!.messages[seen[2]!.messages.length - 1]!.content as Array<{ is_error?: boolean; content: string }>;
+    expect(third[0]!.is_error).toBe(true);
+    expect(third[0]!.content).toContain("Entrada inválida para delegate");
+
+    expect(events.filter((e) => e.type === "text").map((e) => (e as { delta: string }).delta).join("")).toBe("Reviso el pipeline.Margen 39,3 % según el CFO.");
+    const cfo = [...store.runs.values()].find((r) => r.agent === "CFO")!;
+    expect(cfo.parentRunId).toBe("run_0001");
+    expect(store.get("run_0001")).toMatchObject({ mode: "LIVE", model: "test-model", finish: { tokensIn: 40, tokensOut: 20 } });
+  });
+
+  it("refusal and max_tokens fail the turn explicitly", async () => {
+    const { data, memory } = await sandboxJarvis();
+    for (const [stop, extra, error] of [
+      ["refusal", { stop_details: { type: "refusal", category: "cyber", explanation: "no" } }, "El modelo declinó la petición (cyber): no"],
+      ["max_tokens", {}, "Respuesta truncada por max_tokens."],
+    ] as const) {
+      const { client } = scriptedClient([() => msg([], stop, extra)]);
+      const core = new JarvisCore({ llm: new LiveJarvisLlm(new AnthropicProvider({ model: "m", client })), agentLlm: new SandboxProvider(), store: new MemoryRunStore(), data, memory, clock: stepClock() });
+      const r = await core.ask({ message: "hola", conversationId: "c" });
+      expect(r).toMatchObject({ status: "FAILED", error });
+    }
+  });
+});
+
+describe("EventChannel", () => {
+  it("delivers queued and awaited items in order, then ends; failures reject", async () => {
+    const ch = new EventChannel<number>();
+    ch.push(1);
+    const p = collectN(ch);
+    ch.push(2);
+    ch.close();
+    ch.push(3);
+    expect(await p).toEqual([1, 2]);
+    const bad = new EventChannel<number>();
+    const q = collectN(bad);
+    bad.fail(new Error("boom"));
+    await expect(q).rejects.toThrow("boom");
+  });
+});
+
+async function collectN(ch: AsyncIterable<number>) {
+  const out: number[] = [];
+  for await (const x of ch) out.push(x);
+  return out;
+}
+
+void AS_OF;

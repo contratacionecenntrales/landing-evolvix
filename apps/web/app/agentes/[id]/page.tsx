@@ -7,6 +7,7 @@ import { Table, Td, Th } from "@/components/ui/table";
 import { metricLabel, metricValue } from "@/lib/agent-format";
 import { dateTime, int } from "@/lib/format";
 import { getRepos } from "@/lib/niche";
+import { RichText } from "@/components/rich-text";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,9 @@ export default async function AgentRunPage({ params }: { params: Promise<{ id: s
   const run = await getRepos().agentRuns.get(id);
   if (!run) notFound();
   const agent = AGENT_DEFINITIONS[run.agent as DepartmentAgent];
-  const report = run.output as AgentReport | null;
+  const isJarvis = run.agent === "JARVIS";
+  const report = isJarvis ? null : (run.output as AgentReport | null);
+  const jarvisAnswer = isJarvis ? ((run.output as { answer?: string } | null)?.answer ?? null) : null;
   const seconds = run.finishedAt ? (run.finishedAt.getTime() - run.startedAt.getTime()) / 1000 : null;
   const toolMsgs = run.messages.filter((m) => m.role === "tool");
   const toolNames = new Map(toolMsgs.map((m) => [(m.content as { toolUseId: string }).toolUseId, m.toolName ?? "?"]));
@@ -33,10 +36,11 @@ export default async function AgentRunPage({ params }: { params: Promise<{ id: s
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          {run.parentRunId ? <Link href={`/agentes/${run.parentRunId}`} className="text-xs text-ink-2 hover:underline">← Ejecución que hizo la consulta</Link>
+          {isJarvis && run.conversationId ? <Link href={`/jarvis?c=${run.conversationId}`} className="text-xs text-ink-2 hover:underline">← Conversación en el Command Center</Link>
+            : run.parentRunId ? <Link href={`/agentes/${run.parentRunId}`} className="text-xs text-ink-2 hover:underline">← {run.parent?.agent === "JARVIS" ? "Turno de Jarvis que delegó" : "Ejecución que hizo la consulta"}</Link>
             : run.evaluationId ? <Link href={`/evaluaciones/${run.evaluationId}`} className="text-xs text-ink-2 hover:underline">← Evaluación</Link>
             : <Link href="/agentes" className="text-xs text-ink-2 hover:underline">← Agentes</Link>}
-          <h1 className="text-xl font-semibold">{agent?.name ?? run.agent}</h1>
+          <h1 className="text-xl font-semibold">{agent?.name ?? (isJarvis ? "Jarvis" : run.agent)}</h1>
           <p className="text-sm text-ink-2">{run.product?.name ?? "Sin producto"}{run.project ? ` · ${run.project.name}` : ""}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -54,6 +58,13 @@ export default async function AgentRunPage({ params }: { params: Promise<{ id: s
         <Card>
           <CardHeader><CardTitle>Error</CardTitle></CardHeader>
           <CardContent className="flex items-start gap-2 text-sm"><SeverityIcon severity="CRITICAL" /><span>{run.error}</span></CardContent>
+        </Card>
+      ) : null}
+
+      {jarvisAnswer ? (
+        <Card>
+          <CardHeader><CardTitle>Respuesta de Jarvis</CardTitle></CardHeader>
+          <CardContent className="text-sm"><RichText text={jarvisAnswer} /></CardContent>
         </Card>
       ) : null}
 
@@ -128,7 +139,7 @@ export default async function AgentRunPage({ params }: { params: Promise<{ id: s
 
       {run.children.length ? (
         <Card>
-          <CardHeader><CardTitle>Consultas a otros agentes</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{isJarvis ? "Agentes delegados (en paralelo)" : "Consultas a otros agentes"}</CardTitle></CardHeader>
           <CardContent>
             <ul className="flex flex-col gap-2 text-sm">
               {run.children.map((c) => {

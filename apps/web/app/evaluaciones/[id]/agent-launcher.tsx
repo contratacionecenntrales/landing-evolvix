@@ -47,7 +47,7 @@ export function AgentLauncher({ evaluationId, agents, defaults, hasKeywords }: P
       </div>
       {!hasKeywords ? <p className="text-xs text-ink-2">Este nicho no tiene Cerebro/Magnet activos: Listing y Media Buyer trabajarán solo con las keywords de la evaluación o no podrán entregar.</p> : null}
       <details className="rounded-lg border border-line p-3 text-sm">
-        <summary className="cursor-pointer font-medium">Datos adicionales: reseñas de la competencia y cotizaciones</summary>
+        <summary className="cursor-pointer font-medium">Datos adicionales: reseñas de la competencia y cotizaciones (se guardan en el producto; Jarvis las reutiliza)</summary>
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
           <Label>Reseñas (una por línea: estrellas; texto)
             <Textarea name="reviews" defaultValue={vals?.reviews ?? defaults.reviews} rows={8} placeholder="1; The lids leak every time…" />

@@ -6,16 +6,23 @@ export type ContentBlock = Anthropic.Beta.BetaContentBlock;
 export type MessageParam = Anthropic.Beta.BetaMessageParam;
 export type ToolSpec = Anthropic.Beta.BetaTool;
 
-export interface LlmRequest {
-  agent: AgentDefinition;
-  /** Server-side task context. LIVE providers never send it; SANDBOX plans from it. */
-  context: AgentContext;
+/** What is actually sent to the model (shared by department agents and Jarvis). */
+export interface ModelRequest {
   system: string;
   tools: ToolSpec[];
   messages: MessageParam[];
   maxTokens: number;
   effort: "low" | "medium" | "high" | "xhigh" | "max";
 }
+
+export interface LlmRequest extends ModelRequest {
+  agent: AgentDefinition;
+  /** Server-side task context. LIVE providers never send it; SANDBOX plans from it. */
+  context: AgentContext;
+}
+
+/** Receives text deltas as the model writes them (streaming). */
+export type TextSink = (delta: string) => void;
 
 export interface LlmResponse {
   id: string;

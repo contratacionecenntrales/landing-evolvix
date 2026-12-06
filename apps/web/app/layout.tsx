@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bot, FolderSearch, LayoutDashboard } from "lucide-react";
+import { Bot, FolderSearch, LayoutDashboard, Sparkles } from "lucide-react";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -9,6 +9,7 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
+  { href: "/jarvis", label: "Jarvis · Command Center", Icon: Sparkles },
   { href: "/", label: "Panel", Icon: LayoutDashboard },
   { href: "/nichos", label: "Nichos e importaciones", Icon: FolderSearch },
   { href: "/agentes", label: "Agentes", Icon: Bot },

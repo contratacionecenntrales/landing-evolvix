@@ -16,6 +16,7 @@
     "@evolvix/connectors": "workspace:*",
     "@evolvix/db": "workspace:*",
     "@evolvix/gatekeeper": "workspace:*",
+    "@evolvix/jarvis": "workspace:*",
     "@prisma/client": "6.19.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

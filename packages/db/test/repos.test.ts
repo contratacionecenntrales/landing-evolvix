@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseHelium10, readSandboxFixture, buildSignals } from "@evolvix/connectors";
 import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
-import { AgentRuntime, SandboxProvider, sandboxContext } from "@evolvix/agents";
+import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
+import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
 import { createRepos } from "../src/index.js";
 
@@ -113,5 +114,82 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(list.map((x) => x.id)).toContain(r.runId);
     expect(list.map((x) => x.id)).not.toContain(r.children[0]!.runId);
     expect(list.find((x) => x.id === r.runId)!._count.children).toBe(1);
+  });
+
+  it("pgvector memory: upsert by sourceKey, cosine search scoped by model, kind and product", async () => {
+    const model = `test-hash-${Date.now()}`; // isolates this run's vectors in the shared test DB
+    const e = new HashingEmbedder();
+    const embed = (t: string) => e.embedOne(t);
+    const at = new Date("2026-12-06T10:00:00Z");
+    const key = `test:${model}:margin`;
+    const a = await repos.memory.upsert({ kind: "RISK_CRITERIA", content: "Margen neto mínimo del 30 %", embedding: embed("Margen neto mínimo del 30 %"), embeddingModel: model, sourceKey: key, createdAt: at });
+    const b = await repos.memory.upsert({ kind: "RISK_CRITERIA", content: "Margen neto mínimo del 32 %", embedding: embed("Margen neto mínimo del 32 %"), embeddingModel: model, sourceKey: key, createdAt: at });
+    expect(a.created).toBe(true);
+    expect(b).toEqual({ id: a.id, created: false });
+    const product = await db!.product.findFirstOrThrow({ where: { projectId } });
+    await repos.memory.upsert({ kind: "PRODUCT_NOTE", content: "Margen neto: negociar la tapa reforzada", productId: product.id, embedding: embed("Margen neto: negociar la tapa reforzada"), embeddingModel: model, createdAt: at });
+    await repos.memory.upsert({ kind: "SUPPLIER_NOTE", content: "Ningbo cierra en Año Nuevo chino", embedding: embed("Ningbo cierra en Año Nuevo chino"), embeddingModel: model, createdAt: at });
+
+    const q = embed("margen neto mínimo");
+    const hits = await repos.memory.search(q, { embeddingModel: model, limit: 10 });
+    expect(hits).toHaveLength(3);
+    expect(hits[0]!.content).toBe("Margen neto mínimo del 32 %");
+    // Same cosine as computed in TypeScript.
+    expect(hits[0]!.score).toBeCloseTo(q.reduce((s2, x, i) => s2 + x * embed("Margen neto mínimo del 32 %")[i]!, 0), 5);
+    expect((await repos.memory.search(q, { embeddingModel: model, kinds: ["SUPPLIER_NOTE"], limit: 5 })).map((h) => h.kind)).toEqual(["SUPPLIER_NOTE"]);
+    const other = await repos.memory.search(q, { embeddingModel: model, productId: "not-this-product", limit: 5 });
+    expect(other.some((h) => h.kind === "PRODUCT_NOTE")).toBe(false);
+    expect(await repos.memory.search(q, { embeddingModel: `${model}-other`, limit: 5 })).toEqual([]);
+  });
+
+  it("datasets: identical pastes are not duplicated; the latest snapshot is active", async () => {
+    const product = await db!.product.findFirstOrThrow({ where: { projectId } });
+    const first = await repos.datasets.save(product.id, "COMPETITOR_REVIEWS", SILICONE_REVIEWS);
+    const same = await repos.datasets.save(product.id, "COMPETITOR_REVIEWS", SILICONE_REVIEWS);
+    expect(same).toEqual({ id: first.id, created: false });
+    await repos.datasets.save(product.id, "SUPPLIER_QUOTES", SILICONE_QUOTES.slice(0, 1));
+    await repos.datasets.save(product.id, "SUPPLIER_QUOTES", SILICONE_QUOTES);
+    const active = await repos.datasets.active(product.id);
+    expect(active.reviews).toHaveLength(SILICONE_REVIEWS.length);
+    expect(active.quotes.map((q) => q.supplier)).toEqual(SILICONE_QUOTES.map((q) => q.supplier));
+  });
+
+  it("Jarvis turn over Postgres: child runs, conversation, proposal, CEO decision and memory", async () => {
+    const result = evaluateCandidate(SILICONE_CONTAINERS, { evaluatedAt: "2026-12-06T00:00:00Z" });
+    const saved = await repos.evaluations.save({ input: SILICONE_CONTAINERS, result, projectId });
+    await repos.datasets.save(saved.productId, "COMPETITOR_REVIEWS", SILICONE_REVIEWS);
+    await repos.datasets.save(saved.productId, "SUPPLIER_QUOTES", SILICONE_QUOTES);
+
+    const ctx = await repos.jarvisData.agentContext(saved.id, new Date("2026-12-06T12:00:00Z"));
+    expect(ctx!.keywords!.length).toBeGreaterThan(5); // the niche's active Cerebro + Magnet uploads
+    expect(ctx!.reviews).toHaveLength(SILICONE_REVIEWS.length);
+    expect(ctx!.quotes).toHaveLength(3);
+
+    let t = 0;
+    const clock = () => new Date(Date.UTC(2026, 11, 6, 13, 0, 0, t++));
+    const memory = new JarvisMemory(new HashingEmbedder(), repos.memory);
+    const core = new JarvisCore({ llm: new SandboxJarvisLlm(), agentLlm: new SandboxProvider(), store: repos.agentRuns, data: repos.jarvisData, memory, clock });
+    const conversationId = `conv_test_${saved.id}`;
+    const r = await core.ask({ message: "¿Pasa nuestros 12 filtros? Prepárame el escandallo", conversationId, focusEvaluationId: saved.id });
+    expect(r.status).toBe("SUCCEEDED");
+    expect(r.delegated.map((d) => [d.agent, d.status])).toEqual([["HUNTER", "SUCCEEDED"], ["SOURCING", "SUCCEEDED"], ["CFO", "SUCCEEDED"]]);
+    expect(r.proposals[0]).toMatchObject({ evaluationId: saved.id, type: "HOLD" });
+
+    const turns = await repos.agentRuns.conversation(conversationId);
+    expect(turns).toHaveLength(1);
+    expect(turns[0]).toMatchObject({ runId: r.runId, status: "SUCCEEDED", answer: r.answer });
+    expect(turns[0]!.agents.map((a) => a.agent)).toEqual(["HUNTER", "SOURCING", "CFO"]);
+    const jr = await repos.agentRuns.get(r.runId);
+    expect(jr).toMatchObject({ agent: "JARVIS", conversationId, evaluationId: saved.id, productId: saved.productId });
+    expect((await repos.agentRuns.latestProposals()).get(saved.id)).toMatchObject({ runId: r.runId, type: "HOLD" });
+
+    const conv = await db!.memoryEntry.findFirst({ where: { sourceKey: `jarvis-run:${r.runId}:${saved.id}` } });
+    expect(conv).toMatchObject({ kind: "CONVERSATION", productId: saved.productId, embeddingModel: "evolvix-hash-v1" });
+
+    const before = (await db!.product.findUniqueOrThrow({ where: { id: saved.productId } })).stage;
+    const d = await repos.decisions.decide({ productId: saved.productId, evaluationId: saved.id, type: "APPROVE", rationale: "Adelante con Shenzhen SiliTech.", decidedBy: "CEO", decidedAt: new Date("2026-12-06T14:00:00Z"), jarvisRunId: r.runId });
+    expect(d.decision).toMatchObject({ type: "APPROVE", stageBefore: before, stageAfter: "APPROVED", jarvisRunId: r.runId });
+    const pipeline = await repos.jarvisData.pipeline();
+    expect(pipeline.find((p) => p.productId === saved.productId)).toMatchObject({ stage: "APPROVED", lastDecision: { type: "APPROVE" } });
   });
 });

@@ -18,7 +18,18 @@ export interface RuntimeDeps {
   clock: () => Date;
   policy?: AgentPolicy;
   gatekeeper?: GatekeeperPolicy;
+  /** Live progress observer (Command Center streaming). Must not throw. */
+  onEvent?: (event: RuntimeEvent) => void;
 }
+
+/** Progress events emitted while agents work (consultations included). */
+export type RuntimeEvent =
+  | { type: "run.started"; runId: string; parentRunId: string | null; agent: DepartmentAgent; objective: string }
+  | { type: "tool.finished"; runId: string; agent: DepartmentAgent; toolUseId: string; name: string; ok: boolean; error?: string }
+  | {
+      type: "run.finished"; runId: string; agent: DepartmentAgent; status: "SUCCEEDED" | "FAILED";
+      recommendation: AgentReport["recommendation"] | null; summary: string | null; error: string | null;
+    };
 
 export interface ToolCallRecord {
   id: string;
@@ -90,6 +101,8 @@ export class AgentRuntime {
       projectId: ctx.projectId ?? null, productId: ctx.productId ?? null, evaluationId: ctx.evaluationId ?? null,
       startedAt: clock(),
     });
+    const emit = (e: RuntimeEvent) => { try { this.deps.onEvent?.(e); } catch { /* observers never break a run */ } };
+    emit({ type: "run.started", runId, parentRunId: parent?.runId ?? null, agent: agent.kind, objective: task.objective });
 
     const env: ToolEnv = { ctx, policy: this.policy, gatekeeper: this.gatekeeper };
     const tools = this.toolSpecs(agent, depth);
@@ -108,6 +121,7 @@ export class AgentRuntime {
         status, ...(report ? { output: report } : {}), ...(error ? { error } : {}),
         tokensIn: usage.inputTokens, tokensOut: usage.outputTokens, finishedAt: clock(),
       });
+      emit({ type: "run.finished", runId, agent: agent.kind, status, recommendation: report?.recommendation ?? null, summary: report?.summary ?? null, error });
       return { runId, agent: agent.kind, status, report, error, toolCalls: calls, children, usage, turns };
     };
 
@@ -157,7 +171,10 @@ export class AgentRuntime {
             outcome = runTool(use.name, use.input, env);
           }
           const record: ToolCallRecord = { id: use.id, name: use.name, input: use.input, ...outcome };
-          if (use.name !== SUBMIT_REPORT) calls.push(record);
+          if (use.name !== SUBMIT_REPORT) {
+            calls.push(record);
+            emit({ type: "tool.finished", runId, agent: agent.kind, toolUseId: use.id, name: use.name, ok: outcome.error === undefined, ...(outcome.error !== undefined ? { error: outcome.error } : {}) });
+          }
           results.set(use.id, outcome.error !== undefined
             ? { content: outcome.error, isError: true }
             : { content: typeof outcome.output === "string" ? outcome.output : JSON.stringify(outcome.output), isError: false });

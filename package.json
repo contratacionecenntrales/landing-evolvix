@@ -2,7 +2,7 @@
   "name": "evolvix-commerce-os",
   "private": true,
   "version": "0.1.0",
-  "description": "Evolvix Commerce OS — market intelligence & multi-agent operations platform",
+  "description": "Evolvix Commerce OS \u2014 market intelligence & multi-agent operations platform",
   "packageManager": "pnpm@10.28.0",
   "engines": {
     "node": ">=22"
@@ -17,6 +17,8 @@
     "db:seed": "pnpm --filter @evolvix/db seed",
     "dev": "pnpm --filter @evolvix/web dev",
     "build": "pnpm --filter @evolvix/web build",
-    "agents:demo": "pnpm --filter @evolvix/agents demo"
+    "agents:demo": "pnpm --filter @evolvix/agents demo",
+    "jarvis:demo": "pnpm --filter @evolvix/jarvis demo",
+    "jarvis:briefing": "pnpm --filter @evolvix/jarvis briefing"
   }
 }
