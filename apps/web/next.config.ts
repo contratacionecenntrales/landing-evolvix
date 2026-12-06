@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   // Workspace packages ship TypeScript sources.
-  transpilePackages: ["@evolvix/gatekeeper", "@evolvix/connectors", "@evolvix/db", "@evolvix/agents", "@evolvix/jarvis", "@evolvix/marketplaces", "@evolvix/ops"],
+  transpilePackages: ["@evolvix/gatekeeper", "@evolvix/connectors", "@evolvix/db", "@evolvix/agents", "@evolvix/jarvis", "@evolvix/marketplaces", "@evolvix/ops", "@evolvix/intelligence"],
   serverExternalPackages: ["@prisma/client", "bullmq", "ioredis"],
   experimental: { serverActions: { bodySizeLimit: "25mb" } },
   webpack: (cfg) => {

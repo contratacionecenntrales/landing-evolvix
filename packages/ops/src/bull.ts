@@ -77,3 +77,28 @@ export function startWorker(redisUrl: string, ops: OpsService, policy: OpsPolicy
   worker.on("failed", (job, err) => log(`✗ ${job?.name} #${job?.id}: ${err.message}`));
   return worker;
 }
+
+// ─── Swarm missions (F6): their own queue, so a long mission never delays syncs or the briefing ──
+export const SWARM_QUEUE = "swarm";
+export const SWARM_JOB = "swarm-mission";
+
+/** Producer: the mission already exists (created by the web/CLI); the worker runs it. */
+export async function enqueueSwarmMission(redisUrl: string, missionId: string, policy: OpsPolicy = OPS_POLICY): Promise<string> {
+  const queue = new Queue(SWARM_QUEUE, { connection: redisConnection(redisUrl), prefix: policy.queue.prefix });
+  try {
+    // no automatic retries: a mission re-run would duplicate its events; the CEO relaunches it
+    const job = await queue.add(SWARM_JOB, { missionId }, { jobId: `mission-${missionId}`, attempts: 1, removeOnComplete: policy.queue.keepCompleted, removeOnFail: policy.queue.keepFailed });
+    return job.id ?? "";
+  } finally {
+    await queue.close();
+  }
+}
+
+/** Consumer (apps/worker): runs missions with the given runner (SwarmEngine.run over Postgres). */
+export function startSwarmWorker(redisUrl: string, run: (missionId: string) => Promise<unknown>, policy: OpsPolicy = OPS_POLICY, log: (m: string) => void = console.log): Worker {
+  const worker = new Worker(SWARM_QUEUE, async (job: Job<{ missionId: string }>) => run(job.data.missionId),
+    { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: 2 });
+  worker.on("completed", (job) => log(`✓ ${job.name} ${job.data.missionId}`));
+  worker.on("failed", (job, err) => log(`✗ ${job?.name} ${job?.data.missionId}: ${err.message}`));
+  return worker;
+}

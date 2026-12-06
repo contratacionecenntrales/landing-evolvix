@@ -8,6 +8,7 @@
     "sync": "tsx src/cli.ts sync",
     "briefing": "tsx src/cli.ts briefing",
     "study": "tsx src/cli.ts study",
+    "swarm": "tsx src/cli.ts swarm",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

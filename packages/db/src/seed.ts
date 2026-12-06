@@ -11,9 +11,11 @@ import { SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { DEFAULT_POLICY, evaluateCandidate, SANDBOX_CANDIDATES, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { createEmbedder, JarvisMemory, policyMemories } from "@evolvix/jarvis";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
-import { createOpsRuntime, createRepos, getPrisma } from "./index.js";
+import { createOpsRuntime, createRepos, createSwarmRuntime, getPrisma } from "./index.js";
 
 const NICHE = "Contenedores de silicona plegables (SANDBOX)";
+const PETS_NICHE = "Accesorios para mascotas (demo del enjambre)";
+const PETS_FILES: Array<[Helium10Report, string]> = [["XRAY", "xray-pet-accessories.csv"], ["CEREBRO", "cerebro-pet-accessories.csv"]];
 const FILES: Array<[Helium10Report, string]> = [
   ["XRAY", "xray-silicone-containers.csv"],
   ["CEREBRO", "cerebro-silicone-containers.csv"],
@@ -84,6 +86,28 @@ async function main() {
     const rt = createOpsRuntime({ db, env: {}, marketClock: () => market.at });
     const st = await rt.ops.marketStudy({ trigger: "seed" });
     console.log(`+ Estudio de mercado: ${st.products} productos × 6 marketplaces de Amazon · ${st.studies.reduce((a, x) => a + x.viable, 0)} mercados viables`);
+  }
+
+  // F6 · org chart, the pets niche (Helium 10 for the Hunter) and a first swarm mission
+  console.log(`+ Organigrama: ${await repos.swarm.syncHierarchy()} agentes en 3 niveles`);
+  let pets = await db.researchProject.findFirst({ where: { name: PETS_NICHE } });
+  if (pets) {
+    console.log(`= Nicho ya existe: ${pets.id}`);
+  } else {
+    pets = await repos.projects.create({ name: PETS_NICHE, marketplace: "AMAZON_US", establishedBrands: [] });
+    for (const [report, file] of PETS_FILES) {
+      const imp = await repos.imports.saveParsed(pets.id, parseHelium10(readSandboxFixture(file), { fileName: file, expected: report }));
+      console.log(`+ ${report.padEnd(9)} ${imp.rowsOk} filas → ${imp.assignedAgent} (${PETS_NICHE})`);
+    }
+  }
+  if (await db.swarmMission.count()) {
+    console.log("= Misiones del enjambre ya registradas");
+  } else {
+    // Always SANDBOX, no replayed latency: the seed loads demo data
+    const swarm = createSwarmRuntime({ db, env: { EVOLVIX_SANDBOX_LATENCY: "off" }, runner: "cli" });
+    const { missionId } = await swarm.launch("Investiga el nicho de accesorios para mascotas en USA y Europa", { projectId: pets.id });
+    const r = await swarm.run(missionId);
+    console.log(`+ Misión del enjambre ${missionId}: ${r.status} · ${r.brief?.headline ?? ""}`);
   }
   await db.$disconnect();
 }

@@ -10,6 +10,7 @@ import { VerdictBadge } from "@/components/verdict-badge";
 import { ATTRIBUTE_FIELDS } from "@/lib/candidate-form";
 import { compact, int, MARKETPLACE_LABEL, money, pct } from "@/lib/format";
 import { getNicheView } from "@/lib/niche";
+import { radarPrefill } from "@/lib/swarm";
 import { updateBrandsAction } from "../actions";
 import { EvaluateForm, type FormDefaults } from "./evaluate-form";
 import { UploadSlot } from "./upload-slot";
@@ -22,8 +23,9 @@ const SIGNAL_LABELS: Record<string, string> = {
   ppcConversionRate: "Conversión PPC",
 };
 
-export default async function NichePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function NichePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ prefill?: string }> }) {
   const { id } = await params;
+  const { prefill } = await searchParams;
   const view = await getNicheView(id);
   if (!view) notFound();
   const { project, slots, rows, build, suggestions } = view;
@@ -35,7 +37,9 @@ export default async function NichePage({ params }: { params: Promise<{ id: stri
   const blackBox = [...(rows.BLACK_BOX ?? [])].sort((a, b) => Number(b.data.monthlyRevenue) - Number(a.data.monthlyRevenue));
   const xrayByAsin = new Map((rows.XRAY ?? []).map((r) => [String(r.data.asin), r.data]));
 
-  const defaults = formDefaults(project.name, suggestions.category);
+  // Radar → «Enviar a validación de 12 puntos»: what the swarm knows on top of the niche defaults
+  const radar = await radarPrefill(prefill).catch(() => null);
+  const defaults = { ...formDefaults(project.name, suggestions.category), ...(radar?.values ?? {}) };
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -46,6 +50,28 @@ export default async function NichePage({ params }: { params: Promise<{ id: stri
           <p className="text-sm text-ink-2">{MARKETPLACE_LABEL[marketplace]} · {project.products.length} producto(s) evaluado(s)</p>
         </div>
       </header>
+
+      {radar ? (
+        <Card className="border-accent">
+          <CardHeader>
+            <CardTitle>Prerrellenado desde el Radar Viral &amp; Ad Spy</CardTitle>
+            <CardDescription>
+              «{radar.opportunity.name}» (puntuación del enjambre {Math.round(radar.opportunity.score * 100)}).{" "}
+              <Link href={`/radar?mission=${radar.missionId}`} className="underline">Volver al Radar</Link>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-1 text-sm">
+            <p>
+              El formulario trae lo que el enjambre sabe: {Object.keys(radar.values).length} campos
+              {radar.offer ? <> (medidas, peso, coste y MOQ de la oferta de {radar.offer.supplierName})</> : null}.
+              Flete, aranceles, devoluciones e historial de BSR quedan vacíos: complétalos a mano.
+            </p>
+            {!build.signals.competitors ? (
+              <p className="text-ink-2">Para evaluar, sube el export de Xray de la búsqueda principal en Amazon US: el Gatekeeper necesita la demanda y la competencia de la página 1.</p>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
 
       <section aria-labelledby="uploads" className="flex flex-col gap-3">
         <h2 id="uploads" className="text-sm font-semibold">Exportaciones de Helium 10 — cada archivo a su responsable</h2>
@@ -194,7 +220,7 @@ export default async function NichePage({ params }: { params: Promise<{ id: stri
         </Card>
       ) : null}
 
-      <Card>
+      <Card id="evaluar">
         <CardHeader>
           <CardTitle>Evaluar un producto con el 12-Point Gatekeeper</CardTitle>
           <CardDescription>Combina las señales importadas con tu escandallo. Ningún valor se inventa: lo que no indiques se marca como dato faltante o supuesto.</CardDescription>

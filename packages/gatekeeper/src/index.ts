@@ -9,7 +9,7 @@ export { MARKETPLACE_PROFILES, US_CUSTOMS } from "./finance/fee-schedules/market
 export { convert } from "./finance/fx.js";
 export { COMPLIANCE_RULES, deriveComplianceRequirements, type ComplianceRequirement } from "./compliance/rules.js";
 export { METRICS } from "./metrics/index.js";
-export { piecewise, weightedMean } from "./math/interpolate.js";
+export { piecewise, weightedMean, type Curve, type Breakpoint } from "./math/interpolate.js";
 export { sha256, canonicalJson } from "./math/hash.js";
 export * as stats from "./math/stats.js";
 export type { Dimensions } from "./finance/units.js";

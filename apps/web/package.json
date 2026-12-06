@@ -16,6 +16,7 @@
     "@evolvix/connectors": "workspace:*",
     "@evolvix/db": "workspace:*",
     "@evolvix/gatekeeper": "workspace:*",
+    "@evolvix/intelligence": "workspace:*",
     "@evolvix/jarvis": "workspace:*",
     "@evolvix/marketplaces": "workspace:*",
     "@evolvix/ops": "workspace:*",

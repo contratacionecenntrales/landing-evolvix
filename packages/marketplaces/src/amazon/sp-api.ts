@@ -58,7 +58,7 @@ interface SpApiErrorBody { errors?: Array<{ code: string; message: string }> }
 /**
  * Amazon Selling Partner API client (LWA access token in `x-amz-access-token`; SP-API no longer
  * requires AWS SigV4). Operations used:
- *  - Catalog Items 2022-04-01 getCatalogItem → title, brand, sales ranks, images
+ *  - Catalog Items 2022-04-01 getCatalogItem / searchCatalogItems → title, brand, sales ranks, images
  *  - Product Pricing v0 getItemOffers → Buy Box, lowest price, offer count, Amazon Retail
  *  - Product Fees v0 getMyFeesEstimateForASIN → real referral + FBA fees at our price
  */
@@ -78,6 +78,15 @@ export class SpApiClient {
       marketplaceIds: marketplaceId, includedData: "summaries,salesRanks,images",
     })}`);
     return parseJson<CatalogItem>("SP-API", res);
+  }
+
+  /** Catalog Items 2022-04-01 searchCatalogItems: keyword search in one marketplace (summaries, ranks, images). */
+  async searchCatalogItems(keywords: string, marketplaceId: string, pageSize = 10): Promise<{ numberOfResults: number; items: CatalogItem[] }> {
+    const res = await this.request("GET", `/catalog/2022-04-01/items${query({
+      keywords, marketplaceIds: marketplaceId, includedData: "summaries,salesRanks,images", pageSize: String(pageSize),
+    })}`);
+    const d = parseJson<{ numberOfResults?: number; items?: CatalogItem[] }>("SP-API", res);
+    return { numberOfResults: d.numberOfResults ?? d.items?.length ?? 0, items: d.items ?? [] };
   }
 
   async getItemOffers(asin: string, marketplaceId: string): Promise<ItemOffersPayload> {

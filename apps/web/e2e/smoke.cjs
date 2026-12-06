@@ -178,6 +178,26 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.getByTestId("jarvis-answer").first().waitFor({ timeout: 30000 });
   console.log("jarvis briefing has market alerts:", (await page.getByTestId("jarvis-answer").first().innerText()).includes("Alertas de mercado"));
 
+  // Phase 6: War Room — launch a swarm mission, watch it live (SSE), then Radar → 12-point form prefill
+  await page.goto(BASE + "/sala-de-juntas");
+  await page.fill('textarea[name="query"]', "Analiza utensilios de cocina en Estados Unidos, Reino Unido y Alemania");
+  await page.click('button:has-text("Desplegar el enjambre")');
+  await page.waitForURL(/mission=/);
+  await page.waitForFunction(() => document.querySelectorAll('[data-agent][data-status="RUNNING"]').length >= 2, null, { timeout: 15000 });
+  console.log("scouts running at once:", await page.locator('[data-agent][data-status="RUNNING"]').count());
+  await page.screenshot({ path: OUT + "14-sala-de-juntas-en-vivo.png", fullPage: true });
+  await page.getByText("Entrega a JARVIS").waitFor({ timeout: 40000 });
+  const statuses = await page.locator("[data-agent]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-agent")}:${e.getAttribute("data-status")}`));
+  console.log("swarm finished:", statuses.join(" "));
+  await page.screenshot({ path: OUT + "15-sala-de-juntas.png", fullPage: true });
+  const mission = new URL(page.url()).searchParams.get("mission");
+  await page.goto(BASE + "/radar?mission=" + mission);
+  console.log("radar: tiktok", await page.getByTestId("tiktok-card").count(), "| ads", await page.getByTestId("ad-card").count(), "| opportunities", await page.getByTestId("opportunity-row").count());
+  await page.screenshot({ path: OUT + "16-radar.png", fullPage: true });
+  await page.getByTestId("opportunity-row").first().locator('button:has-text("Enviar a validación")').click();
+  await page.waitForURL(/prefill=/);
+  console.log("12-point form prefilled:", await page.inputValue('input[name="name"]'), "| unit cost", await page.inputValue('input[name="unitCost"]'));
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

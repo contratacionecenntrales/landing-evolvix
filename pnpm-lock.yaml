@@ -22,6 +22,9 @@ importers:
       '@evolvix/gatekeeper':
         specifier: workspace:*
         version: link:../../packages/gatekeeper
+      '@evolvix/intelligence':
+        specifier: workspace:*
+        version: link:../../packages/intelligence
       '@evolvix/jarvis':
         specifier: workspace:*
         version: link:../../packages/jarvis
@@ -167,6 +170,9 @@ importers:
       '@evolvix/gatekeeper':
         specifier: workspace:*
         version: link:../gatekeeper
+      '@evolvix/intelligence':
+        specifier: workspace:*
+        version: link:../intelligence
       '@evolvix/jarvis':
         specifier: workspace:*
         version: link:../jarvis
@@ -198,6 +204,34 @@ importers:
 
   packages/gatekeeper:
     dependencies:
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)
+
+  packages/intelligence:
+    dependencies:
+      '@evolvix/connectors':
+        specifier: workspace:*
+        version: link:../connectors
+      '@evolvix/gatekeeper':
+        specifier: workspace:*
+        version: link:../gatekeeper
+      '@evolvix/marketplaces':
+        specifier: workspace:*
+        version: link:../marketplaces
       zod:
         specifier: ^4.6.7
         version: 4.6.7

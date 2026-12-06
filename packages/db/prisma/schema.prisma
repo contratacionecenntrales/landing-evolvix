@@ -470,6 +470,7 @@ model ResearchProject {
   imports   DataImport[]
   products  Product[]
   agentRuns AgentRun[]
+  missions  SwarmMission[]
 }
 
 // ─── Agents & Jarvis ───────────────────────────────────────────────────────────
@@ -715,4 +716,154 @@ model MarketStudy {
   opsRun  OpsRun? @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
 
   @@index([productId, generatedAt])
+}
+
+// ─── F6 · Enjambre de inteligencia de mercado ──────────────────────────────────
+
+enum SwarmMissionStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum SwarmTaskStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SKIPPED
+}
+
+/// Org chart node (3 levels). Mirror of `intelligence/src/hierarchy.ts` (source of truth), written by the seed.
+model AgentHierarchy {
+  key        String   @id
+  name       String
+  level      Int
+  role       String
+  title      String
+  department String
+  /// Key of the node this one reports to (null for JARVIS).
+  reportsTo  String?
+  scope      String[]
+  /// Runs in the swarm in this stage.
+  swarm      Boolean  @default(false)
+  updatedAt  DateTime @updatedAt
+
+  boss         AgentHierarchy?  @relation("Reports", fields: [reportsTo], references: [key])
+  subordinates AgentHierarchy[] @relation("Reports")
+
+  @@index([level])
+}
+
+/// A research order of the CEO: plan (keywords, markets, niche), status, mode and Jarvis' review.
+model SwarmMission {
+  id            String             @id @default(cuid())
+  query         String
+  niche         String
+  keywords      String[]
+  markets       String[]
+  projectId     String?
+  /// Full plan (with the planner's notes).
+  plan          Json
+  status        SwarmMissionStatus @default(QUEUED)
+  mode          String             @default("SANDBOX")
+  policyVersion String
+  /// "web" | "worker" | "cli" — where the engine ran.
+  runner        String             @default("web")
+  /// Jarvis' review (proposals VALIDATE / MORE_DATA / DISCARD).
+  review        Json?
+  error         String?
+  createdAt     DateTime           @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+
+  project ResearchProject?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  tasks   SwarmTask[]
+  events  SwarmEvent[]
+  reports IntelligenceReport[]
+  briefs  ManagerBrief[]
+
+  @@index([createdAt])
+}
+
+/// One agent working on a mission (level 1 scouts, level 2 manager, level 3 Jarvis); progress in real time.
+model SwarmTask {
+  id           String          @id @default(cuid())
+  missionId    String
+  agentKey     String
+  level        Int
+  parentTaskId String?
+  status       SwarmTaskStatus @default(QUEUED)
+  /// 0..1
+  progress     Float           @default(0)
+  message      String?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+
+  mission  SwarmMission         @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  parent   SwarmTask?           @relation("TaskTree", fields: [parentTaskId], references: [id])
+  children SwarmTask[]          @relation("TaskTree")
+  reports  IntelligenceReport[]
+  briefs   ManagerBrief[]
+
+  @@unique([missionId, agentKey])
+  @@index([missionId])
+}
+
+/// Every step of a mission. The serial id is the cursor of the SSE stream (`Last-Event-ID`).
+model SwarmEvent {
+  id        BigInt   @id @default(autoincrement())
+  missionId String
+  taskId    String?
+  agentKey  String?
+  type      String
+  at        DateTime
+  data      Json
+
+  mission SwarmMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@index([missionId, id])
+}
+
+/// Level-1 report: normalised items, findings citing them, noise stats, call trace, input hash.
+model IntelligenceReport {
+  id            String   @id @default(cuid())
+  missionId     String
+  taskId        String
+  agentKey      String
+  kind          String
+  mode          String
+  policyVersion String
+  inputHash     String
+  itemCount     Int
+  findingCount  Int
+  report        Json
+  createdAt     DateTime @default(now())
+
+  mission SwarmMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  task    SwarmTask    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([missionId])
+  @@index([kind, createdAt])
+}
+
+/// Level-2 Executive Brief: opportunities, conflicts and their resolution, discarded noise.
+model ManagerBrief {
+  id            String   @id @default(cuid())
+  missionId     String
+  taskId        String
+  managerKey    String
+  headline      String
+  policyVersion String
+  inputHash     String
+  brief         Json
+  createdAt     DateTime @default(now())
+
+  mission SwarmMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  task    SwarmTask    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([missionId])
+  @@index([createdAt])
 }

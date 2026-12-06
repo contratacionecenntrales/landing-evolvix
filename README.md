@@ -119,6 +119,31 @@ pnpm worker                                        # BullMQ: trabajos y tareas p
 pnpm ops:study [--queue] [productId…]   # estudio de mercado Amazon ahora
 ```
 
+## War Room V2: enjambre de inteligencia de mercado (Fase 6, etapa 1)
+
+El sistema trabaja como una organización de 3 niveles: los **Scouts** investigan en paralelo, el **Head of Market
+Intelligence** cruza, filtra y resuelve contradicciones, y **JARVIS** solo lee su Executive Brief y propone al CEO
+(Validar · Pedir más datos · Descartar).
+
+- **Scouts:** TikTok Shop & Viral Spy (US, UK, ES, DE) · Meta Ads Library Spy (Graph `ads_archive` en la UE, scraper en
+  US/UK) · Alibaba & 1688 Factory Radar · Cross-Marketplace Arbitrage (6 Amazon, Walmart, Temu, AliExpress, TikTok US) ·
+  Agente Hunter con los exports de Helium 10 del nicho.
+- **Sala de Juntas** (`/sala-de-juntas`): escribe la orden («Investiga el nicho de accesorios para mascotas en USA y
+  Europa»), corrige palabras clave y mercados si quieres, y sigue en directo el organigrama, una terminal por agente con
+  cada llamada a las fuentes, el debate del Manager y las propuestas de Jarvis.
+- **Radar Viral & Ad Spy** (`/radar`): oportunidades consolidadas, productos virales de TikTok (ventas diarias,
+  crecimiento, creadores, comisión, hooks de los 3 primeros segundos) y anunciantes ganadores de Meta (longevidad,
+  variantes, ángulos, ofertas, embudo). **«Enviar a validación de 12 puntos»** abre el formulario del Gatekeeper en un
+  nicho `Radar · <producto>` con lo que el enjambre sabe; lo que no sabe (flete, aranceles…) se rellena a mano.
+- **SANDBOX:** las mismas fuentes sobre respuestas grabadas, con su latencia real (desactívala con
+  `EVOLVIX_SANDBOX_LATENCY=off`). **LIVE:** `APIFY_TOKEN` + actores, `META_ADS_ACCESS_TOKEN`, `BRIGHTDATA_TOKEN`, SP-API y
+  Walmart (ver `.env.example`); una fuente sin credenciales falla sola y el resto sigue.
+
+```bash
+pnpm swarm:demo ["orden"] [--json] [--fast]   # enjambre en memoria, en la terminal
+pnpm ops:swarm ["orden"] [--queue]            # misión sobre Postgres (o encolada para pnpm worker)
+```
+
 ## Uso del Gatekeeper como librería
 
 ```ts

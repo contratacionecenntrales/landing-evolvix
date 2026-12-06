@@ -8,8 +8,14 @@
 Evolvix Commerce OS es el sistema operativo e inteligencia de negocio de **Evolvix Global**:
 detecta productos ganadores con rigor matemático (12-Point Gatekeeper), y automatiza la
 operación en **Amazon (US/EU), TikTok Shop (US/EU) y Walmart Marketplace**, integrando
-Helium 10 y APIs/scraping de mercado. Un orquestador central (**JARVIS**) coordina 6 agentes
-departamentales y sirve al CEO como interfaz ejecutiva.
+Helium 10 y APIs/scraping de mercado.
+
+**V2 (Fase 6):** el sistema funciona como una **organización jerárquica de 3 niveles** con ejecución concurrente:
+- **Nivel 1 — Scouts y analistas:** trabajan en paralelo.
+- **Nivel 2 — Jefes de equipo (Managers):** filtran, cruzan y sintetizan lo que les entregan sus agentes.
+- **Nivel 3 — JARVIS:** solo ve los informes consolidados y propone decisiones al CEO.
+
+La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo real (SSE). Ver §11.
 
 ## 2. Reglas de ejecución (obligatorias)
 
@@ -44,6 +50,8 @@ departamentales y sirve al CEO como interfaz ejecutiva.
 | Orquestador (F4 ✅) | `@evolvix/jarvis` (TS): JarvisCore, memoria vectorial pgvector (embeddings Voyage en LIVE / hashing determinista en SANDBOX), streaming NDJSON |
 | Conectores (F5 ✅) | `@evolvix/marketplaces`: SP-API (LWA), TikTok Shop Partner API (firma HMAC), Walmart Marketplace; transporte inyectable (fetch con reintentos / respuestas grabadas en SANDBOX) |
 | Operaciones (F5 ✅) | `@evolvix/ops`: sincronización → tarifas reales → re-evaluación → alertas; briefing programado; BullMQ + Redis (`apps/worker`) o ejecución en línea sin Redis |
+| Inteligencia (F6 🚧) | `@evolvix/intelligence`: conectores modulares (`src/connectors/`: Apify, Bright Data, Meta Graph `ads_archive`, SP-API `searchCatalogItems`), 4 Scouts, Head of Market Intelligence, revisión de Jarvis, `SwarmEngine` (concurrente, eventos persistidos) |
+| Tiempo real (F6 🚧) | SSE `GET /api/swarm/stream` (sondeo de `SwarmEvent` por id: funciona igual con el motor en la web o en el worker) |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -76,6 +84,20 @@ evolvix/
 ├── services/
 │   └── agents/                   # reservado (servicios Python si alguna vez hacen falta)
 ├── packages/
+│   ├── intelligence/             # F6 🚧 Enjambre de inteligencia de mercado (ver §11)
+│   │   ├── src/policy.ts         #   evolvix-intel-2026.12: curvas de puntuación, léxicos (hooks, ángulos, ofertas,
+│   │   │                         #   compliance), fiabilidad de fuentes, umbrales de ruido, reglas de conflicto y de Jarvis
+│   │   ├── src/types.ts          #   IntelligenceReport · ManagerBrief · Opportunity · SwarmEvent (zod)
+│   │   ├── src/hierarchy.ts      #   organigrama de 3 niveles (fuente de verdad; la tabla AgentHierarchy lo refleja)
+│   │   ├── src/connectors/       #   providers/ (apify · brightdata · meta-graph) · tiktok · meta · factory · presence · factory.ts
+│   │   ├── src/analysis/         #   text (normalización, IDF, hooks, ángulos, ofertas) · tiktok · meta · factory · arbitrage · match
+│   │   ├── src/scouts/           #   TikTok & Viral Spy · Meta Ads Spy · Alibaba/1688 Radar · Arbitraje · Hunter (Helium 10)
+│   │   ├── src/managers/         #   Head of Market Intelligence (consolidación, conflictos, ruido)
+│   │   ├── src/jarvis-review.ts  #   nivel 3: VALIDAR / PEDIR MÁS DATOS / DESCARTAR por oportunidad
+│   │   ├── src/engine.ts         #   SwarmEngine: plan → Promise.allSettled de los scouts → manager → Jarvis
+│   │   ├── src/store.ts          #   SwarmStore (puerto) · memory-store.ts
+│   │   ├── fixtures/             #   respuestas grabadas (Apify, Meta, Bright Data, SP-API) de los nichos SANDBOX
+│   │   └── scripts/              #   build-intel-fixtures.py (datasets + imágenes) · demo.ts (pnpm swarm:demo)
 │   ├── marketplaces/             # F5 ✅ Conectores oficiales
 │   │   ├── src/http.ts           #   Transport (puerto), fetch con reintentos 429/5xx + Retry-After
 │   │   ├── src/amazon/           #   endpoints/ids · lwa.ts · sp-api.ts (catálogo, ofertas, fees) · map.ts
@@ -224,6 +246,11 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - `FeeQuote` (tarifa por unidad a nuestro precio: fuente SP-API/liquidaciones/tabla, versión, `estimated`)
 - `Alert` (clave de deduplicación, gravedad, OPEN/ACKNOWLEDGED/RESOLVED, `stateful`, ocurrencias;
   índice único parcial `Alert_active_key` en SQL) · `BriefingRecord` (briefing generado + entrega)
+- **F6** `AgentHierarchy` (nodo del organigrama: clave, nivel 1-3, rol, a quién reporta) · `SwarmMission` (consulta,
+  palabras clave, mercados, nicho, estado, modo, resultado de Jarvis) · `SwarmTask` (agente × misión, nivel, tarea padre,
+  estado QUEUED/RUNNING/SUCCEEDED/FAILED/SKIPPED, progreso 0-1, mensaje) · `SwarmEvent` (id serial = cursor del stream,
+  tipo, datos) · `IntelligenceReport` (informe de un scout: items normalizados, hallazgos, llamadas, hash) ·
+  `ManagerBrief` (Executive Brief del manager: oportunidades, conflictos y resolución, ruido descartado)
 - `MarketStudy` (estudio de mercado Amazon: ASIN, imágenes, filas por marketplace, resumen, mejor mercado, evaluación usada)
   · `Product.referenceAsin` (ASIN de referencia del estudio; si falta, el del listing Amazon, US primero)
 
@@ -248,6 +275,8 @@ pnpm ops:sync [--queue]    # sincronizar marketplaces ahora (en línea, o encola
 pnpm ops:briefing [--queue]
 pnpm ops:study [--queue] [productId…]   # estudio de mercado en los 6 Amazon (imágenes + economía)
 pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + sincronización cada 6 h
+pnpm swarm:demo ["Investiga el nicho de accesorios para mascotas en USA y Europa"] [--json] [--fast]   # enjambre en memoria
+pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en línea, o encolada para el worker)
 # Tests de integración: TEST_DATABASE_URL=… TEST_REDIS_URL=… pnpm test (se omiten si faltan)
 ```
 
@@ -313,6 +342,21 @@ pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + si
       en la evaluación y vinculación de ASIN desde la UI.
     - 306 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 57 agents · 36 jarvis · 17 ops · 12 integración
       Postgres · 7 web) + smoke E2E.
+
+- [ ] **Fase 6 — V2: enjambre de inteligencia, jerarquía corporativa y War Room** (en curso)
+  - **Etapa 1 (terminada 2026-12-06, pendiente de confirmación del CEO):**
+    - `CLAUDE.md`, esquema (jerarquía, misiones, tareas, eventos, informes, briefs; migración `swarm_intelligence`).
+    - `@evolvix/intelligence`: 4 Scouts + Hunter/Helium 10 en paralelo → Head of Market Intelligence → Jarvis.
+    - SSE `GET /api/swarm/stream`, **Pantalla 4** `/sala-de-juntas` (lanzador, organigrama vivo, 7 terminales en paralelo,
+      debate del Manager agrupado por oportunidad, propuestas de Jarvis) y **Pantalla 2** `/radar` (oportunidades, grid TikTok
+      con hooks y ventas diarias, anunciantes ganadores de Meta, «Enviar a validación de 12 puntos»).
+    - Cola `swarm` en BullMQ (`pnpm worker`) o ejecución desacoplada en el proceso web; `pnpm ops:swarm` en la terminal.
+    - 333 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 23 intelligence · 57 agents · 36 jarvis · 17 ops ·
+      13 integración Postgres/Redis · 10 web) + smoke E2E (misión en vivo con ≥ 2 scouts a la vez → Radar → formulario prerrellenado).
+  - Etapa 2: **Pantalla 1** (Command Center con resumen de Managers, estado del enjambre y Kanban Aprobar/Descartar/Más datos;
+    Jarvis lanza misiones desde el chat) y Head of Product & Supply Chain (consolida Sourcing, CFO, Compliance).
+  - Etapa 3: **Pantalla 3** (Sourcing & Factory Intelligence: proveedores lado a lado, landed cost US vs EU con el Gatekeeper,
+    alertas FDA/CE) y **Pantalla 5** (Laboratorio Helium 10 + matriz Amazon US/EU, Walmart, TikTok); Head of Growth & Launch.
 
 ## 10. Decisiones y deuda conocida
 
@@ -425,4 +469,133 @@ pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + si
   - casan por marketplace + precio (`bodyIncludes`);
   - van después de `amazon.json`, así que ganan los empates de `recordedAt`;
   - al cambiar un precio grabado, regenerar con `python3 packages/marketplaces/scripts/build-amazon-global.py`.
+
+- **Enjambre (F6)**:
+  - `ReplayTransport`: un valor `null` en `query` exige que el parámetro **no** esté (p. ej. la primera página de Graph
+    `ads_archive` sin `after`).
+  - Cola propia `swarm` (trabajo `swarm-mission`, `jobId mission-<id>`, **sin reintentos**: repetir una misión duplicaría
+    eventos e informes; se relanza desde la Sala de Juntas). Concurrencia 2 en el worker.
+  - Sin `REDIS_URL` la web crea la misión y la ejecuta desacoplada en su proceso; la página solo lee eventos (SSE por sondeo).
+  - El nicho de demostración del enjambre se llama «Accesorios para mascotas (demo del enjambre)», sin «SANDBOX», para que no
+    active el prerrelleno del candidato de silicona del formulario.
+  - «Enviar a validación de 12 puntos» crea/reutiliza el nicho `Radar · <producto>` (Amazon US) y abre su formulario con
+    `?prefill=<misión>:<oportunidad>`. **No** se rellena el crecimiento TikTok 30 d (el scout mide 7 d frente a 7 d, otra
+    magnitud); sí engagement y demostrabilidad (base + hooks visuales, política). El Gatekeeper sigue exigiendo el export de
+    Xray del nicho para evaluar.
+  - El Radar agrupa los anuncios por anunciante (una tarjeta con su mejor anuncio y el número de variantes).
+
+## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)
+
+### 11.1 Jerarquía de mando (3 niveles)
+
+Cada informe sube un nivel. Jarvis **nunca** ve los informes de los Scouts directamente, solo los Executive Briefs.
+
+| Nivel | Agente | Supervisa / reporta a |
+|---|---|---|
+| 3 | **JARVIS** (CEO Orchestrator) | Recibe los Executive Briefs de los Managers; propone al CEO |
+| 2 | **Head of Market Intelligence & Viral Trends** | TikTok Shop & Viral Spy · Meta Ads Library Spy · Alibaba & 1688 Radar · Cross-Marketplace Arbitrage · Hunter (Helium 10) |
+| 2 | **Head of Product & Supply Chain** | Sourcing · CFO (unit economics) · Compliance US/EU |
+| 2 | **Head of Growth & Launch** | Listing/CRO · Media Buyer |
+| 1 | Scouts y analistas | Su Manager |
+
+- **Fuente de verdad:** el organigrama se define en código (`intelligence/src/hierarchy.ts`). La tabla
+  `AgentHierarchy` es su espejo para consultas y para la UI (`pnpm db:seed`).
+- **Nivel 1 → `IntelligenceReport`:** JSON validado con zod que incluye:
+  - items normalizados de la fuente;
+  - hallazgos que citan los ids de esos items (evidencia);
+  - estadísticas de filtrado de ruido;
+  - traza de llamadas (host, ruta, estado, ms);
+  - hash SHA-256 de los items.
+- **Nivel 2 → `ManagerBrief` (Executive Brief):** el Manager hace cuatro cosas:
+  1. resuelve entidades entre fuentes (similitud coseno IDF entre títulos, anclada en los productos de TikTok y de los marketplaces);
+  2. puntúa cada oportunidad con curvas por tramos de la política;
+  3. detecta contradicciones y las resuelve con reglas fijas, de modo que el «debate» queda registrado;
+  4. descarta el ruido indicando el motivo.
+- **Nivel 3 → revisión de Jarvis:** propone por oportunidad **VALIDAR** (pasa a la validación de 12 puntos),
+  **PEDIR MÁS DATOS** o **DESCARTAR**. La regla está en la política. Decide el CEO.
+
+### 11.2 Scouts de investigación (nivel 1)
+
+Corren en paralelo (`Promise.allSettled`): un fallo no detiene a los demás y el Manager lo registra como fuente ausente.
+
+1. **TikTok Shop & Viral Spy** (US, UK, ES, DE)
+   - Datos: productos con ventas diarias, crecimiento 7 d frente a los 7 d previos, comisión de afiliado, creadores y
+     vídeos; patrones de hook de los primeros 3 s (léxico: problema, demostración, antes/después, POV, pregunta,
+     choque, oferta).
+   - Puntuación: velocidad, crecimiento, creadores, colchón de comisión 15-25 % y engagement.
+2. **Meta Ads Library Spy** (US + EU)
+   - Datos: anuncios activos; longevidad (días activos = señal de rentabilidad), variantes por página, ángulo del copy,
+     oferta o bundle, dominio de aterrizaje y tipo de embudo.
+   - Fuentes: en EU, la Graph API oficial `ads_archive` con `ad_type=ALL` (DSA). En US la API solo devuelve anuncios
+     políticos, así que **los comerciales de US llegan por scraper** (Apify).
+3. **Alibaba & 1688 Factory Radar**
+   - Datos: novedades con demanda B2B, MOQ, precio EXW/FOB por tramos, OEM/ODM y private label, días de producción,
+     años del proveedor, verificación y Trade Assurance, medidas y peso del paquete.
+   - Fuente: Apify o Bright Data (`INTEL_FACTORY_PROVIDER`).
+4. **Cross-Marketplace Arbitrage** (Amazon US/EU, Walmart, Temu, AliExpress, TikTok Shop US)
+   - Detecta brechas: producto fuerte en US (TikTok, Amazon US, Walmart) sin competencia fuerte en Amazon EU, o al revés.
+   - Fuentes: Amazon por SP-API `searchCatalogItems` + `getItemOffers` (los mismos clientes de F5); Walmart con su
+     cliente; Temu y AliExpress por scraper.
+5. **Hunter (Helium 10):** si la misión tiene nicho con exports, aporta la competencia del top 10 de Amazon US y las
+   keywords (`buildSignals`). Sin nicho la tarea queda `SKIPPED` con su motivo.
+
+### 11.3 SwarmEngine (concurrencia y estado en tiempo real)
+
+- **Plan** (`planMission`, puro): de la orden («Investiga el nicho de accesorios para mascotas en USA y Europa»)
+  salen los mercados y las palabras clave en inglés (glosario versionado en la política). El CEO puede corregirlas en el
+  formulario.
+- **Ejecución:**
+  1. `SwarmMission` y una `SwarmTask` por agente;
+  2. nivel 1 en paralelo;
+  3. el Manager cuando terminan todos (`allSettled`);
+  4. Jarvis.
+- **Eventos:** cada paso emite un `SwarmEvent` persistido: `task.queued|started|progress|log|completed|failed|skipped`,
+  `manager.conflict|filtered`, `brief.ready`, `jarvis.proposal`, `mission.completed`.
+- **Stream:** el SSE sondea `SwarmEvent` por id serial (cursor `Last-Event-ID`). Funciona igual si el motor corre en
+  el proceso web (sin Redis) o en `pnpm worker` (trabajo BullMQ `swarm-mission`).
+  - Deuda: Redis pub/sub si el sondeo pesa.
+  - Deuda: BullMQ Flows (padre = Manager, hijos = Scouts) si hace falta repartir scouts entre workers.
+- **Estado:** misión `SUCCEEDED` (todo bien), `PARTIAL` (algún scout falló pero hay brief) o `FAILED` (sin brief).
+
+### 11.4 War Room (5 salas + Live Swarm Feed)
+
+| Sala | Ruta | Etapa |
+|---|---|---|
+| 1. Command Center (despacho de Jarvis): chat, resumen de Managers, alertas, estado del enjambre, Kanban de decisiones | `/jarvis` | 2 |
+| 2. Radar Viral & Ad Spy: grid de productos virales y anuncios ganadores, desglose de hooks, «Enviar a validación de 12 puntos» | `/radar` | **1** |
+| 3. Sourcing & Factory Intelligence: proveedores lado a lado, landed cost US vs EU, alertas FDA/CE | `/sourcing` | 3 |
+| 4. Sala de Juntas: organigrama vivo, terminales paralelas por agente, debate del Manager, entrega a Jarvis | `/sala-de-juntas` | **1** |
+| 5. Laboratorio Helium 10 & Market Matrix | `/laboratorio` | 3 |
+
+- **«Enviar a validación de 12 puntos»** abre el formulario de evaluación de un nicho `Radar · <producto>`,
+  prerrellenado con lo que el enjambre sabe:
+  - nombre, medidas y peso del paquete, coste y MOQ de fábrica, días de producción;
+  - precio de mercado, crecimiento TikTok y engagement;
+  - demostrabilidad derivada de los hooks;
+  - atributos de compliance.
+- **Lo que no se conoce se deja vacío** (flete, aranceles…): se rellena a mano y el Gatekeeper lo valida como siempre.
+
+### 11.5 Reglas V2
+
+- **Zero Mock:** las puntuaciones, la resolución de entidades, los conflictos y las propuestas son funciones puras
+  sobre los items, con curvas, pesos y léxicos versionados (`evolvix-intel-2026.12`). Nada aleatorio.
+- **SANDBOX** = las mismas fuentes LIVE sobre respuestas grabadas (`ReplayTransport`) de los nichos SANDBOX
+  (accesorios para mascotas, utensilios de cocina).
+  - Las grabaciones guardan la **latencia medida** (`latencyMs`). El replay la reproduce para que la UI muestre el
+    trabajo simultáneo; se desactiva con `EVOLVIX_SANDBOX_LATENCY=off` (los tests no esperan).
+  - Una palabra clave sin grabación falla con un error explícito: nunca se inventan datos.
+- **LIVE** (`EVOLVIX_MODE=LIVE`), credenciales y configuración:
+  - `APIFY_TOKEN` + actor por fuente (`APIFY_TIKTOK_SHOP_ACTOR`, `APIFY_META_ADS_ACTOR`, `APIFY_ALIBABA_ACTOR`,
+    `APIFY_1688_ACTOR`, `APIFY_TEMU_ACTOR`, `APIFY_ALIEXPRESS_ACTOR`), con plantilla de input opcional
+    (`APIFY_<FUENTE>_INPUT`, marcadores `{{query}}`, `{{country}}`, `{{maxItems}}`);
+  - `META_ADS_ACCESS_TOKEN` (Graph `ads_archive`, EU);
+  - `BRIGHTDATA_TOKEN` + `BRIGHTDATA_ALIBABA_DATASET`;
+  - SP-API y Walmart como en F5.
+  - Una fuente sin credenciales queda «sin configurar»: la tarea falla con ese motivo y el resto sigue.
+- **Mapeo de campos de los scrapers:** los normalizadores aceptan alias de campos (como las columnas de Helium 10).
+  Con el primer actor real **hay que verificar el mapeo**; si difiere, solo cambia el normalizador de esa fuente.
+- **Margen de cribado** del Manager:
+  - Se calcula con la tarifa real de SP-API cuando existe; si no, con la comisión por defecto de la política.
+  - El coste aterrizado sale del FOB × un factor por región de la política, marcado como **estimado**.
+  - Es solo para ordenar oportunidades: la decisión exige la validación de 12 puntos con el cálculo completo del Gatekeeper.
 

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bell, Bot, FolderSearch, LayoutDashboard, Package, Sparkles, Workflow } from "lucide-react";
+import { Bell, Bot, FolderSearch, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow } from "lucide-react";
 import { alertCounts } from "@/lib/ops";
 import "./globals.css";
 
@@ -11,6 +11,8 @@ export const metadata: Metadata = {
 
 const NAV = [
   { href: "/jarvis", label: "Jarvis · Command Center", Icon: Sparkles },
+  { href: "/sala-de-juntas", label: "Sala de Juntas · enjambre", Icon: Network },
+  { href: "/radar", label: "Radar Viral & Ad Spy", Icon: Radar },
   { href: "/", label: "Panel", Icon: LayoutDashboard },
   { href: "/productos", label: "Productos y mercados", Icon: Package },
   { href: "/nichos", label: "Nichos e importaciones", Icon: FolderSearch },

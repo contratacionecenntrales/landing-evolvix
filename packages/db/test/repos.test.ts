@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { createRepos, createOpsRuntime } from "../src/index.js";
+import { createRepos, createOpsRuntime, createSwarmRuntime } from "../src/index.js";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
 import { SANDBOX_CANDIDATES } from "@evolvix/gatekeeper";
 
@@ -277,5 +277,41 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     const g = await repos.ops.productStudy(productIds[3]!);
     expect(g!.history).toHaveLength(2);
     expect(g!.study!.rows.every((r) => r.classification === "SIN_PRESENCIA")).toBe(true);
+  });
+
+  it("F6: misión del enjambre sobre Postgres (organigrama, tareas, eventos en serie, informes, brief, Hunter con Helium 10)", async () => {
+    expect(await repos.swarm.syncHierarchy()).toBe(14);
+    const head = await db!.agentHierarchy.findUniqueOrThrow({ where: { key: "HEAD_MARKET_INTEL" }, include: { subordinates: true } });
+    expect(head).toMatchObject({ level: 2, reportsTo: "JARVIS" });
+    expect(head.subordinates.map((s) => s.key).sort()).toEqual(["HUNTER", "SCOUT_ARBITRAGE", "SCOUT_FACTORY", "SCOUT_META", "SCOUT_TIKTOK"]);
+
+    const pets = await repos.projects.create({ name: "Mascotas enjambre test", marketplace: "AMAZON_US" });
+    for (const [report, file] of [["XRAY", "xray-pet-accessories.csv"], ["CEREBRO", "cerebro-pet-accessories.csv"]] as const) {
+      await repos.imports.saveParsed(pets.id, parseHelium10(readSandboxFixture(file), { fileName: file, expected: report }));
+    }
+    const at = new Date("2026-12-06T09:00:00Z");
+    const swarm = createSwarmRuntime({ db: db!, env: { EVOLVIX_SANDBOX_LATENCY: "off" }, clock: () => at, runner: "cli" });
+    const before = await repos.swarm.lastEventId();
+    const { missionId, mode } = await swarm.launch("Investiga el nicho de accesorios para mascotas en USA y Europa", { projectId: pets.id });
+    expect(mode).toBe("created");
+    const r = await swarm.run(missionId);
+    expect(r.status).toBe("SUCCEEDED");
+
+    const view = await repos.swarm.missionView(missionId);
+    expect(view!.mission).toMatchObject({ status: "SUCCEEDED", mode: "SANDBOX" });
+    expect(view!.tasks).toHaveLength(7);
+    expect(view!.tasks.every((t) => t.status === "SUCCEEDED" && t.progress === 1)).toBe(true);
+    expect(view!.reports.map((x) => x.kind).sort()).toEqual(["ARBITRAGE", "FACTORY", "HELIUM10", "META_ADS", "TIKTOK"]);
+    expect(view!.brief!.opportunities[0]!.name).toMatch(/Slicker Brush/);
+    expect(view!.brief!.nicheContext.helium10?.competitors).toBe(9);
+    expect(view!.mission.review!.proposals.find((p) => /GPS/.test(p.name))!.action).toBe("DISCARD");
+    // the stream cursor: serial ids, in order, readable from any process
+    const ids = view!.events.map((e) => e.id);
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+    expect(ids[0]!).toBeGreaterThan(before);
+    const tail = await repos.swarm.eventsAfter(ids[ids.length - 5]!, missionId);
+    expect(tail).toHaveLength(4);
+    expect(tail.at(-1)!.type).toBe("mission.completed");
+    expect((await repos.swarm.latestReport("TIKTOK", missionId))!.report.items.length).toBeGreaterThan(5);
   });
 });
