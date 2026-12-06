@@ -257,6 +257,9 @@ importers:
       '@evolvix/gatekeeper':
         specifier: workspace:*
         version: link:../gatekeeper
+      '@evolvix/intelligence':
+        specifier: workspace:*
+        version: link:../intelligence
       zod:
         specifier: ^4.6.7
         version: 4.6.7

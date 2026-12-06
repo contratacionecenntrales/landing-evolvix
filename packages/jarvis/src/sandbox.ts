@@ -7,7 +7,7 @@ import type { JarvisLlm, JarvisLlmRequest } from "./llm.js";
 import { MEMORY_KIND_LABEL, type MemoryKind } from "./memory.js";
 import { JARVIS_POLICY, type JarvisPolicy } from "./policy.js";
 import { proposeDecision, type DelegatedOutcome } from "./proposals.js";
-import type { dailyBriefing, delegate, findProducts, getEvaluation, pipelineOverview, remember, searchMemory, proposeDecisionTool } from "./tools.js";
+import type { dailyBriefing, delegate, findProducts, getEvaluation, launchMission, pipelineOverview, remember, searchMemory, proposeDecisionTool, swarmStatus } from "./tools.js";
 
 type Out<T extends { run: (...a: never[]) => Promise<unknown> }> = Awaited<ReturnType<T["run"]>>;
 interface Outputs {
@@ -19,6 +19,8 @@ interface Outputs {
   get_evaluation: Out<typeof getEvaluation>;
   delegate: Out<typeof delegate>;
   propose_decision: Out<typeof proposeDecisionTool>;
+  launch_mission: Out<typeof launchMission>;
+  swarm_status: Out<typeof swarmStatus>;
 }
 interface State {
   req: JarvisLlmRequest;
@@ -32,6 +34,8 @@ type Step = (s: State) => Call | null;
 
 export const REC_LABEL: Record<string, string> = { GO: "Adelante", NO_GO: "No seguir", REVIEW: "Revisar", INFO: "Informativo" };
 export const DECISION_LABEL: Record<DecisionType, string> = { APPROVE: "Aprobar", REJECT: "Rechazar", HOLD: "En espera" };
+const SUPPLY_LABEL = { GO: "Adelante", NO_GO: "No seguir", REVIEW: "Revisar con condiciones" } as const;
+const MISSION_STATUS: Record<string, string> = { QUEUED: "en cola", RUNNING: "en curso", SUCCEEDED: "completada", PARTIAL: "completada con fuentes ausentes", FAILED: "fallida" };
 
 const TRIGGER = /^\s*(jarvis[,:]?\s*)?(por favor[,]?\s*)?(recuerda|apunta|anota|memoriza|ten en cuenta)(\s+que)?[\s:,]*/i;
 
@@ -78,6 +82,10 @@ const STEPS: Step[] = [
     if (!m) return null;
     return { name: "remember", input: { ...m, ...(m.kind === "PRODUCT_NOTE" && s.req.situation.focus ? { productId: s.req.situation.focus.productId } : {}) }, note: "Lo guardo en la memoria." };
   },
+  (s) => (s.req.situation.routing.intents.includes("MISSION")
+    ? { name: "launch_mission", input: { query: s.req.situation.message }, note: "Despliego el enjambre de inteligencia de mercado." } : null),
+  (s) => (s.req.situation.routing.intents.includes("SWARM") && !s.req.situation.routing.intents.includes("MISSION")
+    ? { name: "swarm_status", input: { limit: 3 }, note: "Reviso los Executive Briefs del enjambre." } : null),
   (s) => (s.req.situation.routing.intents.includes("BRIEFING") ? { name: "daily_briefing", input: {}, note: "Preparo el briefing del día." } : null),
   (s) => (s.req.situation.routing.intents.includes("PIPELINE") ? { name: "pipeline_overview", input: {}, note: "Reviso el pipeline." } : null),
   (s) => ((wantsWork(s) || wantsRecall(s)) && !s.req.situation.focus ? { name: "find_products", input: { query: s.req.situation.message }, note: "Identifico el producto." } : null),
@@ -109,12 +117,13 @@ const STEPS: Step[] = [
     if (!["DISCOVERED", "SCREENING", "REVIEW"].includes(e.stage)) return null;
     if (!intents.includes("DECISION") && !agents.includes("HUNTER")) return null;
     const outcomes: DelegatedOutcome[] = d.reports.map((r) => ({ agent: r.agent, runId: r.runId, status: r.status, recommendation: r.recommendation, summary: r.summary }));
-    const p = proposeDecision(e.summary, outcomes);
+    const brief = d.briefs.find((b) => b.evaluationId === e.summary.evaluationId) ?? null;
+    const p = proposeDecision(e.summary, outcomes, brief);
     return { name: "propose_decision", input: { evaluationId: e.summary.evaluationId, type: p.type, rationale: p.rationale }, note: "Preparo mi propuesta de decisión." };
   },
   (s) => {
     const { agents, intents } = s.req.situation.routing;
-    const idle = agents.length === 0 && !intents.some((i) => ["REMEMBER", "BRIEFING", "PIPELINE", "RECALL"].includes(i));
+    const idle = agents.length === 0 && !intents.some((i) => ["REMEMBER", "BRIEFING", "PIPELINE", "RECALL", "MISSION", "SWARM"].includes(i));
     return idle ? { name: "pipeline_overview", input: {}, note: "Reviso el pipeline." } : null;
   },
 ];
@@ -235,6 +244,48 @@ function compose(s: State, policy: JarvisPolicy): string {
       ? `- **${AGENT_NAME[r.agent]}** · ${REC_LABEL[r.recommendation ?? "INFO"]} (${num((r.confidence ?? 0) * 100, 0)} %): ${r.summary}${r.consultations.length ? ` Consultó a ${r.consultations.map((c) => AGENT_NAME[c.agent]).join(", ")}.` : ""}`
       : `- **${AGENT_NAME[r.agent]}** · no completó su análisis: ${r.error}`)].join("\n"));
   }
+  for (const b of d?.briefs ?? []) {
+    const conflicts = b.conflicts.filter((c) => c.effect !== "NOTED");
+    const kf = b.keyFigures;
+    const figures = [
+      kf.netMargin !== null ? `margen conservador ${pct(kf.netMargin)}` : null,
+      kf.landedCost !== null && kf.currency ? `landed ${money(kf.landedCost, kf.currency)}` : null,
+      kf.peakCashNeed !== null && kf.currency ? `caja máxima ${money(kf.peakCashNeed, kf.currency)}` : null,
+      kf.leadTimeDays !== null ? `plazo ${kf.leadTimeDays} d` : null,
+      kf.blockingRequirements !== null ? `${kf.blockingRequirements} requisito(s) bloqueante(s)` : null,
+    ].filter(Boolean).join(" · ");
+    parts.push([
+      `**Head of Product & Supply Chain** — ${SUPPLY_LABEL[b.recommendation]}. ${b.headline}.`,
+      ...(figures ? [`- Cifras: ${figures}`] : []),
+      ...conflicts.map((c) => `- ⚖ ${c.title}: ${c.resolution}`),
+    ].join("\n"));
+  }
+  const lm = o.launch_mission;
+  if (lm) {
+    parts.push(`**Misión desplegada** (${lm.mode === "queued" ? "en la cola del worker" : "en marcha"}): nicho «${lm.niche}» · palabras clave ${lm.keywords.map((k) => `«${k}»`).join(", ")} · mercados ${lm.markets.join(", ")}.`);
+    parts.push("Cinco agentes trabajan en paralelo (TikTok Shop & Viral Spy, Meta Ads Library Spy, Alibaba & 1688 Factory Radar, Cross-Marketplace Arbitrage y Hunter); el Head of Market Intelligence cruzará sus informes y yo solo veré su Executive Brief.");
+    parts.push(`Síguela en directo en la [Sala de Juntas](${lm.followAt}). Cuando termine, mis propuestas (validar, pedir más datos o descartar) aparecerán en el Kanban del Command Center para que decidas.`);
+  } else if (s.req.situation.routing.intents.includes("MISSION")) {
+    const failed = s.calls.find((c) => c.name === "launch_mission" && !c.ok);
+    if (failed) parts.push(`No pude desplegar el enjambre: ${failed.error}`);
+  }
+  const ss = o.swarm_status;
+  if (ss) {
+    if (!ss.missions.length) parts.push("El enjambre aún no ha hecho ninguna misión. Pídeme, por ejemplo, «Investiga el nicho de accesorios para mascotas en USA y Europa».");
+    for (const m of ss.missions) {
+      const by = (a: string) => m.proposals.filter((x) => x.action === a);
+      parts.push([
+        `**Misión «${m.query}»** — ${MISSION_STATUS[m.status] ?? m.status}${m.briefHeadline ? `. ${m.briefHeadline}` : ""}.`,
+        ...(by("VALIDATE").length ? [`- Validar: ${by("VALIDATE").map((x) => `${x.name} (${num(x.score * 100, 0)})`).join(", ")}`] : []),
+        ...(by("MORE_DATA").length ? [`- Más datos: ${by("MORE_DATA").map((x) => x.name).join(", ")}`] : []),
+        ...(by("DISCARD").length ? [`- Descartar: ${by("DISCARD").map((x) => x.name).join(", ")}`] : []),
+      ].join("\n"));
+    }
+  } else if (s.req.situation.routing.intents.includes("SWARM") && !lm) {
+    const failed = s.calls.find((c) => c.name === "swarm_status" && !c.ok);
+    if (failed) parts.push(`No pude leer el estado del enjambre: ${failed.error}`);
+  }
+
   const p = o.propose_decision;
   if (p) parts.push(`**Propuesta para tu decisión: ${DECISION_LABEL[p.type]}.** ${p.rationale.replace(/[.\s]+$/, "")}. Apruébala o recházala en el Command Center.`);
 
@@ -264,10 +315,13 @@ function compose(s: State, policy: JarvisPolicy): string {
     ...(b ? b.nextSteps.slice(0, 5).map((n) => ({ owner: n.owner, action: n.title })) : []),
     ...(d ? d.reports.flatMap((r) => r.actions.filter((a) => a.priority === "P1")).slice(0, 5) : []),
   ];
-  if (steps.length) parts.push(["**Siguientes pasos**", ...steps.map((a) => `- ${a.owner === "CEO" ? "CEO" : AGENT_NAME[a.owner]}: ${a.action}`)].join("\n"));
+  const supplyActions = (d?.briefs ?? []).flatMap((b) => b.conditions.filter((c) => c.severity === "ACTION").map((c) => c.text)).slice(0, 5);
+  if (steps.length || supplyActions.length) {
+    parts.push(["**Siguientes pasos**", ...steps.map((a) => `- ${a.owner === "CEO" ? "CEO" : AGENT_NAME[a.owner]}: ${a.action}`), ...supplyActions.map((t) => `- ${t}`)].join("\n"));
+  }
 
   if (parts.length === 0) {
-    parts.push("Puedo analizar un producto con los 6 agentes («analiza los contenedores de silicona y prepárame el escandallo»), darte el briefing del día, el estado del pipeline o recordar criterios («recuerda que el margen mínimo es 35 %»).");
+    parts.push("Puedo desplegar el enjambre sobre un nicho («investiga el nicho de accesorios para mascotas en USA y Europa»), analizar un producto con los 6 agentes («analiza los contenedores de silicona y prepárame el escandallo»), darte el briefing del día, el estado del pipeline o recordar criterios («recuerda que el margen mínimo es 35 %»).");
   }
   return parts.join("\n\n");
 }

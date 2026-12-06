@@ -17,6 +17,7 @@
   "dependencies": {
     "@evolvix/agents": "workspace:*",
     "@evolvix/gatekeeper": "workspace:*",
+    "@evolvix/intelligence": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

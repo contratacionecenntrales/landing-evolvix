@@ -119,7 +119,7 @@ pnpm worker                                        # BullMQ: trabajos y tareas p
 pnpm ops:study [--queue] [productId…]   # estudio de mercado Amazon ahora
 ```
 
-## War Room V2: enjambre de inteligencia de mercado (Fase 6, etapa 1)
+## War Room V2: enjambre de inteligencia de mercado (Fase 6, etapas 1 y 2)
 
 El sistema trabaja como una organización de 3 niveles: los **Scouts** investigan en paralelo, el **Head of Market
 Intelligence** cruza, filtra y resuelve contradicciones, y **JARVIS** solo lee su Executive Brief y propone al CEO
@@ -135,6 +135,10 @@ Intelligence** cruza, filtra y resuelve contradicciones, y **JARVIS** solo lee s
   crecimiento, creadores, comisión, hooks de los 3 primeros segundos) y anunciantes ganadores de Meta (longevidad,
   variantes, ángulos, ofertas, embudo). **«Enviar a validación de 12 puntos»** abre el formulario del Gatekeeper en un
   nicho `Radar · <producto>` con lo que el enjambre sabe; lo que no sabe (flete, aranceles…) se rellena a mano.
+- **Command Center** (`/jarvis`, Pantalla 1): resumen de los Managers, estado del enjambre en directo y un **Kanban
+  Aprobar · Más datos · Descartar** con las oportunidades del enjambre y los productos evaluados. Pídele a Jarvis
+  «Investiga el nicho de…» y desplegará la misión desde el chat; pídele el escandallo, el sourcing o el compliance de un
+  producto y el **Head of Product & Supply Chain** consolidará a Sourcing, CFO y Compliance en un único brief.
 - **SANDBOX:** las mismas fuentes sobre respuestas grabadas, con su latencia real (desactívala con
   `EVOLVIX_SANDBOX_LATENCY=off`). **LIVE:** `APIFY_TOKEN` + actores, `META_ADS_ACCESS_TOKEN`, `BRIGHTDATA_TOKEN`, SP-API y
   Walmart (ver `.env.example`); una fuente sin credenciales falla sola y el resto sigue.

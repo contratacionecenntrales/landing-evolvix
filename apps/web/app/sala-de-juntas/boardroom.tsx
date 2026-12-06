@@ -232,9 +232,9 @@ function OrgNode({ node, live, active, wide, small }: { node: AgentNode; live?: 
     <div className={cn("rounded-md border border-line bg-surface-2/50 px-3 py-2", wide && "min-w-72 text-center", stage && "opacity-50", status === "RUNNING" && "border-accent")}
       title={node.title}>
       <div className={cn("flex items-center gap-2", wide && "justify-center")}>
-        {node.swarm && active ? <span className={cn("size-2 shrink-0 rounded-full", DOT[status])} aria-label={STATUS_LABEL[status]} /> : null}
+        {node.swarm && active && live ? <span className={cn("size-2 shrink-0 rounded-full", DOT[status])} aria-label={STATUS_LABEL[status]} /> : null}
         <span className={cn("font-medium", small ? "text-xs" : "text-sm")}>{node.name}</span>
-        {stage ? <Badge className="ml-auto text-[10px]">{stage}</Badge> : null}
+        {stage ? <Badge className="ml-auto text-[10px]">{stage}</Badge> : node.department === "PRODUCT_SUPPLY" ? <Badge className="ml-auto text-[10px]" title="Trabaja sobre productos evaluados cuando Jarvis delega desde el Command Center">por producto</Badge> : null}
       </div>
       {!small ? <p className="mt-0.5 text-xs text-ink-2">{node.title}</p> : null}
       {node.swarm && active && live ? (

@@ -5,7 +5,8 @@
  * Compliance) and to the CFO agents, checking their evidence-backed reports. Finally drives
  * Jarvis in the Command Center: a streamed order delegated in parallel, a proposal, the CEO's
  * decision and its recall from memory in a later turn. Then the marketplace sync, alerts, and the
- * product images + cross-market Amazon study (6 marketplaces), linking an ASIN from the UI. Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
+ * product images + cross-market Amazon study (6 marketplaces), linking an ASIN from the UI, the War Room swarm
+ * (Sala de Juntas, Radar) and the Command Center (mission from the chat, supply brief, Kanban). Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
  */
 const { chromium } = require("playwright");
 const path = require("node:path");
@@ -197,6 +198,30 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.getByTestId("opportunity-row").first().locator('button:has-text("Enviar a validación")').click();
   await page.waitForURL(/prefill=/);
   console.log("12-point form prefilled:", await page.inputValue('input[name="name"]'), "| unit cost", await page.inputValue('input[name="unitCost"]'));
+
+  // Phase 6 · Stage 2: Command Center — Managers, live swarm, Kanban; Jarvis launches a mission and gets the supply brief
+  await page.goto(BASE + "/jarvis");
+  console.log("command center: managers", await page.locator('[data-testid^="manager-"]').count(), "| kanban columns", await page.locator("[data-column]").count(),
+    "| opportunities", await page.getByTestId("kanban-opportunity").count(), "| products", await page.getByTestId("kanban-product").count());
+  await page.fill('textarea[name="message"]', "Investiga el nicho de accesorios para mascotas en USA y Europa");
+  await page.click('button:has-text("Enviar")');
+  await page.getByTestId("chat-mission").waitFor({ timeout: 20000 });
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="chat-mission"] [data-status="RUNNING"]').length >= 2, null, { timeout: 15000 });
+  console.log("mission from the chat: agents running at once", await page.locator('[data-testid="chat-mission"] [data-status="RUNNING"]').count());
+  await page.screenshot({ path: OUT + "17-command-center-mision.png", fullPage: true });
+  await page.waitForSelector('[data-testid="chat-mission"] [data-testid="swarm-live"][data-status="SUCCEEDED"]', { timeout: 40000 });
+  await page.fill('textarea[name="message"]', "Analiza los contenedores de silicona: sourcing, compliance y escandallo");
+  await page.click('button:has-text("Enviar")');
+  await page.getByTestId("supply-brief").first().waitFor({ timeout: 30000 });
+  console.log("supply brief:", (await page.getByTestId("supply-brief").first().innerText()).replace(/\s+/g, " ").slice(0, 160));
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="jarvis-answer"]').length >= 2, null, { timeout: 30000 });
+  await page.goto(BASE + "/jarvis");
+  const card = page.locator('[data-column="APPROVE"] [data-testid="kanban-opportunity"][data-decided=""]').first();
+  const cardName = await card.locator(".text-sm").first().innerText();
+  await card.locator('button:has-text("Aprobar")').click();
+  await page.locator('[data-testid="kanban-opportunity"][data-decided="APPROVE"]', { hasText: cardName }).first().waitFor({ timeout: 15000 });
+  console.log("kanban: approved", cardName);
+  await page.screenshot({ path: OUT + "18-command-center.png", fullPage: true });
 
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");

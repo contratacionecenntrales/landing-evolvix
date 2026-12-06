@@ -95,6 +95,17 @@ export interface IntelPolicy {
   jarvis: { validateMin: number; discardBelow: number };
   /** Demoability (1-5) for the 12-point form: base + one point per visual hook type seen in the top videos. */
   demoability: { base: number; visualHooks: HookType[] };
+  /** Head of Product & Supply Chain: consolidation rules over Sourcing, CFO and Compliance. */
+  supply: {
+    /** Margin figures from two sources that differ by more than this (absolute, fraction) are a conflict. */
+    marginTolerance: number;
+    /** Best quote lead time (days) above which delivery becomes a launch condition. */
+    maxQuoteLeadTimeDays: number;
+    /** USD appreciation (%) the margin survives; below → FX condition (hedge or reprice). */
+    minFxBufferPct: number;
+    /** Order in which vetoes are reported (all of them count). */
+    vetoOrder: Array<"GATEKEEPER" | "COMPLIANCE" | "CFO" | "SOURCING">;
+  };
 }
 
 const W = (s: string) => s.split("|");
@@ -299,4 +310,5 @@ export const INTEL_POLICY: IntelPolicy = {
   },
   jarvis: { validateMin: 0.62, discardBelow: 0.42 },
   demoability: { base: 2, visualHooks: ["DEMO", "BEFORE_AFTER", "POV"] },
+  supply: { marginTolerance: 0.03, maxQuoteLeadTimeDays: 45, minFxBufferPct: 5, vetoOrder: ["GATEKEEPER", "COMPLIANCE", "CFO", "SOURCING"] },
 };

@@ -467,10 +467,11 @@ model ResearchProject {
   createdAt         DateTime    @default(now())
   updatedAt         DateTime    @updatedAt
 
-  imports   DataImport[]
-  products  Product[]
-  agentRuns AgentRun[]
-  missions  SwarmMission[]
+  imports              DataImport[]
+  products             Product[]
+  agentRuns            AgentRun[]
+  missions             SwarmMission[]
+  opportunityDecisions OpportunityDecision[]
 }
 
 // ─── Agents & Jarvis ───────────────────────────────────────────────────────────
@@ -779,11 +780,12 @@ model SwarmMission {
   startedAt     DateTime?
   finishedAt    DateTime?
 
-  project ResearchProject?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  tasks   SwarmTask[]
-  events  SwarmEvent[]
-  reports IntelligenceReport[]
-  briefs  ManagerBrief[]
+  project   ResearchProject?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  tasks     SwarmTask[]
+  events    SwarmEvent[]
+  reports   IntelligenceReport[]
+  briefs    ManagerBrief[]
+  decisions OpportunityDecision[]
 
   @@index([createdAt])
 }
@@ -866,4 +868,33 @@ model ManagerBrief {
 
   @@index([missionId])
   @@index([createdAt])
+}
+
+enum OpportunityAction {
+  APPROVE
+  MORE_DATA
+  DISCARD
+}
+
+/// The CEO's decision on a swarm opportunity (Command Center Kanban). History is kept: the latest row per
+/// opportunity key wins. APPROVE opens the 12-point validation (niche `Radar · <producto>`).
+model OpportunityDecision {
+  id             String            @id @default(cuid())
+  missionId      String
+  opportunityKey String
+  name           String
+  action         OpportunityAction
+  /// What Jarvis proposed (VALIDATE / MORE_DATA / DISCARD) and the Manager's score, for the audit trail.
+  proposedAction String?
+  score          Float
+  note           String?
+  projectId      String?
+  decidedBy      String            @default("CEO")
+  decidedAt      DateTime          @default(now())
+
+  mission SwarmMission     @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  project ResearchProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([opportunityKey, decidedAt])
+  @@index([missionId])
 }

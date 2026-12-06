@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Bot, CheckCircle2, Loader2, Send, User, XCircle } from "lucide-react";
 import type { JarvisEvent, DecisionProposal } from "@evolvix/jarvis";
+import type { SupplyBrief } from "@evolvix/intelligence";
+import { SwarmLive } from "@/components/swarm-live";
+import { Badge } from "@/components/ui/badge";
 import { RecommendationBadge } from "@/components/agent-badges";
 import { RichText } from "@/components/rich-text";
 import { Button } from "@/components/ui/button";
@@ -18,6 +21,8 @@ interface AgentView { runId: string; agent: string; parentRunId: string | null; 
 export interface TurnView {
   key: string; message: string; runId: string | null; status: Status; steps: Step[]; draft: string; answer: string;
   proposals: DecisionProposal[]; agents: AgentView[]; error: string | null;
+  briefs?: SupplyBrief[];
+  missions?: Array<{ missionId: string; query: string; mode: string; niche: string; keywords: string[]; markets: string[] }>;
 }
 
 interface Props {
@@ -33,6 +38,7 @@ interface Props {
 
 const EXAMPLES = [
   "Buenos días, ¿qué hay hoy?",
+  "Investiga el nicho de accesorios para mascotas en USA y Europa",
   "Analiza los contenedores de silicona para USA y Europa, dime si pasa nuestros 12 filtros y prepárame el escandallo",
   "¿Cómo está el pipeline?",
   "Recuerda que el margen mínimo para suplementos es 35 %",
@@ -56,6 +62,12 @@ function apply(t: TurnView, e: JarvisEvent | { type: "error"; error: string }): 
       return { ...t, agents: t.agents.map((a) => (a.runId === e.runId ? { ...a, status: e.status, recommendation: e.recommendation, summary: e.summary, error: e.error } : a)) };
     case "proposal":
       return { ...t, proposals: [...t.proposals.filter((p) => p.evaluationId !== e.proposal.evaluationId), e.proposal] };
+    case "manager.brief":
+      return { ...t, briefs: [...(t.briefs ?? []).filter((b) => b.evaluationId !== e.brief.evaluationId), e.brief] };
+    case "mission.launched": {
+      const { type: _t, ...m } = e;
+      return { ...t, missions: [...(t.missions ?? []), m] };
+    }
     case "turn.finished":
       return { ...t, status: e.status, answer: e.answer, draft: "", proposals: e.proposals, error: e.error };
     case "error":
@@ -138,6 +150,17 @@ export function JarvisChat({ conversationId, initialTurns, focusOptions, initial
               <Bot aria-hidden className="mt-1 size-5 shrink-0 text-ink-2" />
               <div className="flex min-w-0 flex-1 flex-col gap-3">
                 {t.steps.length || t.agents.length ? <Timeline turn={t} /> : null}
+                {(t.missions ?? []).map((m) => (
+                  <div key={m.missionId} className="rounded-lg border border-accent p-3" data-testid="chat-mission">
+                    <div className="mb-2 flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="font-medium">Misión del enjambre</span>
+                      {m.keywords.map((k) => <Badge key={k} className="font-mono text-[10px]">{k}</Badge>)}
+                      <span className="text-ink-2">· {m.markets.join(", ")}</span>
+                    </div>
+                    <SwarmLive missionId={m.missionId} query={m.query} status="QUEUED" />
+                  </div>
+                ))}
+                {(t.briefs ?? []).map((b) => <SupplyBriefCard key={b.evaluationId} brief={b} />)}
                 {t.status === "RUNNING" && t.draft ? <div aria-live="polite" className="text-sm"><RichText text={t.draft} /></div> : null}
                 {t.status === "RUNNING" && !t.draft && t.steps.length === 0 ? <p className="flex items-center gap-2 text-sm text-ink-2"><Loader2 aria-hidden className="size-4 animate-spin" />Jarvis está pensando…</p> : null}
                 {t.answer ? <div className="rounded-lg border border-line bg-surface p-4 text-sm leading-relaxed" data-testid="jarvis-answer"><RichText text={t.answer} /></div> : null}
@@ -214,6 +237,28 @@ function Timeline({ turn }: { turn: TurnView }) {
               {a.summary ? <p className="mt-1 line-clamp-3">{a.summary}</p> : a.error ? <p className="mt-1 line-clamp-3 text-critical">{a.error}</p> : null}
             </li>
           ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+const SUPPLY_TEXT = { GO: "Adelante", NO_GO: "No seguir", REVIEW: "Revisar con condiciones" } as const;
+const SUPPLY_TONE = { GO: "border-good text-good-text", NO_GO: "border-critical text-critical", REVIEW: "border-warning" } as const;
+
+/** Level 2 hand-off: what the Head of Product & Supply Chain gives Jarvis (Sourcing + CFO + Compliance). */
+function SupplyBriefCard({ brief }: { brief: SupplyBrief }) {
+  const points = brief.conflicts.filter((c) => c.effect !== "NOTED");
+  return (
+    <div className="rounded-lg border border-line p-3 text-xs" data-testid="supply-brief">
+      <div className="mb-1 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">Head of Product &amp; Supply Chain</span>
+        <Badge className={SUPPLY_TONE[brief.recommendation]}>{SUPPLY_TEXT[brief.recommendation]}</Badge>
+      </div>
+      <p className="text-ink-2">{brief.headline}</p>
+      {points.length ? (
+        <ul className="mt-2 flex flex-col gap-1">
+          {points.map((c) => <li key={c.id}><span className="font-medium">⚖ {c.title}.</span> <span className="text-ink-2">{c.resolution}</span></li>)}
         </ul>
       ) : null}
     </div>

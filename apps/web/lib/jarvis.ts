@@ -5,6 +5,7 @@ import {
   type DecisionType, type JarvisTurnInput,
 } from "@evolvix/jarvis";
 import { getRepos } from "./niche";
+import { getSwarm, missionPort } from "./swarm";
 
 /** Jarvis bound to the database (traces, pgvector memory, pipeline) and the configured mode. */
 export function getJarvis() {
@@ -12,7 +13,7 @@ export function getJarvis() {
   const { jarvis, agents } = createJarvisLlms(process.env);
   return new JarvisCore({
     llm: jarvis, agentLlm: agents, store: repos.agentRuns, data: repos.jarvisData, memory: getMemory(),
-    clock: monotonicClock(() => new Date()),
+    clock: monotonicClock(() => new Date()), missions: missionPort(),
   });
 }
 
@@ -49,7 +50,23 @@ export async function commandCenter(now: Date) {
     .map((p) => ({ evaluationId: p.latest!.evaluationId, label: `${p.name} · ${fmt.num(p.latest!.totalScore, 1)} ${p.latest!.verdict}` }));
   const decidedByEvaluation: Record<string, string> = {};
   for (const d of decisions) if (d.evaluationId && !decidedByEvaluation[d.evaluationId]) decidedByEvaluation[d.evaluationId] = d.type;
-  return { briefing, pending, memories, decisions: decisions.slice(0, 6), decidedByEvaluation, conversations, focusOptions, marketAlerts };
+  const swarm = await swarmOverview();
+  return { briefing, pending, memories, decisions: decisions.slice(0, 6), decidedByEvaluation, conversations, focusOptions, marketAlerts, ...swarm };
+}
+
+/** Level 2 summaries, the swarm's latest mission (live panel) and the opportunity Kanban. Never breaks the page. */
+async function swarmOverview() {
+  try {
+    const { repo } = getSwarm();
+    const [managers, board, latestId] = await Promise.all([repo.managerSummaries(), repo.opportunityBoard(), repo.latestMissionId()]);
+    const latest = latestId ? await repo.missionView(latestId) : null;
+    return {
+      managers, board, swarmError: null as string | null,
+      latestMission: latest ? { id: latest.mission.id, query: latest.mission.plan.query, status: latest.mission.status, events: latest.events } : null,
+    };
+  } catch (e) {
+    return { managers: { market: null, supply: [] }, board: [], latestMission: null, swarmError: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
-  INTEL_POLICY, ORG, type Helium10Data, type IntelligenceReport, type JarvisReview, type ManagerBrief, type MissionPlan,
+  INTEL_POLICY, ORG, type SupplyBrief, type Helium10Data, type IntelligenceReport, type JarvisReview, type ManagerBrief, type MissionPlan,
   type MissionRecord, type NewTask, type SwarmEvent, type SwarmStore, type TaskRecord,
 } from "@evolvix/intelligence";
 import type { ImportsRepo } from "./imports.js";
@@ -193,4 +193,97 @@ export class SwarmRepo implements SwarmStore {
     const items = ((r?.report as unknown as IntelligenceReport | undefined)?.items ?? []) as Array<{ id: string }>;
     return items.find((i) => i.id === itemId) ?? null;
   }
+
+  // ─── Command Center (Pantalla 1) ─────────────────────────────────────────────
+  /** What Jarvis sees of the latest missions: the Manager's headline and its own proposals (MissionPort.recent). */
+  async missionDigests(limit = 3) {
+    const ms = await this.db.swarmMission.findMany({
+      orderBy: { createdAt: "desc" }, take: limit,
+      include: { briefs: { orderBy: { createdAt: "desc" }, take: 1, select: { headline: true, brief: true } } },
+    });
+    return ms.map((m) => {
+      const brief = (m.briefs[0]?.brief ?? null) as ManagerBrief | null;
+      const review = (m.review ?? null) as JarvisReview | null;
+      return {
+        missionId: m.id, query: m.query, status: m.status, createdAt: m.createdAt.toISOString(),
+        briefHeadline: m.briefs[0]?.headline ?? null, headline: review?.headline ?? m.error ?? null,
+        opportunities: brief?.opportunities.length ?? 0, conflicts: brief?.conflicts.length ?? 0,
+        proposals: review?.proposals ?? [],
+      };
+    });
+  }
+
+  /**
+   * Kanban of swarm opportunities: the latest missions with a brief, newest card per opportunity key,
+   * each in the column of the CEO's latest decision (any mission) or, if undecided, of Jarvis' proposal.
+   */
+  async opportunityBoard(missionLimit = 4) {
+    const ms = await this.db.swarmMission.findMany({
+      where: { status: { in: ["SUCCEEDED", "PARTIAL"] } }, orderBy: { createdAt: "desc" }, take: missionLimit,
+      include: { briefs: { orderBy: { createdAt: "desc" }, take: 1 } },
+    });
+    const cards = new Map<string, {
+      missionId: string; missionQuery: string; missionAt: string; opportunity: ManagerBrief["opportunities"][number];
+      proposal: JarvisReview["proposals"][number] | null;
+    }>();
+    for (const m of ms) {
+      const brief = (m.briefs[0]?.brief ?? null) as ManagerBrief | null;
+      if (!brief) continue;
+      const review = (m.review ?? null) as JarvisReview | null;
+      for (const o of brief.opportunities) {
+        if (cards.has(o.key)) continue; // newest mission first
+        cards.set(o.key, { missionId: m.id, missionQuery: m.query, missionAt: m.createdAt.toISOString(), opportunity: o, proposal: review?.proposals.find((p) => p.opportunityKey === o.key) ?? null });
+      }
+    }
+    const decisions = cards.size ? await this.db.opportunityDecision.findMany({
+      where: { opportunityKey: { in: [...cards.keys()] } }, orderBy: [{ decidedAt: "desc" }, { id: "desc" }],
+      include: { project: { select: { id: true, name: true } } },
+    }) : [];
+    const latest = new Map<string, (typeof decisions)[number]>();
+    for (const d of decisions) if (!latest.has(d.opportunityKey)) latest.set(d.opportunityKey, d);
+    return [...cards.values()].map((c) => {
+      const d = latest.get(c.opportunity.key) ?? null;
+      return {
+        ...c,
+        decision: d ? { id: d.id, action: d.action, note: d.note, decidedAt: d.decidedAt.toISOString(), project: d.project } : null,
+      };
+    }).sort((a, b) => b.opportunity.score - a.opportunity.score);
+  }
+
+  /** The CEO's decision on an opportunity of a mission's brief (validated against the brief). */
+  async decideOpportunity(input: { missionId: string; opportunityKey: string; action: "APPROVE" | "MORE_DATA" | "DISCARD"; note?: string | null; projectId?: string | null; decidedAt: Date }) {
+    const brief = await this.briefOf(input.missionId);
+    const o = brief?.opportunities.find((x) => x.key === input.opportunityKey);
+    if (!o) throw new Error("Oportunidad no encontrada en el Executive Brief de la misión.");
+    const m = await this.db.swarmMission.findUnique({ where: { id: input.missionId }, select: { review: true } });
+    const proposed = ((m?.review ?? null) as JarvisReview | null)?.proposals.find((p) => p.opportunityKey === o.key)?.action ?? null;
+    return this.db.opportunityDecision.create({
+      data: { missionId: input.missionId, opportunityKey: o.key, name: o.name, action: input.action, proposedAction: proposed, score: o.score,
+        note: input.note ?? null, projectId: input.projectId ?? null, decidedAt: input.decidedAt },
+    });
+  }
+
+  /** Level 2 summaries for the Command Center: Market Intelligence (latest brief) and Product & Supply (Jarvis runs). */
+  async managerSummaries() {
+    const [mb, runs] = await Promise.all([
+      this.db.managerBrief.findFirst({ orderBy: { createdAt: "desc" }, include: { mission: { select: { id: true, query: true, status: true, createdAt: true } } } }),
+      this.db.agentRun.findMany({ where: { agent: "JARVIS", status: "SUCCEEDED" }, orderBy: { startedAt: "desc" }, take: 40, select: { id: true, startedAt: true, output: true } }),
+    ]);
+    const supply: Array<SupplyBrief & { runId: string }> = [];
+    for (const r of runs) {
+      for (const b of ((r.output as { briefs?: SupplyBrief[] } | null)?.briefs ?? [])) {
+        if (!supply.some((x) => x.evaluationId === b.evaluationId)) supply.push({ ...b, runId: r.id });
+      }
+    }
+    const brief = (mb?.brief ?? null) as ManagerBrief | null;
+    return {
+      market: mb && brief ? {
+        mission: { ...mb.mission, createdAt: mb.mission.createdAt.toISOString() }, headline: mb.headline,
+        opportunities: brief.opportunities.length, conflicts: brief.conflicts.length, noise: brief.noise.dropped,
+        sources: brief.sources,
+      } : null,
+      supply: supply.slice(0, 5),
+    };
+  }
 }
+

@@ -7,6 +7,8 @@ import { matchProducts } from "./intent.js";
 import { MEMORY_KINDS, type JarvisMemory, type MemoryHit } from "./memory.js";
 import type { JarvisPolicy } from "./policy.js";
 import type { DecisionProposal, DelegatedOutcome } from "./proposals.js";
+import type { SupplyBrief } from "@evolvix/intelligence";
+import { isSupplyAnalyst, supplyBriefs, type MissionPort } from "./supply.js";
 
 export interface Focus { evaluationId: string; productId: string; name: string }
 
@@ -29,10 +31,16 @@ export interface JarvisToolEnv {
   focus: Focus | null;
   /** Runs department agents in parallel as children of the Jarvis run (provided by JarvisCore). */
   delegate(tasks: DelegateTask[]): Promise<DelegatedReport[]>;
+  /** Swarm port: launch market-intelligence missions and read their outcome (absent → tools fail explicitly). */
+  missions?: MissionPort | null;
   /** Turn-scoped collectors (persisted in the Jarvis run output). */
   proposals: DecisionProposal[];
   delegated: DelegatedReport[];
   memoriesUsed: MemoryHit[];
+  /** Supply Briefs of the Head of Product & Supply Chain produced in this turn. */
+  briefs: SupplyBrief[];
+  /** Missions launched in this turn. */
+  launched: Array<{ missionId: string; query: string; mode: string; niche: string; keywords: string[]; markets: string[] }>;
 }
 
 export class JarvisToolError extends Error {
@@ -155,7 +163,7 @@ export const dailyBriefing = tool({
 
 export const delegate = tool({
   name: "delegate",
-  description: "Delega subtareas EN PARALELO en los agentes departamentales (HUNTER, SOURCING, COMPLIANCE, LISTING, MEDIA_BUYER, CFO) sobre una evaluación. Cada agente trabaja con sus herramientas deterministas y devuelve un informe estructurado con evidencias. Un agente por tarea; objetivos concretos.",
+  description: "Delega subtareas EN PARALELO en los agentes departamentales (HUNTER, SOURCING, COMPLIANCE, LISTING, MEDIA_BUYER, CFO) sobre una evaluación. Cada agente trabaja con sus herramientas deterministas y devuelve un informe estructurado con evidencias. Los informes de SOURCING, CFO y COMPLIANCE los consolida el Head of Product & Supply Chain: recibes su Supply Brief (veredicto, vetos, contradicciones, condiciones y cifras conservadoras) en `briefs`. Un agente por tarea; objetivos concretos.",
   input: z.object({
     tasks: z.array(z.object({
       agent: departmentAgentSchema,
@@ -172,23 +180,61 @@ export const delegate = tool({
     }
     const reports = await env.delegate(tasks);
     env.delegated.push(...reports);
+    const briefs = await supplyBriefs(reports, env.data, env.asOf, env.gatekeeper);
+    env.briefs.push(...briefs);
     return {
-      reports: reports.map((r) => ({
-        agent: r.agent, runId: r.runId, evaluationId: r.evaluationId, status: r.status, error: r.error,
-        recommendation: r.recommendation, confidence: r.confidence, summary: r.summary,
-        findings: r.report?.findings.map((f) => ({ title: f.title, severity: f.severity, detail: f.detail })) ?? [],
-        metrics: r.report?.metrics ?? {},
-        actions: r.report?.actions ?? [],
-        artifacts: r.report?.artifacts.map((a) => ({ kind: a.kind, title: a.title })) ?? [],
-        consultations: r.consultations,
+      reports: reports.map((r) => {
+        const base = { agent: r.agent, runId: r.runId, evaluationId: r.evaluationId, status: r.status, error: r.error, recommendation: r.recommendation, confidence: r.confidence, summary: r.summary, consultations: r.consultations };
+        // Level 2: the supply analysts' detail reaches Jarvis only through the Head of Product & Supply Chain
+        if (isSupplyAnalyst(r.agent)) return { ...base, via: "HEAD_PRODUCT_SUPPLY" as const, findings: [], metrics: {}, actions: [], artifacts: [] };
+        return {
+          ...base, via: null,
+          findings: r.report?.findings.map((f) => ({ title: f.title, severity: f.severity, detail: f.detail })) ?? [],
+          metrics: r.report?.metrics ?? {},
+          actions: r.report?.actions ?? [],
+          artifacts: r.report?.artifacts.map((a) => ({ kind: a.kind, title: a.title })) ?? [],
+        };
+      }),
+      briefs: briefs.map((b) => ({
+        managerKey: b.managerKey, evaluationId: b.evaluationId, productName: b.productName, recommendation: b.recommendation, headline: b.headline,
+        notConsulted: b.notConsulted, keyFigures: b.keyFigures,
+        conflicts: b.conflicts.map((c) => ({ type: c.type, title: c.title, effect: c.effect, positions: c.positions, resolution: c.resolution })),
+        conditions: b.conditions,
       })),
     };
   },
 });
 
+export const launchMission = tool({
+  name: "launch_mission",
+  description: "Despliega una misión del enjambre de inteligencia de mercado: los Scouts (TikTok Shop, Meta Ads Library, Alibaba/1688, arbitraje entre marketplaces y Hunter con Helium 10) investigan en paralelo, el Head of Market Intelligence consolida y te entrega su Executive Brief con tus propuestas. Úsala para órdenes de investigación de nichos o de búsqueda de productos («investiga el nicho de…»). Devuelve el id de la misión; el CEO la sigue en directo en la Sala de Juntas.",
+  input: z.object({
+    query: z.string().min(4).max(500).describe("La orden del CEO tal cual (de ella salen nicho, palabras clave y mercados)."),
+    keywords: z.array(z.string().min(2).max(60)).max(6).optional().describe("Palabras clave en inglés, si el CEO las da."),
+    markets: z.array(z.enum(["US", "UK", "DE", "FR", "IT", "ES"])).max(6).optional(),
+  }),
+  async run({ query, keywords, markets }, env) {
+    if (!env.missions) throw new JarvisToolError("El enjambre no está disponible en este entorno (sin base de datos de misiones).");
+    const m = await env.missions.launch(query, { ...(keywords?.length ? { keywords } : {}), ...(markets?.length ? { markets } : {}) });
+    const launched = { missionId: m.missionId, query, mode: m.mode, niche: m.niche, keywords: m.keywords, markets: m.markets };
+    env.launched.push(launched);
+    return { ...launched, projectId: m.projectId, followAt: `/sala-de-juntas?mission=${m.missionId}`, note: "Misión en marcha; las propuestas llegarán al Kanban del Command Center." };
+  },
+});
+
+export const swarmStatus = tool({
+  name: "swarm_status",
+  description: "Estado de las últimas misiones del enjambre: titular del Executive Brief del Head of Market Intelligence, oportunidades, conflictos y tus propuestas por oportunidad (VALIDAR / PEDIR MÁS DATOS / DESCARTAR). Solo ves los briefs de los Managers, no los informes de los Scouts.",
+  input: z.object({ limit: z.number().int().min(1).max(5).optional() }),
+  async run({ limit }, env) {
+    if (!env.missions) throw new JarvisToolError("El enjambre no está disponible en este entorno (sin base de datos de misiones).");
+    return { missions: await env.missions.recent(limit ?? 3) };
+  },
+});
+
 export const proposeDecisionTool = tool({
   name: "propose_decision",
-  description: "Propone al CEO aprobar (APPROVE), rechazar (REJECT) o dejar en espera (HOLD) un producto, con su justificación. Es solo una propuesta: el CEO decide en el Command Center. Regla de referencia: Gatekeeper REJECT o algún agente NO_GO → REJECT; PASS y todos los agentes GO/INFO → APPROVE; en otro caso HOLD.",
+  description: "Propone al CEO aprobar (APPROVE), rechazar (REJECT) o dejar en espera (HOLD) un producto, con su justificación. Es solo una propuesta: el CEO decide en el Command Center. Regla de referencia: Gatekeeper REJECT, algún agente NO_GO o Supply Brief NO_GO → REJECT; PASS, todos los agentes GO/INFO y Supply Brief GO (si lo hay) → APPROVE; en otro caso HOLD.",
   input: z.object({
     evaluationId: z.string().min(1),
     type: z.enum(["APPROVE", "REJECT", "HOLD"]),
@@ -202,6 +248,7 @@ export const proposeDecisionTool = tool({
       basis: {
         verdict: e.result.verdict, score: e.result.totalScore,
         agents: env.delegated.filter((d) => d.evaluationId === evaluationId).map((d) => ({ agent: d.agent, runId: d.runId, recommendation: d.recommendation })),
+        ...(env.briefs.find((b) => b.evaluationId === evaluationId) ? { supply: (({ recommendation, headline }) => ({ recommendation, headline }))(env.briefs.find((b) => b.evaluationId === evaluationId)!) } : {}),
       },
     };
     const i = env.proposals.findIndex((p) => p.evaluationId === evaluationId);
@@ -211,7 +258,7 @@ export const proposeDecisionTool = tool({
 });
 
 export const JARVIS_TOOLS: Record<string, JarvisTool> = Object.fromEntries(
-  [searchMemory, pipelineOverview, findProducts, getEvaluation, delegate, proposeDecisionTool, dailyBriefing, remember].map((t) => [t.name, t as unknown as JarvisTool]),
+  [searchMemory, pipelineOverview, findProducts, getEvaluation, delegate, proposeDecisionTool, dailyBriefing, remember, launchMission, swarmStatus].map((t) => [t.name, t as unknown as JarvisTool]),
 );
 export const JARVIS_TOOL_NAMES = Object.keys(JARVIS_TOOLS);
 

@@ -38,8 +38,9 @@ export function routeMessage(message: string, policy: JarvisPolicy = JARVIS_POLI
     for (const a of policy.routing.defaultAnalysisAgents) agents.push(a);
     matched.DEFAULT = policy.routing.defaultAnalysisAgents;
   }
-  // Remembering a criterion ("recuerda que el margen mínimo es 35 %") is not a request for work.
-  const finalAgents = intents.includes("REMEMBER") && !analysis ? [] : agents;
+  // Remembering a criterion ("recuerda que el margen mínimo es 35 %") is not a request for work, and a
+  // research order ("investiga el nicho de…") is a swarm mission, not a product analysis.
+  const finalAgents = (intents.includes("REMEMBER") && !analysis) || intents.includes("MISSION") ? [] : agents;
   const regions = (Object.keys(policy.routing.regions) as Array<"US" | "EU" | "UK">).filter((r) => hit(`REGION_${r}`, policy.routing.regions[r]));
   return { agents: [...new Set(finalAgents)], intents, regions, matched };
 }

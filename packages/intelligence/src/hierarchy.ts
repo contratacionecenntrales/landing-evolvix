@@ -14,7 +14,7 @@ export interface AgentNode {
   department: "EXECUTIVE" | "MARKET_INTELLIGENCE" | "PRODUCT_SUPPLY" | "GROWTH";
   /** Sources or tools the agent works with. */
   scope: string[];
-  /** Built in this stage (the others run through their own screens: agents from F3). */
+  /** Active in the V2 hierarchy (stage 1: market intelligence · stage 2: product & supply). Growth joins in stage 3. */
   swarm: boolean;
 }
 
@@ -25,7 +25,7 @@ export const ORG: AgentNode[] = [
   { key: "HEAD_MARKET_INTEL", name: "Head of Market Intelligence & Viral Trends", level: 2, role: "MANAGER", title: "Agregación, cruce y filtrado de inteligencia de mercado",
     reportsTo: "JARVIS", department: "MARKET_INTELLIGENCE", scope: ["TikTok Shop", "Meta Ads Library", "Alibaba/1688", "Amazon/Walmart/Temu/AliExpress", "Helium 10"], swarm: true },
   { key: "HEAD_PRODUCT_SUPPLY", name: "Head of Product & Supply Chain", level: 2, role: "MANAGER", title: "Sourcing, unit economics y compliance",
-    reportsTo: "JARVIS", department: "PRODUCT_SUPPLY", scope: ["Agente Sourcing", "Agente CFO", "Agente Compliance"], swarm: false },
+    reportsTo: "JARVIS", department: "PRODUCT_SUPPLY", scope: ["Agente Sourcing", "Agente CFO", "Agente Compliance"], swarm: true },
   { key: "HEAD_GROWTH", name: "Head of Growth & Launch", level: 2, role: "MANAGER", title: "Listing/CRO y adquisición",
     reportsTo: "JARVIS", department: "GROWTH", scope: ["Agente Listing", "Agente Media Buyer"], swarm: false },
 
@@ -40,9 +40,9 @@ export const ORG: AgentNode[] = [
   { key: "HUNTER", name: "Agente Hunter", level: 1, role: "ANALYST", title: "Helium 10 (Xray, Black Box) y validación de 12 puntos",
     reportsTo: "HEAD_MARKET_INTEL", department: "MARKET_INTELLIGENCE", scope: ["Helium 10", "Gatekeeper"], swarm: true },
 
-  { key: "SOURCING", name: "Agente Sourcing", level: 1, role: "ANALYST", title: "Supply chain y landed cost", reportsTo: "HEAD_PRODUCT_SUPPLY", department: "PRODUCT_SUPPLY", scope: ["cotizaciones", "landed cost"], swarm: false },
-  { key: "CFO", name: "Agente CFO", level: 1, role: "ANALYST", title: "Unit economics y caja", reportsTo: "HEAD_PRODUCT_SUPPLY", department: "PRODUCT_SUPPLY", scope: ["Gatekeeper", "cash flow"], swarm: false },
-  { key: "COMPLIANCE", name: "Agente Compliance", level: 1, role: "ANALYST", title: "Legal US/EU", reportsTo: "HEAD_PRODUCT_SUPPLY", department: "PRODUCT_SUPPLY", scope: ["FDA/CPSC/CE/GPSR"], swarm: false },
+  { key: "SOURCING", name: "Agente Sourcing", level: 1, role: "ANALYST", title: "Supply chain y landed cost", reportsTo: "HEAD_PRODUCT_SUPPLY", department: "PRODUCT_SUPPLY", scope: ["cotizaciones", "landed cost"], swarm: true },
+  { key: "CFO", name: "Agente CFO", level: 1, role: "ANALYST", title: "Unit economics y caja", reportsTo: "HEAD_PRODUCT_SUPPLY", department: "PRODUCT_SUPPLY", scope: ["Gatekeeper", "cash flow"], swarm: true },
+  { key: "COMPLIANCE", name: "Agente Compliance", level: 1, role: "ANALYST", title: "Legal US/EU", reportsTo: "HEAD_PRODUCT_SUPPLY", department: "PRODUCT_SUPPLY", scope: ["FDA/CPSC/CE/GPSR"], swarm: true },
   { key: "LISTING", name: "Agente Listing", level: 1, role: "ANALYST", title: "SEO, CRO y contenido", reportsTo: "HEAD_GROWTH", department: "GROWTH", scope: ["Cerebro", "Magnet"], swarm: false },
   { key: "MEDIA_BUYER", name: "Agente Media Buyer", level: 1, role: "ANALYST", title: "PPC y TikTok Ads", reportsTo: "HEAD_GROWTH", department: "GROWTH", scope: ["PPC", "creatividades"], swarm: false },
 ];

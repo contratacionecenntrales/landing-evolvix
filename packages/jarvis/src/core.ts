@@ -14,6 +14,8 @@ import { JARVIS_POLICY, type JarvisPolicy } from "./policy.js";
 import { JARVIS_SYSTEM_PROMPT } from "./prompt.js";
 import type { DecisionProposal } from "./proposals.js";
 import { DECISION_LABEL, REC_LABEL } from "./sandbox.js";
+import type { SupplyBrief } from "@evolvix/intelligence";
+import type { MissionPort } from "./supply.js";
 import { JARVIS_TOOLS, runJarvisTool, type DelegatedReport, type DelegateTask, type Focus, type JarvisToolEnv } from "./tools.js";
 
 export interface JarvisDeps {
@@ -28,6 +30,8 @@ export interface JarvisDeps {
   policy?: JarvisPolicy;
   agentPolicy?: AgentPolicy;
   gatekeeper?: GatekeeperPolicy;
+  /** Swarm port (launch_mission, swarm_status). */
+  missions?: MissionPort | null;
 }
 
 export interface JarvisTurnInput {
@@ -48,6 +52,8 @@ export type JarvisEvent =
   | { type: "agent.tool"; runId: string; agent: DepartmentAgent; name: string; ok: boolean }
   | { type: "agent.finished"; runId: string; agent: DepartmentAgent; status: "SUCCEEDED" | "FAILED"; recommendation: string | null; summary: string | null; error: string | null }
   | { type: "proposal"; proposal: DecisionProposal }
+  | { type: "manager.brief"; brief: SupplyBrief }
+  | { type: "mission.launched"; missionId: string; query: string; mode: string; niche: string; keywords: string[]; markets: string[] }
   | { type: "turn.finished"; runId: string; status: "SUCCEEDED" | "FAILED"; answer: string; proposals: DecisionProposal[]; error: string | null };
 
 export interface JarvisTurnResult {
@@ -57,6 +63,8 @@ export interface JarvisTurnResult {
   error: string | null;
   proposals: DecisionProposal[];
   delegated: DelegatedReport[];
+  briefs: SupplyBrief[];
+  launched: JarvisToolEnv["launched"];
   memoriesUsed: MemoryHit[];
   toolCalls: Array<{ id: string; name: string; input: unknown; output?: unknown; error?: string }>;
   usage: { inputTokens: number; outputTokens: number };
@@ -116,7 +124,7 @@ export class JarvisCore {
 
     const env: JarvisToolEnv = {
       data, memory, asOf, runId, policy: this.policy, gatekeeper: this.gatekeeper, focus,
-      proposals: [], delegated: [], memoriesUsed: [],
+      proposals: [], delegated: [], memoriesUsed: [], briefs: [], launched: [], missions: this.deps.missions ?? null,
       delegate: (tasks) => this.delegate(tasks, runId, asOf, emit),
     };
     const tools = this.toolSpecs();
@@ -133,11 +141,13 @@ export class JarvisCore {
         answer, proposals: env.proposals, routing,
         delegated: env.delegated.map((d) => ({ agent: d.agent, runId: d.runId, status: d.status, recommendation: d.recommendation, evaluationId: d.evaluationId })),
         memoriesUsed: env.memoriesUsed.map((m) => ({ id: m.id, kind: m.kind, score: m.score })),
+        briefs: env.briefs,
+        missions: env.launched,
       };
       await store.finishRun(runId, { status, output, ...(error ? { error } : {}), tokensIn: usage.inputTokens, tokensOut: usage.outputTokens, finishedAt: clock() });
       if (status === "SUCCEEDED" && env.delegated.length) await this.rememberOutcome(runId, env, focus, asOf);
       emit({ type: "turn.finished", runId, status, answer, proposals: env.proposals, error });
-      return { runId, status, answer, error, proposals: env.proposals, delegated: env.delegated, memoriesUsed: env.memoriesUsed, toolCalls, usage, turns };
+      return { runId, status, answer, error, proposals: env.proposals, delegated: env.delegated, briefs: env.briefs, launched: env.launched, memoriesUsed: env.memoriesUsed, toolCalls, usage, turns };
     };
 
     try {
@@ -166,9 +176,13 @@ export class JarvisCore {
         const results: Array<{ type: "tool_result"; tool_use_id: string; content: string; is_error?: true }> = [];
         for (const use of uses) {
           emit({ type: "tool.started", toolUseId: use.id, name: use.name, input: use.input });
+          const briefsBefore = env.briefs.length;
+          const launchedBefore = env.launched.length;
           const outcome = await runJarvisTool(use.name, use.input, env);
           toolCalls.push({ id: use.id, name: use.name, input: use.input, ...outcome });
           emit({ type: "tool.finished", toolUseId: use.id, name: use.name, ok: outcome.error === undefined, preview: preview(use.name, outcome) });
+          for (const brief of env.briefs.slice(briefsBefore)) emit({ type: "manager.brief", brief });
+          for (const m of env.launched.slice(launchedBefore)) emit({ type: "mission.launched", ...m });
           if (use.name === "propose_decision" && outcome.error === undefined) {
             const p = env.proposals.find((x) => x.evaluationId === (use.input as { evaluationId?: string }).evaluationId);
             if (p) emit({ type: "proposal", proposal: p });
@@ -230,6 +244,7 @@ export class JarvisCore {
       const e = await this.deps.data.evaluation(evaluationId);
       if (!e) continue;
       const proposal = env.proposals.find((p) => p.evaluationId === evaluationId);
+      const brief = env.briefs.find((b) => b.evaluationId === evaluationId);
       const recs = reports.map((r) => `${AGENT_NAME[r.agent]}: ${r.status === "SUCCEEDED" ? REC_LABEL[r.recommendation ?? "INFO"] : "sin informe"}`).join("; ");
       const content = `${isoDate(asOf)} · Análisis de ${e.name} (Gatekeeper ${e.result.totalScore}/100, ${e.result.verdict}). ${recs}.${proposal ? ` Propuesta de Jarvis: ${DECISION_LABEL[proposal.type]} — ${proposal.rationale}` : ""}`;
       await this.deps.memory.remember({
@@ -275,6 +290,8 @@ function preview(name: string, o: { output?: unknown; error?: string }): string 
     case "daily_briefing": return v.headline as string;
     case "pipeline_overview": return `${v.total as number} producto(s)`;
     case "remember": return `Guardado (${v.kind as string})`;
+    case "launch_mission": return `Misión ${(v.missionId as string).slice(-6)} · ${(v.keywords as string[]).join(", ")} · ${(v.markets as string[]).join("/")}`;
+    case "swarm_status": return `${(v.missions as unknown[]).length} misión(es)`;
     default: return "ok";
   }
 }

@@ -1,6 +1,9 @@
 import type { AgentKind, Prisma, PrismaClient } from "@prisma/client";
 import type { NewRun, RunFinish, RunMessage, RunStore } from "@evolvix/agents";
-import type { DecisionProposal } from "@evolvix/jarvis";
+import type { DecisionProposal, JarvisTurnResult } from "@evolvix/jarvis";
+import type { SupplyBrief } from "@evolvix/intelligence";
+
+type LaunchedMission = JarvisTurnResult["launched"][number];
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 
@@ -83,10 +86,10 @@ export class AgentRunsRepo implements RunStore {
       },
     });
     return turns.map((t) => {
-      const out = (t.output ?? {}) as { answer?: string; proposals?: DecisionProposal[] };
+      const out = (t.output ?? {}) as { answer?: string; proposals?: DecisionProposal[]; briefs?: SupplyBrief[]; missions?: LaunchedMission[] };
       return {
         runId: t.id, message: t.task, status: t.status, startedAt: t.startedAt, finishedAt: t.finishedAt, error: t.error,
-        mode: t.mode, model: t.model, answer: out.answer ?? "", proposals: out.proposals ?? [],
+        mode: t.mode, model: t.model, answer: out.answer ?? "", proposals: out.proposals ?? [], briefs: out.briefs ?? [], missions: out.missions ?? [],
         agents: t.children.map((c) => {
           const report = c.output as { recommendation?: string; summary?: string } | null;
           return {

@@ -50,7 +50,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Orquestador (F4 ✅) | `@evolvix/jarvis` (TS): JarvisCore, memoria vectorial pgvector (embeddings Voyage en LIVE / hashing determinista en SANDBOX), streaming NDJSON |
 | Conectores (F5 ✅) | `@evolvix/marketplaces`: SP-API (LWA), TikTok Shop Partner API (firma HMAC), Walmart Marketplace; transporte inyectable (fetch con reintentos / respuestas grabadas en SANDBOX) |
 | Operaciones (F5 ✅) | `@evolvix/ops`: sincronización → tarifas reales → re-evaluación → alertas; briefing programado; BullMQ + Redis (`apps/worker`) o ejecución en línea sin Redis |
-| Inteligencia (F6 🚧) | `@evolvix/intelligence`: conectores modulares (`src/connectors/`: Apify, Bright Data, Meta Graph `ads_archive`, SP-API `searchCatalogItems`), 4 Scouts, Head of Market Intelligence, revisión de Jarvis, `SwarmEngine` (concurrente, eventos persistidos) |
+| Inteligencia (F6 🚧) | `@evolvix/intelligence`: conectores modulares (`src/connectors/`: Apify, Bright Data, Meta Graph `ads_archive`, SP-API `searchCatalogItems`), 4 Scouts, Head of Market Intelligence, Head of Product & Supply Chain, revisión de Jarvis, `SwarmEngine` (concurrente, eventos persistidos) |
 | Tiempo real (F6 🚧) | SSE `GET /api/swarm/stream` (sondeo de `SwarmEvent` por id: funciona igual con el motor en la web o en el worker) |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
@@ -71,7 +71,8 @@ evolvix/
 │       │   │                     #   /productos (imágenes + estudio 6 Amazon)  ·  /productos/[id] (galería, tabla, ASIN)
 │       │   │                     #   /agentes  ·  /agentes/[id] (informe + consultas + traza)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
-│       │   │                     #   pendientes de decisión (aprobar/rechazar/en espera), memoria
+│       │   │                     #   memoria · F6: Managers, enjambre en vivo, Kanban Aprobar/Más datos/Descartar,
+│       │   │                     #   misiones lanzadas desde el chat, brief del Head of Supply
 │       │   ├── api/jarvis/       #   POST → NDJSON de JarvisEvent (un turno de Jarvis)
 │       │   ├── nichos/actions.ts #   server actions: crear nicho, subir informe, evaluar
 │       │   └── agentes/actions.ts#   enviar una evaluación a un agente (síncrono)
@@ -93,6 +94,7 @@ evolvix/
 │   │   ├── src/analysis/         #   text (normalización, IDF, hooks, ángulos, ofertas) · tiktok · meta · factory · arbitrage · match
 │   │   ├── src/scouts/           #   TikTok & Viral Spy · Meta Ads Spy · Alibaba/1688 Radar · Arbitraje · Hunter (Helium 10)
 │   │   ├── src/managers/         #   Head of Market Intelligence (consolidación, conflictos, ruido)
+│   │   │                         #   · product-supply.ts: Head of Product & Supply Chain (Sourcing + CFO + Compliance)
 │   │   ├── src/jarvis-review.ts  #   nivel 3: VALIDAR / PEDIR MÁS DATOS / DESCARTAR por oportunidad
 │   │   ├── src/engine.ts         #   SwarmEngine: plan → Promise.allSettled de los scouts → manager → Jarvis
 │   │   ├── src/store.ts          #   SwarmStore (puerto) · memory-store.ts
@@ -253,6 +255,10 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   `ManagerBrief` (Executive Brief del manager: oportunidades, conflictos y resolución, ruido descartado)
 - `MarketStudy` (estudio de mercado Amazon: ASIN, imágenes, filas por marketplace, resumen, mejor mercado, evaluación usada)
   · `Product.referenceAsin` (ASIN de referencia del estudio; si falta, el del listing Amazon, US primero)
+- **F6·E2** `OpportunityDecision` (decisión del CEO sobre una oportunidad del enjambre en el Kanban: APPROVE/MORE_DATA/DISCARD,
+  propuesta de Jarvis en ese momento, puntuación, nicho `Radar · …` si se aprueba; historial, cuenta la última por clave).
+  El `SupplyBrief` del Head of Supply se guarda en la salida del run de Jarvis (`output.briefs`) y las misiones lanzadas
+  desde el chat en `output.missions`.
 
 ## 8. Comandos
 
@@ -344,7 +350,7 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
       Postgres · 7 web) + smoke E2E.
 
 - [ ] **Fase 6 — V2: enjambre de inteligencia, jerarquía corporativa y War Room** (en curso)
-  - **Etapa 1 (terminada 2026-12-06, pendiente de confirmación del CEO):**
+  - **Etapa 1 (terminada 2026-12-06, confirmada por el CEO):**
     - `CLAUDE.md`, esquema (jerarquía, misiones, tareas, eventos, informes, briefs; migración `swarm_intelligence`).
     - `@evolvix/intelligence`: 4 Scouts + Hunter/Helium 10 en paralelo → Head of Market Intelligence → Jarvis.
     - SSE `GET /api/swarm/stream`, **Pantalla 4** `/sala-de-juntas` (lanzador, organigrama vivo, 7 terminales en paralelo,
@@ -353,8 +359,17 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
     - Cola `swarm` en BullMQ (`pnpm worker`) o ejecución desacoplada en el proceso web; `pnpm ops:swarm` en la terminal.
     - 333 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 23 intelligence · 57 agents · 36 jarvis · 17 ops ·
       13 integración Postgres/Redis · 10 web) + smoke E2E (misión en vivo con ≥ 2 scouts a la vez → Radar → formulario prerrellenado).
-  - Etapa 2: **Pantalla 1** (Command Center con resumen de Managers, estado del enjambre y Kanban Aprobar/Descartar/Más datos;
-    Jarvis lanza misiones desde el chat) y Head of Product & Supply Chain (consolida Sourcing, CFO, Compliance).
+  - **Etapa 2 (terminada 2026-12-06, pendiente de confirmación del CEO):**
+    - **Head of Product & Supply Chain** (`consolidateProductSupply`, puro): consolida Sourcing, CFO y Compliance de un producto
+      en un `SupplyBrief` (GO / REVIEW / NO_GO, vetos, debate registrado, condiciones, cifras conservadoras, hash).
+    - Jarvis: herramientas `launch_mission` y `swarm_status`, intenciones MISSION/SWARM, eventos `manager.brief` y
+      `mission.launched`; los analistas de supply le llegan solo a través del brief (`via: HEAD_PRODUCT_SUPPLY`); la propuesta
+      tiene en cuenta el brief.
+    - **Pantalla 1** `/jarvis`: resumen de los 3 Managers, estado del enjambre en vivo (SSE), Kanban Aprobar/Más datos/Descartar
+      (oportunidades del enjambre + productos evaluados; `OpportunityDecision`, migración `opportunity_decisions`), misión
+      desplegada desde el chat con sus 7 agentes en directo y tarjeta del brief de supply.
+    - 342 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 29 intelligence · 57 agents · 38 jarvis · 17 ops ·
+      13 integración Postgres/Redis · 11 web) + smoke E2E (misión desde el chat con ≥ 2 agentes a la vez, brief, Kanban).
   - Etapa 3: **Pantalla 3** (Sourcing & Factory Intelligence: proveedores lado a lado, landed cost US vs EU con el Gatekeeper,
     alertas FDA/CE) y **Pantalla 5** (Laboratorio Helium 10 + matriz Amazon US/EU, Walmart, TikTok); Head of Growth & Launch.
 
@@ -483,6 +498,22 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
     magnitud); sí engagement y demostrabilidad (base + hooks visuales, política). El Gatekeeper sigue exigiendo el export de
     Xray del nicho para evaluar.
   - El Radar agrupa los anuncios por anunciante (una tarjeta con su mejor anuncio y el número de variantes).
+- **Head of Product & Supply Chain (F6·E2)**:
+  - Política `supply` (`evolvix-intel-2026.12`): tolerancia de margen 3 pp entre CFO y Gatekeeper, plazo de cotización máximo
+    45 días, colchón FX mínimo 5 %, orden de veto GATEKEEPER → COMPLIANCE → CFO → SOURCING.
+  - Veto (Gatekeeper REJECT o NO_GO de un analista) → NO_GO; condición o hallazgo marcado → REVIEW; si no, GO.
+  - Cifras clave = las **más conservadoras** (margen y ROI mínimos entre el CFO y el Gatekeeper).
+  - Es por producto (no por misión): se genera cuando Jarvis delega en Sourcing, CFO o Compliance.
+  - Regla de propuesta de Jarvis: REJECT si Gatekeeper REJECT, algún NO_GO o brief NO_GO; APPROVE si PASS, todos GO/INFO y
+    brief GO (si hay); si no, HOLD.
+- **Kanban del Command Center**: una tarjeta está en la columna de la decisión del CEO o, si no la hay, en la de la propuesta
+  de Jarvis (oportunidad VALIDATE → Aprobar; producto HOLD → Más datos, REJECT → Descartar). Primero las no decididas, por
+  puntuación. Se muestran las oportunidades de las 4 últimas misiones con brief (la más reciente por clave). Aprobar una
+  oportunidad crea/reutiliza el nicho `Radar · <producto>` y enlaza su formulario prerrellenado; cada decisión va a memoria.
+  Las decisiones de producto siguen siendo `Decision` (MORE_DATA = HOLD, DISCARD = REJECT).
+- **Misiones desde el chat**: la intención MISSION («investiga…», «busca productos…») lanza la misión con el mismo motor
+  que la Sala de Juntas (`MissionPort` inyectado: cola o proceso web) y **no** delega en agentes; el turno termina al
+  desplegarla y el chat la sigue en directo. «¿Cómo va el enjambre?» (SWARM) resume las últimas misiones.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)
 
@@ -561,7 +592,7 @@ Corren en paralelo (`Promise.allSettled`): un fallo no detiene a los demás y el
 
 | Sala | Ruta | Etapa |
 |---|---|---|
-| 1. Command Center (despacho de Jarvis): chat, resumen de Managers, alertas, estado del enjambre, Kanban de decisiones | `/jarvis` | 2 |
+| 1. Command Center (despacho de Jarvis): chat, resumen de Managers, alertas, estado del enjambre, Kanban de decisiones | `/jarvis` | **2** |
 | 2. Radar Viral & Ad Spy: grid de productos virales y anuncios ganadores, desglose de hooks, «Enviar a validación de 12 puntos» | `/radar` | **1** |
 | 3. Sourcing & Factory Intelligence: proveedores lado a lado, landed cost US vs EU, alertas FDA/CE | `/sourcing` | 3 |
 | 4. Sala de Juntas: organigrama vivo, terminales paralelas por agente, debate del Manager, entrega a Jarvis | `/sala-de-juntas` | **1** |

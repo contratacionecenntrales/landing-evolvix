@@ -313,5 +313,23 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(tail).toHaveLength(4);
     expect(tail.at(-1)!.type).toBe("mission.completed");
     expect((await repos.swarm.latestReport("TIKTOK", missionId))!.report.items.length).toBeGreaterThan(5);
+
+    // Command Center: Jarvis' digest, the Kanban (proposal column until the CEO decides) and the decision history
+    const digest = (await repos.swarm.missionDigests(5)).find((d) => d.missionId === missionId)!;
+    expect(digest.proposals.length).toBe(view!.brief!.opportunities.length);
+    const brush = view!.brief!.opportunities[0]!;
+    let card = (await repos.swarm.opportunityBoard()).find((c) => c.opportunity.key === brush.key)!;
+    // (the test DB keeps earlier runs with the same fixed clock: assert only on what this test writes)
+    expect(card.proposal).toMatchObject({ action: "VALIDATE" });
+    const t0 = Date.now(); // decisions are the CEO's real time (earlier runs of this test used the same mission clock)
+    await repos.swarm.decideOpportunity({ missionId, opportunityKey: brush.key, action: "MORE_DATA", note: "esperar a la segunda lectura", decidedAt: new Date(t0) });
+    await repos.swarm.decideOpportunity({ missionId, opportunityKey: brush.key, action: "APPROVE", projectId: pets.id, decidedAt: new Date(t0 + 1000) });
+    card = (await repos.swarm.opportunityBoard()).find((c) => c.opportunity.key === brush.key)!;
+    expect(card.decision).toMatchObject({ action: "APPROVE", project: { id: pets.id } });
+    const rows = await db!.opportunityDecision.findMany({ where: { missionId }, orderBy: { decidedAt: "asc" } });
+    expect(rows.map((x) => [x.action, x.proposedAction])).toEqual([["MORE_DATA", "VALIDATE"], ["APPROVE", "VALIDATE"]]);
+    await expect(repos.swarm.decideOpportunity({ missionId, opportunityKey: "no-existe", action: "DISCARD", decidedAt: at })).rejects.toThrow(/no encontrada/);
+    const summaries = await repos.swarm.managerSummaries();
+    expect(summaries.market).not.toBeNull();
   });
 });

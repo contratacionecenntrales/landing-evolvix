@@ -2,17 +2,18 @@ import Link from "next/link";
 import { AlertTriangle, Info, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { VerdictBadge } from "@/components/verdict-badge";
-import { dateTime, pct } from "@/lib/format";
+import { dateTime } from "@/lib/format";
 import { CONVERSATION_ID, commandCenter } from "@/lib/jarvis";
 import { AGENT_LABEL, DECISION_TEXT, MEMORY_LABEL } from "@/lib/jarvis-labels";
 import { getRepos } from "@/lib/niche";
 import { JarvisChat, type TurnView } from "./chat";
-import { DecisionForm } from "./decision-form";
+import { SwarmLive } from "@/components/swarm-live";
+import { buildKanban } from "@/lib/kanban";
+import { Kanban } from "./kanban";
+import { Managers } from "./managers";
 
 export const dynamic = "force-dynamic";
 
-const PENDING_SHOWN = 4;
 
 const SEVERITY = {
   CRITICAL: { Icon: XCircle, color: "var(--critical)", label: "Crítica" },
@@ -32,17 +33,22 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
   const { briefing } = cc;
   const initialTurns: TurnView[] = turns.map((t) => ({
     key: t.runId, message: t.message, runId: t.runId, status: t.status === "SUCCEEDED" ? "SUCCEEDED" : t.status === "FAILED" ? "FAILED" : "RUNNING",
-    steps: [], draft: "", answer: t.answer, proposals: t.proposals, error: t.error,
+    steps: [], draft: "", answer: t.answer, proposals: t.proposals, error: t.error, briefs: t.briefs, missions: t.missions,
     agents: t.agents.map((a) => ({ runId: a.runId, agent: a.agent, parentRunId: t.runId, status: a.status === "SUCCEEDED" ? "SUCCEEDED" : a.status === "FAILED" ? "FAILED" : "RUNNING", recommendation: a.recommendation, summary: a.summary, tools: a.tools, error: a.error, consultations: a.consultations })),
   }));
   const pendingIds = cc.pending.map((p) => p.product.latest!.evaluationId);
   const productIdByEvaluation = Object.fromEntries(cc.pending.map((p) => [p.product.latest!.evaluationId, p.product.productId]));
+  const kanban = buildKanban(cc.board, cc.pending.map(({ product, proposal }) => ({
+    product: { productId: product.productId, name: product.name, latest: product.latest ? { evaluationId: product.latest.evaluationId, verdict: product.latest.verdict, totalScore: product.latest.totalScore } : null },
+    proposal: proposal ? { type: proposal.type, rationale: proposal.rationale, runId: proposal.runId } : null,
+  })));
   const focus = sp.f && cc.focusOptions.some((o) => o.evaluationId === sp.f) ? sp.f : null;
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
+          <p className="text-xs uppercase tracking-wide text-ink-2">War Room · Pantalla 1</p>
           <h1 className="text-xl font-semibold">Jarvis · Command Center</h1>
           <p className="text-sm text-ink-2">Órdenes en lenguaje natural, agentes trabajando en tiempo real y tus decisiones. {briefing.headline}.</p>
         </div>
@@ -51,6 +57,28 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
           {conversationId ? <Link className="text-ink-2 hover:underline" href="/jarvis">Nueva conversación</Link> : null}
         </div>
       </header>
+
+      <section aria-labelledby="managers" className="flex flex-col gap-3">
+        <h2 id="managers" className="text-sm font-semibold">Resumen de los Managers y estado del enjambre</h2>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <Managers managers={cc.managers} />
+          <Card data-testid="swarm-panel">
+            <CardHeader><CardTitle>Estado del enjambre</CardTitle><CardDescription>En directo: sigue la misión en curso o la próxima que lances.</CardDescription></CardHeader>
+            <CardContent>
+              {cc.swarmError ? <p className="text-xs text-critical">{cc.swarmError}</p>
+                : <SwarmLive follow missionId={cc.latestMission?.id ?? null} query={cc.latestMission?.query ?? null} status={cc.latestMission?.status} events={cc.latestMission?.events ?? []} />}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <section aria-labelledby="kanban" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 id="kanban" className="text-sm font-semibold">Decisiones — oportunidades del enjambre y productos evaluados</h2>
+          <p className="text-xs text-ink-2">Cada tarjeta empieza en la columna que propone JARVIS; tu decisión la mueve y queda en la memoria.</p>
+        </div>
+        <Kanban cards={kanban} />
+      </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Card>
@@ -65,31 +93,6 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
         </Card>
 
         <aside className="flex flex-col gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Pendiente de tu decisión</CardTitle>
-              <CardDescription>Productos en revisión sin decisión tras su última evaluación.</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              {cc.pending.length === 0 ? <p className="text-sm text-ink-2">Nada pendiente.</p> : cc.pending.slice(0, PENDING_SHOWN).map(({ product: p, proposal }) => (
-                <div key={p.productId} className="flex flex-col gap-2 border-b border-line pb-4 last:border-0 last:pb-0" data-testid="pending-decision">
-                  <div className="flex items-start justify-between gap-2">
-                    <Link href={`/evaluaciones/${p.latest!.evaluationId}`} className="text-sm font-medium hover:underline">{p.name}</Link>
-                    <VerdictBadge verdict={p.latest!.verdict} />
-                  </div>
-                  <div className="text-xs text-ink-2 tabular-nums">
-                    {p.latest!.totalScore.toLocaleString("es-ES", { maximumFractionDigits: 1 })}/100{p.latest!.primary ? ` · margen ${pct(p.latest!.primary.netMargin)} · ROI ${pct(p.latest!.primary.roi, 0)}` : ""}
-                  </div>
-                  {proposal ? (
-                    <p className="text-xs"><span className="font-medium">Jarvis propone: {DECISION_TEXT[proposal.type]}.</span> <span className="text-ink-2">{proposal.rationale}</span></p>
-                  ) : <p className="text-xs text-ink-2">Sin propuesta de Jarvis todavía.</p>}
-                  <DecisionForm compact productId={p.productId} evaluationId={p.latest!.evaluationId} jarvisRunId={proposal?.runId ?? null} rationale={proposal?.rationale} />
-                </div>
-              ))}
-              {cc.pending.length > PENDING_SHOWN ? <p className="text-xs text-ink-2">Y {cc.pending.length - PENDING_SHOWN} más, ordenados por puntuación (pídele a Jarvis el estado del pipeline).</p> : null}
-            </CardContent>
-          </Card>
-
           <Card>
             <CardHeader>
               <CardTitle>Briefing {briefing.date}</CardTitle>

@@ -18,3 +18,7 @@ export { SwarmEngine, SCOUTS, type SwarmEngineDeps, type MissionResult } from ".
 export type { SwarmStore, MissionRecord, TaskRecord, NewTask } from "./store.js";
 export { MemorySwarmStore } from "./memory-store.js";
 export { evaluationDefaults } from "./candidate.js";
+export {
+  consolidateProductSupply, SUPPLY_MANAGER_KEY, SUPPLY_ANALYSTS,
+  type SupplyAnalyst, type SupplyAnalystReport, type SupplyBrief, type SupplyConflict, type SupplyConflictType, type SupplyGatekeeperView,
+} from "./managers/product-supply.js";

@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { AnthropicProvider, MemoryRunStore, SandboxProvider, type BetaMessagesClient } from "@evolvix/agents";
 import { describe, expect, it } from "vitest";
-import { EventChannel, JarvisCore, LiveJarvisLlm, type JarvisEvent } from "../src/index.js";
+import { EventChannel, JarvisCore, LiveJarvisLlm, SandboxJarvisLlm, type JarvisEvent } from "../src/index.js";
 import { AS_OF, sandboxJarvis, silicone, stepClock } from "./helpers.js";
 
 const ORDER = "Analiza el nicho de contenedores de silicona para USA y Europa, dime si pasa nuestros 12 filtros y prepárame el escandallo";
@@ -38,6 +38,16 @@ describe("JarvisCore · SANDBOX", () => {
     expect(proposals).toHaveLength(1);
     expect(last.proposals[0]).toMatchObject({ type: "HOLD", productName: silicone(data).name, basis: { verdict: "PASS", score: 78.64 } });
     expect(last.proposals[0]!.basis.agents.map((a) => a.agent)).toEqual(["HUNTER", "SOURCING", "CFO"]);
+
+    // Level 2: Sourcing + CFO reach Jarvis through the Head of Product & Supply Chain (one Supply Brief)
+    const briefs = events.flatMap((e) => (e.type === "manager.brief" ? [e.brief] : []));
+    expect(briefs).toHaveLength(1);
+    expect(briefs[0]).toMatchObject({ managerKey: "HEAD_PRODUCT_SUPPLY", productName: silicone(data).name, notConsulted: ["COMPLIANCE"] });
+    expect(briefs[0]!.sources.map((x) => x.agent)).toEqual(["SOURCING", "CFO"]);
+    expect(last.proposals[0]!.basis.supply).toEqual({ recommendation: briefs[0]!.recommendation, headline: briefs[0]!.headline });
+    const delegateOut = store.get("run_0001").messages.find((m) => m.toolName === "delegate")!.content as { output: { reports: Array<{ agent: string; via: string | null; findings: unknown[] }> } };
+    expect(delegateOut.output.reports.filter((r) => r.via === "HEAD_PRODUCT_SUPPLY").map((r) => [r.agent, r.findings.length])).toEqual([["SOURCING", 0], ["CFO", 0]]);
+    expect(last.answer).toContain("**Head of Product & Supply Chain**");
 
     // The final streamed text is exactly the answer; numbers come from the tools.
     const afterLastTool = events.slice(events.map((e) => e.type).lastIndexOf("tool.finished") + 1);
@@ -112,6 +122,39 @@ describe("JarvisCore · SANDBOX", () => {
     expect(b.answer).toContain("**Alertas de mercado**\n- 🔴 Amazon Retail vende en Magnesium Glycinate Gummies 60ct (AMAZON_US) (vista)\n- 🔵 El BSR empeora un 45,0 %");
   });
 
+  it("research orders launch a swarm mission (no department agents) and the status reads the Managers' briefs", async () => {
+    const launched: Array<{ query: string }> = [];
+    const missions = {
+      async launch(query: string) { launched.push({ query }); return { missionId: "mis_1", mode: "inline", niche: "accesorios para mascotas", keywords: ["pet accessories"], markets: ["US", "UK", "DE"], projectId: null }; },
+      async recent() {
+        return [{ missionId: "mis_1", query: "Investiga mascotas", status: "SUCCEEDED", createdAt: AS_OF.toISOString(), briefHeadline: "8 oportunidades tras cruzar 5 fuentes", headline: "Propongo validar 1",
+          opportunities: 8, conflicts: 3, proposals: [{ opportunityKey: "k1", name: "Self-Cleaning Brush", action: "VALIDATE" as const, score: 0.91, reason: "r" }, { opportunityKey: "k2", name: "GPS Collar", action: "DISCARD" as const, score: 0.36, reason: "r" }] }];
+      },
+    };
+    const { data, store, memory } = await sandboxJarvis();
+    const core = new JarvisCore({ llm: new SandboxJarvisLlm(), agentLlm: new SandboxProvider(), store, data, memory, clock: stepClock(), missions });
+    const events = await collect(core.chat({ message: "Investiga el nicho de accesorios para mascotas en USA y Europa", conversationId: "m" }));
+    const last = events[events.length - 1]!;
+    if (last.type !== "turn.finished") throw new Error("unreachable");
+    expect(events.flatMap((e) => (e.type === "tool.finished" ? [e.name] : []))).toEqual(["search_memory", "launch_mission"]);
+    expect(events.some((e) => e.type === "agent.started")).toBe(false);
+    expect(events.find((e) => e.type === "mission.launched")).toMatchObject({ missionId: "mis_1", keywords: ["pet accessories"] });
+    expect(launched).toEqual([{ query: "Investiga el nicho de accesorios para mascotas en USA y Europa" }]);
+    expect(last.answer).toContain("**Misión desplegada**");
+    expect(last.answer).toContain("/sala-de-juntas?mission=mis_1");
+
+    const status = await core.ask({ message: "¿Cómo va el enjambre?", conversationId: "m" });
+    expect(status.toolCalls.map((c) => c.name)).toEqual(["search_memory", "swarm_status"]);
+    expect(status.answer).toContain("- Validar: Self-Cleaning Brush (91)");
+    expect(status.answer).toContain("- Descartar: GPS Collar");
+  });
+
+  it("without the swarm port the mission tool fails explicitly", async () => {
+    const { core } = await sandboxJarvis();
+    const r = await core.ask({ message: "Investiga el nicho de utensilios de cocina", conversationId: "x" });
+    expect(r.answer).toContain("No pude desplegar el enjambre: El enjambre no está disponible");
+  });
+
   it("focus product: delegates on it without name matching", async () => {
     const { core, data } = await sandboxJarvis();
     const chair = data.products.find((p) => p.name.startsWith("Ergonomic"))!;
@@ -180,7 +223,7 @@ describe("JarvisCore · LIVE adapter (scripted client)", () => {
     expect(p.model).toBe("test-model");
     expect(p.thinking).toEqual({ type: "adaptive" });
     expect((p.system as Array<{ cache_control?: unknown }>)[0]!.cache_control).toEqual({ type: "ephemeral" });
-    expect(p.tools!.map((t) => (t as { name: string }).name).sort()).toEqual(["daily_briefing", "delegate", "find_products", "get_evaluation", "pipeline_overview", "propose_decision", "remember", "search_memory"]);
+    expect(p.tools!.map((t) => (t as { name: string }).name).sort()).toEqual(["daily_briefing", "delegate", "find_products", "get_evaluation", "launch_mission", "pipeline_overview", "propose_decision", "remember", "search_memory", "swarm_status"]);
     expect(p.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
     expect(p.messages[2]!.content as string).toContain("Producto en foco: ninguno.");
 
