@@ -56,7 +56,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Vigilancia (F8 ✅) | `@evolvix/ops` `portfolioAlerts` (puro) + trabajo `portfolio-watch` (cola `ops`, lunes 07:41 Madrid): el pipeline vuelve a pasar por `evaluatePortfolio`, se compara con la ronda anterior y genera alertas propias |
 | Agentes en cola (F9 ✅) | `@evolvix/db` `createAgentRuntime`: la web y Jarvis crean la ejecución `QUEUED` y la cola `agents` (BullMQ, `apps/worker`) la ejecuta; sin Redis, desacoplada en el proceso web. Jarvis delega por el puerto `AgentDispatchPort` y transmite el progreso leyendo la BD |
 | Conexiones (F10·E1 ✅) | `@evolvix/ops` `CONNECTIONS` + `connectionsOverview` (puro, solo nombres de variables) + `probeConnection` (comprobación de solo lectura) · contratos de datos `@evolvix/intelligence` `checkContract`/`enforceContract` · `SettlementFieldsError` (TikTok) · `ConnectionCheck` · sala `/conexiones` · `pnpm ops:connections [--probe]` |
-| Aprendizaje (F10·E2 ⏳) | `@evolvix/gatekeeper` `calibratePolicy` (puro: clasificación ganador/marginal/perdedor, AUC por métrica, sesgo de previsión, propuesta de política versionada con contracción y topes, prueba dentro de la muestra) + `shadowEvaluate` · CSV de resultados `@evolvix/connectors` `parseLaunchOutcomes` · `LaunchOutcome`, `CalibrationRun`, `PolicyActivation` · `activeGatekeeperPolicy` (la política en vigor llega a formulario, análisis masivo, sincronización, agentes y Jarvis) · sala `/aprendizaje` · `pnpm ops:calibrate` |
+| Aprendizaje (F10·E2 ✅) | `@evolvix/gatekeeper` `calibratePolicy` (puro: clasificación ganador/marginal/perdedor, AUC por métrica, sesgo de previsión, propuesta de política versionada con contracción y topes, prueba dentro de la muestra) + `shadowEvaluate` · CSV de resultados `@evolvix/connectors` `parseLaunchOutcomes` · `LaunchOutcome`, `CalibrationRun`, `PolicyActivation` · `activeGatekeeperPolicy` (la política en vigor llega a formulario, análisis masivo, sincronización, agentes y Jarvis) · sala `/aprendizaje` · `pnpm ops:calibrate` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -485,7 +485,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     17 integración Postgres/Redis · 11 web) + smoke E2E con y sin Redis (reintento: «En cola» → «Completada»; Jarvis delega 3
     agentes por la cola).
 
-- [ ] **Fase 10 — Mercado real y bucle de aprendizaje**
+- [x] **Fase 10 — Mercado real y bucle de aprendizaje** (completada 2026-12-07, confirmada por el CEO)
   - **Etapa 1 · Conexiones reales con garantías** (terminada 2026-12-07, confirmada por el CEO)
     - Registro de las 11 fuentes (`@evolvix/ops` `CONNECTIONS`), por prioridad para encontrar ganadores: Helium 10, SP-API US,
       API de Claude, Apify, SP-API UE, Meta Ad Library, Bright Data, TikTok Shop, Walmart, Voyage y Slack. Cada una con lo que
@@ -512,7 +512,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - **Error corregido** en un test: las misiones creadas por una prueba desplazaban a otras de las «5 últimas» (fecha fija antigua).
     - 402 tests (113 gatekeeper · 57 connectors · 23 marketplaces · 46 intelligence · 60 agents · 42 jarvis · 32 ops ·
       18 integración Postgres/Redis · 11 web) + smoke E2E (sala de Conexiones, «Probar todas»).
-  - **Etapa 2 · Aprender de los lanzamientos** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+  - **Etapa 2 · Aprender de los lanzamientos** (terminada 2026-12-07, confirmada por el CEO)
     - **Resultados reales** (`LaunchOutcome`): por producto × marketplace, unidades, precio medio, margen neto antes de publicidad,
       TACoS y, opcionales, ROI, ACOS, valoración, devoluciones, coste aterrizado y discontinuado. Se comparan con la evaluación en la
       que se basó la decisión (la última antes del lanzamiento). Formulario, CSV (plantilla, alias en español, errores por fila) o CLI.
