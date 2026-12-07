@@ -375,6 +375,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect((await rt.repo.view(knocked.runId))!.result!.entries[0]!.eliminatedIn).toBe("HARD_FILTER");
   });
 
+  // the watch evaluates the whole pipeline of the shared test database, which grows with every run: generous timeout
   it("F8: vigilancia semanal del pipeline bajo estrés (ronda del pipeline, comparación con la anterior, alertas propias)", async () => {
     const at = new Date("2026-12-07T07:41:00.000Z");
     const rt = createOpsRuntime({ db: db!, env: {}, clock: () => at });
@@ -397,7 +398,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     // its stateful alerts point at the round that found them
     const thin = await db!.alert.findFirst({ where: { kind: "CUSHION_THIN", opsRunId: w2.runId } });
     if (thin) expect((thin.data as { portfolioRunId: string }).portfolioRunId).toBe(w2.portfolioRunId);
-  });
+  }, 30_000);
 
   it("F9: agentes en la cola (en cola → reclamada una vez → informe; barrido de colgadas; reintento; Jarvis delega por la cola)", async () => {
     const result = evaluateCandidate(SILICONE_CONTAINERS, { evaluatedAt: "2026-12-07T00:00:00Z" });
@@ -591,14 +592,24 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       const reading = await db!.salesReading.findUnique({ where: { id: mine.readingId } });
       expect(reading).toMatchObject({ status: "READY", mode: "SANDBOX", source: "SP_API_SALES", avgSellingPrice: 22.49, opsRunId: s.runId, confirmedAt: null });
 
-      // the CEO is reminded (Jarvis's data port) until the TACoS arrives
+      // F11·E2: Amazon Ads (SANDBOX) gives ACOS and a suggested TACoS, stored with the reading — not registered by itself
+      const stored = reading!.payload as unknown as { advertising: { status: string; acos: number; tacos: number }; suggestedTacos: number };
+      expect(stored.advertising).toMatchObject({ status: "READ" });
+      expect(stored.suggestedTacos).toBeGreaterThan(0);
+      expect(stored.suggestedTacos).toBe(stored.advertising.tacos);
+      expect(reading!.tacos).toBeNull();
+
+      // the CEO is reminded (Jarvis's data port) until the TACoS is confirmed
       const repos2 = createRepos(db!);
-      expect((await repos2.jarvisData.learningNotice()).awaitingTacos.map((x) => x.readingId)).toContain(mine.readingId);
+      const notice = (await repos2.jarvisData.learningNotice()).awaitingTacos.find((x) => x.readingId === mine.readingId);
+      expect(notice?.suggestedTacos).toBe(stored.suggestedTacos);
       await expect(rt.confirmReading(mine.readingId, { tacos: -0.1 })).rejects.toThrow(/no válidos/);
       const c = await rt.confirmReading(mine.readingId, { tacos: 0.11, rating: 4.5 });
       const outcome = await db!.launchOutcome.findUnique({ where: { id: c.outcomeId } });
       expect(outcome).toMatchObject({ source: "SALES_API", productId: product!.id, unitsSold: 1164, avgSellingPrice: 22.49, tacos: 0.11, rating: 4.5, observedDays: 97, landedCostPerUnit: null });
       expect(outcome!.netMargin).toBeCloseTo(reading!.netMargin!, 10);
+      // the ACOS read from Amazon Ads goes with the result; the TACoS is the one the CEO confirmed
+      expect(outcome!.acos).toBeCloseTo(stored.advertising.acos, 10);
       await expect(rt.confirmReading(mine.readingId, { tacos: 0.11 })).rejects.toThrow(/ya está confirmada/);
       expect((await repos2.jarvisData.learningNotice()).awaitingTacos.map((x) => x.readingId)).not.toContain(mine.readingId);
 

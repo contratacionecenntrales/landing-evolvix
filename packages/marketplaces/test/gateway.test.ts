@@ -61,7 +61,7 @@ describe("SANDBOX gateway (recorded responses through the real clients)", () => 
 
   it("LIVE without credentials: channels are UNCONFIGURED and never fall back to sandbox data", async () => {
     const { gateway } = createMarketplaceGateway({ EVOLVIX_MODE: "LIVE" }, { clock: () => DAY2, transport: async () => { throw new Error("no network"); } });
-    expect(gateway.status().map((s) => s.mode)).toEqual(["UNCONFIGURED", "UNCONFIGURED", "UNCONFIGURED", "UNCONFIGURED"]);
+    expect(gateway.status().map((s) => s.mode)).toEqual(Array(6).fill("UNCONFIGURED"));
     const r = await gateway.sync(sandboxListings()[0]!);
     expect(r.observation).toBeNull();
     expect(r.errors[0]!.message).toMatch(/SPAPI_REFRESH_TOKEN_NA/);

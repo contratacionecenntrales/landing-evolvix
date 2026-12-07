@@ -10,7 +10,7 @@ import { dateTime, int, MARKETPLACE_LABEL, pct } from "@/lib/format";
 import { getLearning } from "@/lib/learning";
 import { CalibrateButton, ConfirmReadingForm, DecisionForm, ImportLaunchesForm, ReadSalesButton, RecordLaunchForm, RevertButton, SandboxLaunchesButton, TrackLaunchForm, UntrackButton } from "./forms";
 import { MARKETPLACE_PROFILES } from "@evolvix/gatekeeper";
-import { OPS_POLICY } from "@evolvix/ops";
+import { OPS_POLICY, type ReadingAdvertising } from "@evolvix/ops";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +27,24 @@ const SIGNAL: Record<MetricSignal, { label: string; cls: string }> = {
 };
 const OUTCOME_CLS: Record<OutcomeClass, string> = { WINNER: "border-good text-good-text", MARGINAL: "border-warning", LOSER: "border-critical text-critical" };
 const RUN_STATUS: Record<string, string> = { PROPOSED: "Pendiente de tu decisión", NO_PROPOSAL: "Sin propuesta", ACCEPTED: "Aceptada", REJECTED: "Rechazada", SUPERSEDED: "Sustituida por otra" };
+
+const ADS_STATUS: Record<ReadingAdvertising["status"], string> = {
+  READ: "Leída", PENDING: "Informe en preparación", NO_PROFILE: "Sin perfil de anunciante", UNCONFIGURED: "Amazon Ads sin conectar",
+  NOT_AVAILABLE: "Aún sin un día completo", FAILED: "Lectura fallida",
+};
+
+/** F11·E2 · Sponsored Products of the launch: ACOS, TACoS and the days they cover. */
+function AdsCell({ ads, currency }: { ads: ReadingAdvertising | null; currency: string }) {
+  if (!ads) return <span className="text-ink-2">Manual (sin API de publicidad)</span>;
+  if (ads.status !== "READ") return <span className={ads.status === "FAILED" ? "text-critical" : "text-ink-2"} title={ads.detail ?? undefined}>{ADS_STATUS[ads.status]}</span>;
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="tabular-nums">ACOS <strong>{ads.acos === null ? "—" : pct(ads.acos)}</strong> · TACoS <strong>{ads.tacos === null ? "—" : pct(ads.tacos)}</strong></div>
+      <div className="text-ink-2 tabular-nums">Gasto {ads.spend === null ? "—" : `${ads.spend.toFixed(2).replace(".", ",")} ${currency}`}</div>
+      <div className="text-ink-2">{ads.coversLaunch ? "todo el lanzamiento" : `últimos ${ads.days} días`} · Sponsored Products{ads.mode === "SANDBOX" ? " · SANDBOX" : ""}</div>
+    </div>
+  );
+}
 
 function changeLabel(path: string): string {
   if (path.startsWith("weights.")) return `Peso · ${METRIC[path.slice(8) as MetricId] ?? path}`;
@@ -92,7 +110,8 @@ export default async function LearningPage() {
             <CardDescription>
               Cada lunes ({OPS_POLICY.schedule.launchSalesCron.split(" ").slice(0, 2).reverse().join(":").replace(/^(\d):/, "0$1:")} {OPS_POLICY.schedule.timezone}) se leen las ventas de cada lanzamiento que sigues: Amazon por la Sales API de SP-API, TikTok Shop por sus liquidaciones.
               El margen sale de las tarifas reales al precio que pagaron los compradores; el coste aterrizado, las devoluciones y el almacenaje siguen siendo los de la evaluación (previsión).
-              El gasto en publicidad no llega todavía por API: <strong>el TACoS lo pones tú</strong> y nada se registra sin él.
+              En Amazon, con la Amazon Ads API conectada, el ACOS y el TACoS de Sponsored Products llegan precargados; en TikTok Shop el TACoS lo pones tú.
+              En los dos casos <strong>nada se registra hasta que confirmas</strong>.
             </CardDescription>
           </div>
           {tracks.some((t) => t.active) && <ReadSalesButton />}
@@ -101,7 +120,7 @@ export default async function LearningPage() {
           {tracks.length > 0 && (
             <div className="overflow-x-auto">
               <Table>
-                <thead><tr><Th>Lanzamiento</Th><Th>Lectura</Th><Th className="text-right">Días</Th><Th className="text-right">Unidades</Th><Th className="text-right">Precio medio</Th><Th className="text-right">Margen real</Th><Th className="text-right">ROI</Th><Th>Estado</Th></tr></thead>
+                <thead><tr><Th>Lanzamiento</Th><Th>Lectura</Th><Th className="text-right">Días</Th><Th className="text-right">Unidades</Th><Th className="text-right">Precio medio</Th><Th className="text-right">Margen real</Th><Th className="text-right">ROI</Th><Th>Publicidad</Th><Th>Estado</Th></tr></thead>
                 <tbody>{tracks.map((t) => {
                   const rd = t.latest?.reading ?? null;
                   const status = !t.active ? "Sin seguimiento" : !rd ? "Sin leer" : t.latest!.confirmedAt ? "Registrado" : rd.status === "READY" ? "Falta tu TACoS" : rd.status === "INCOMPLETE" ? "Incompleta" : "Lectura fallida";
@@ -118,6 +137,7 @@ export default async function LearningPage() {
                       <Td className="text-right tabular-nums">{rd?.avgSellingPrice ? `${rd.avgSellingPrice.toFixed(2).replace(".", ",")} ${rd.currency}` : "—"}</Td>
                       <Td className="text-right tabular-nums">{rd?.economics ? pct(rd.economics.netMargin) : "—"}</Td>
                       <Td className="text-right tabular-nums">{rd?.economics ? pct(rd.economics.roi, 0) : "—"}</Td>
+                      <Td className="min-w-40 text-xs" data-testid="ads-figures" data-status={rd?.advertising?.status ?? "NONE"}><AdsCell ads={rd?.advertising ?? null} currency={rd?.currency ?? ""} /></Td>
                       <Td className="min-w-72">
                         <Badge className={status === "Falta tu TACoS" ? "border-warning" : status === "Lectura fallida" ? "border-critical text-critical" : ""}>{status}</Badge>
                         {rd && rd.problems.length > 0 && <ul className="mt-1 list-disc pl-4 text-xs text-critical">{rd.problems.map((x) => <li key={x}>{x}</li>)}</ul>}
@@ -127,7 +147,7 @@ export default async function LearningPage() {
                             <ul className="list-disc pl-4">{rd.provenance.map((pv) => <li key={pv.field}>{pv.field}: {pv.source}{pv.estimated ? " · estimado" : " · real"}</li>)}</ul>
                           </details>
                         )}
-                        {t.active && t.awaitingTacos && <div className="mt-2"><ConfirmReadingForm readingId={t.latest!.id} defaultTacos={t.confirmed?.tacos ?? null} /></div>}
+                        {t.active && t.awaitingTacos && <div className="mt-2"><ConfirmReadingForm readingId={t.latest!.id} defaultTacos={rd?.suggestedTacos ?? t.confirmed?.tacos ?? null} defaultAcos={rd?.advertising?.acos ?? null} fromAds={rd?.suggestedTacos != null} /></div>}
                         {t.active && <div className="mt-2"><UntrackButton trackingId={t.id} /></div>}
                       </Td>
                     </tr>

@@ -50,9 +50,11 @@ export interface LaunchSalesSummary {
   ready: number;
   incomplete: number;
   failed: number;
+  /** F11·E2 · ready readings whose TACoS came from Amazon Ads (the CEO only confirms it). */
+  withAds: number;
   apiCalls: number;
   modes: string[];
-  readings: Array<{ readingId: string; trackingId: string; productId: string; marketplace: string; status: string; units: number | null; netMargin: number | null; observedDays: number; problems: string[] }>;
+  readings: Array<{ readingId: string; trackingId: string; productId: string; marketplace: string; status: string; units: number | null; netMargin: number | null; suggestedTacos: number | null; observedDays: number; problems: string[] }>;
   calibration: { runId: string; status: string; proposed: { version: string; changes: number } | null } | null;
   alertsCreated: number;
   alertsUpdated: number;
@@ -323,7 +325,7 @@ export class OpsService {
       const gateway = this.deps.gateway();
       const targets = await port.targets();
       const summary: LaunchSalesSummary = {
-        runId: run.id, status: "SUCCEEDED", launches: targets.length, ready: 0, incomplete: 0, failed: 0, apiCalls: 0, modes: [],
+        runId: run.id, status: "SUCCEEDED", launches: targets.length, ready: 0, incomplete: 0, failed: 0, withAds: 0, apiCalls: 0, modes: [],
         readings: [], calibration: null, alertsCreated: 0, alertsUpdated: 0, alertsResolved: 0, notified: "",
       };
       const detected: DetectedAlert[] = [];
@@ -335,9 +337,10 @@ export class OpsService {
         const saved = await port.saveReading(run.id, reading);
         summary.apiCalls += reading.apiCalls;
         if (!summary.modes.includes(reading.mode)) summary.modes.push(reading.mode);
+        if (reading.status === "READY" && reading.suggestedTacos !== null) summary.withAds++;
         if (reading.status === "READY") summary.ready++; else if (reading.status === "INCOMPLETE") summary.incomplete++; else summary.failed++;
         summary.readings.push({ readingId: saved.id, trackingId: t.trackingId, productId: t.productId, marketplace: t.marketplace, status: reading.status,
-          units: reading.units, netMargin: reading.economics?.netMargin ?? null, observedDays: reading.observedDays, problems: reading.problems });
+          units: reading.units, netMargin: reading.economics?.netMargin ?? null, suggestedTacos: reading.suggestedTacos, observedDays: reading.observedDays, problems: reading.problems });
         if (reading.status === "FAILED") {
           detected.push({
             kind: "SALES_READ_FAILED", severity: "WARNING", stateful: true, key: `SALES_READ_FAILED:${t.trackingId}`,

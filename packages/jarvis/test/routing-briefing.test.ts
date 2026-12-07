@@ -132,7 +132,13 @@ describe("buildBriefing", () => {
       ["CEO", "WARN", "Decidir la calibración evolvix-2026.12-cal.abcd1234"],
       ["CEO", "INFO", "Confirmar el TACoS de Contenedores (AMAZON_US)"],
     ]);
-    expect(b.nextSteps[1]!.detail).toMatch(/2026-12-06/);
+    expect(b.nextSteps[1]!.detail).toMatch(/2026-12-06.*falta el gasto en publicidad/);
+    // F11·E2: with Amazon Ads the TACoS is already there, the CEO only confirms it
+    const ads = buildBriefing(await d.pipeline(), [], AS_OF, undefined, undefined, {
+      pendingCalibration: null,
+      awaitingTacos: [{ readingId: "rd-1", trackingId: "t-1", productId: "p-1", name: "Contenedores", marketplace: "AMAZON_US", readAt: "2026-12-06T06:53:00.000Z", suggestedTacos: 0.083 }],
+    });
+    expect(ads.nextSteps[0]!.detail).toMatch(/Amazon Ads da un TACoS de 8,3/);
     expect(buildBriefing(await d.pipeline(), [], AS_OF).nextSteps.some((n) => n.title.startsWith("Decidir la calibración"))).toBe(false);
   });
 

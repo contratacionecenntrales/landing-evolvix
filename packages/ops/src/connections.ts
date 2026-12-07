@@ -6,10 +6,10 @@
 
 export type ConnectionKey =
   | "HELIUM10" | "AMAZON_NA" | "AMAZON_EU" | "ANTHROPIC" | "APIFY" | "META_ADS" | "BRIGHTDATA"
-  | "TIKTOK_SHOP" | "WALMART" | "VOYAGE" | "WEBHOOK";
+  | "TIKTOK_SHOP" | "AMAZON_ADS" | "WALMART" | "VOYAGE" | "WEBHOOK";
 
 export type ConnectionCategory = "Datos de mercado" | "Búsqueda de productos" | "Inteligencia artificial" | "Operación";
-export type ProbeKind = "LWA" | "WALMART" | "TIKTOK" | "APIFY" | "META" | "ANTHROPIC" | "VOYAGE" | null;
+export type ProbeKind = "LWA" | "ADS" | "WALMART" | "TIKTOK" | "APIFY" | "META" | "ANTHROPIC" | "VOYAGE" | null;
 
 /** Every group must be satisfied; a group is satisfied when ANY of its variables is set. */
 type Requirement = { anyOf: string[]; label?: string };
@@ -134,7 +134,23 @@ export const CONNECTIONS: ConnectionDef[] = [
     ],
   },
   {
-    key: "WALMART", name: "Walmart Marketplace API", category: "Operación", priority: 9, probe: "WALMART",
+    key: "AMAZON_ADS", name: "Amazon Ads API (publicidad)", category: "Operación", priority: 9, probe: "ADS",
+    unlocks: "Cuando vendas en Amazon: gasto y ventas de Sponsored Products de cada lanzamiento → ACOS y TACoS reales sin teclear en los resultados que alimentan la calibración.",
+    requires: [
+      { anyOf: ["AMAZON_ADS_CLIENT_ID"] }, { anyOf: ["AMAZON_ADS_CLIENT_SECRET"] },
+      { anyOf: ["AMAZON_ADS_REFRESH_TOKEN_NA", "AMAZON_ADS_REFRESH_TOKEN_EU"], label: "AMAZON_ADS_REFRESH_TOKEN_NA o AMAZON_ADS_REFRESH_TOKEN_EU" },
+    ],
+    signup: "https://advertising.amazon.com/API/docs/en-us/guides/onboarding/overview",
+    guide: [
+      "Necesitas campañas de Sponsored Products activas en tu cuenta de vendedor (Campaign Manager).",
+      "Crea una aplicación Login with Amazon (developer.amazon.com) y solicita acceso a la Amazon Ads API para ella; Amazon lo aprueba por aplicación.",
+      "Copia el Client ID y el Client Secret de esa aplicación → AMAZON_ADS_CLIENT_ID y AMAZON_ADS_CLIENT_SECRET (no son los de SP-API).",
+      "Autoriza la aplicación con la cuenta de anunciante (alcance advertising::campaign_management) y copia el refresh token de cada región → AMAZON_ADS_REFRESH_TOKEN_NA (EE. UU.) y/o AMAZON_ADS_REFRESH_TOKEN_EU (UK y UE).",
+      "Pulsa «Probar»: lista tus perfiles de anunciante; cada marketplace con lanzamientos necesita el suyo.",
+    ],
+  },
+  {
+    key: "WALMART", name: "Walmart Marketplace API", category: "Operación", priority: 10, probe: "WALMART",
     unlocks: "Precio, reseñas y vendedores de Walmart para la Market Matrix y el arbitraje.",
     requires: [{ anyOf: ["WALMART_CLIENT_ID"] }, { anyOf: ["WALMART_CLIENT_SECRET"] }],
     signup: "https://seller.walmart.com",
@@ -144,7 +160,7 @@ export const CONNECTIONS: ConnectionDef[] = [
     ],
   },
   {
-    key: "VOYAGE", name: "Voyage AI (memoria de Jarvis)", category: "Inteligencia artificial", priority: 10, probe: "VOYAGE",
+    key: "VOYAGE", name: "Voyage AI (memoria de Jarvis)", category: "Inteligencia artificial", priority: 11, probe: "VOYAGE",
     unlocks: "Memoria semántica real de Jarvis: recuerda decisiones y criterios por significado, no solo por palabras.",
     requires: [{ anyOf: ["VOYAGE_API_KEY"] }, { anyOf: ["EVOLVIX_EMBEDDING_MODEL"], label: "EVOLVIX_EMBEDDING_MODEL (modelo de 1024 dimensiones)" }],
     signup: "https://www.voyageai.com",
@@ -154,7 +170,7 @@ export const CONNECTIONS: ConnectionDef[] = [
     ],
   },
   {
-    key: "WEBHOOK", name: "Avisos a Slack", category: "Operación", priority: 11, probe: null,
+    key: "WEBHOOK", name: "Avisos a Slack", category: "Operación", priority: 12, probe: null,
     noProbeReason: "No se prueba automáticamente para no publicar mensajes: llega con la siguiente alerta crítica o el briefing.",
     unlocks: "Alertas críticas y el briefing diario en tu canal de Slack.",
     requires: [{ anyOf: ["EVOLVIX_ALERT_WEBHOOK_URL"] }],

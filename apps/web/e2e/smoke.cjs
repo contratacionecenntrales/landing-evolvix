@@ -309,7 +309,7 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.locator('[data-testid="policy-in-force"]').filter({ hasNotText: "-cal." }).waitFor({ timeout: 30000 });
   console.log("revert: policy", await page.getByTestId("active-version").innerText());
 
-  // Phase 11 · stage 1: real sales of the followed launches (read now → drafts → the CEO's TACoS → launch result)
+  // Phase 11 · stages 1-2: real sales of the followed launches (read now → drafts with Amazon Ads → the CEO confirms → launch result)
   await page.goto(BASE + "/aprendizaje");
   const badge = async () => ((await page.getByTestId("learning-badge").count()) ? await page.getByTestId("learning-badge").innerText() : "0");
   await page.locator('[data-testid="read-sales"] button').click();
@@ -319,8 +319,13 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   const rowsBy = async (st) => page.locator(`[data-testid="tracking-row"][data-status="${st}"]`).count();
   const confirmedBefore = await rowsBy("CONFIRMED");
   console.log("sales rows:", await page.getByTestId("tracking-row").count(), "| awaiting TACoS", await rowsBy("READY"), "| learning badge", await badge());
-  const ready = page.locator('[data-testid="tracking-row"][data-status="READY"]').first();
-  await ready.locator('input[name="tacos"]').fill("11");
+  // Phase 11 · stage 2: Amazon rows bring ACOS/TACoS from Amazon Ads (pre-filled); TikTok stays manual
+  const adsBy = async (st) => page.locator(`[data-testid="ads-figures"][data-status="${st}"]`).count();
+  console.log("ads: read", await adsBy("READ"), "| manual (no ads API)", await adsBy("NONE"));
+  const ready = page.locator('[data-testid="tracking-row"][data-status="READY"]').filter({ has: page.getByTestId("tacos-from-ads") }).first();
+  const prefilled = await ready.locator('input[name="tacos"]').inputValue();
+  console.log("ads prefill: TACoS", prefilled, "% | ACOS", await ready.locator('input[name="acos"]').inputValue(), "% |", (await ready.getByTestId("ads-figures").innerText()).replace(/\s+/g, " "));
+  if (!prefilled) throw new Error("TACoS not pre-filled from Amazon Ads");
   await ready.locator('input[name="rating"]').fill("4,5");
   await ready.locator('[data-testid="confirm-reading"] button[type="submit"]').click();
   await page.waitForFunction((n) => document.querySelectorAll('[data-testid="tracking-row"][data-status="CONFIRMED"]').length > n, confirmedBefore, { timeout: 30000 });

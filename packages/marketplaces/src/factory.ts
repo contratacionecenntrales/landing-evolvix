@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
+import amazonAdsFixture from "../fixtures/amazon-ads.json";
 import amazonFixture from "../fixtures/amazon.json";
 import amazonGlobalFixture from "../fixtures/amazon-global.json";
 import amazonSalesFixture from "../fixtures/amazon-sales.json";
 import tiktokFixture from "../fixtures/tiktok.json";
 import walmartFixture from "../fixtures/walmart.json";
+import { ADS_LWA_TOKEN_URLS, AmazonAdsClient } from "./amazon/ads.js";
 import { LwaTokenProvider } from "./amazon/lwa.js";
 import { SpApiClient } from "./amazon/sp-api.js";
 import type { SpApiRegion } from "./amazon/endpoints.js";
@@ -16,7 +18,8 @@ import { WalmartClient } from "./walmart/client.js";
 
 export const SANDBOX_RECORDINGS: Record<"amazon" | "tiktok" | "walmart", Recording[]> = {
   // Global (market study) and sales (F11) recordings go last: their price-specific fee estimates win ties.
-  amazon: [...(amazonFixture.recordings as Recording[]), ...(amazonGlobalFixture.recordings as Recording[]), ...(amazonSalesFixture.recordings as Recording[])],
+  // Amazon Ads (F11·E2) lives on its own hosts and shares the replay (same LWA host for NA).
+  amazon: [...(amazonFixture.recordings as Recording[]), ...(amazonGlobalFixture.recordings as Recording[]), ...(amazonSalesFixture.recordings as Recording[]), ...(amazonAdsFixture.recordings as Recording[])],
   tiktok: tiktokFixture.recordings as Recording[],
   walmart: walmartFixture.recordings as Recording[],
 };
@@ -49,6 +52,10 @@ export function createMarketplaceGateway(env: Env, opts: GatewayOptions): { gate
         NA: { client: new SpApiClient("NA", lwa, replays.amazon.transport), mode: "SANDBOX" },
         EU: { client: new SpApiClient("EU", lwa, replays.amazon.transport), mode: "SANDBOX" },
       },
+      ads: Object.fromEntries((["NA", "EU"] as SpApiRegion[]).map((region) => [region, {
+        client: new AmazonAdsClient(region, "sandbox", new LwaTokenProvider({ clientId: "sandbox", clientSecret: "sandbox", refreshToken: "sandbox" }, replays.amazon.transport, clock, ADS_LWA_TOKEN_URLS[region]), replays.amazon.transport, opts.sleep ?? realSleep),
+        mode: "SANDBOX" as const,
+      }])),
       tiktok: { client: new TikTokShopClient(tiktokCreds, new TikTokTokenProvider(tiktokCreds, replays.tiktok.transport, clock), replays.tiktok.transport, clock), mode: "SANDBOX" },
       walmart: { client: new WalmartClient({ clientId: "sandbox", clientSecret: "sandbox" }, replays.walmart.transport, clock, () => "sandbox-correlation"), mode: "SANDBOX" },
       unconfigured: {},
@@ -58,7 +65,7 @@ export function createMarketplaceGateway(env: Env, opts: GatewayOptions): { gate
 
   const p = MARKETPLACES_POLICY.http;
   const transport = opts.transport ?? withRetry(fetchTransport(), { ...p, sleep: opts.sleep ?? realSleep });
-  const connectors: MarketplaceConnectors = { amazon: {}, tiktok: null, walmart: null, unconfigured: {} };
+  const connectors: MarketplaceConnectors = { amazon: {}, ads: {}, tiktok: null, walmart: null, unconfigured: {} };
 
   for (const region of ["NA", "EU"] as SpApiRegion[]) {
     const refreshToken = env[`SPAPI_REFRESH_TOKEN_${region}`];
@@ -67,6 +74,14 @@ export function createMarketplaceGateway(env: Env, opts: GatewayOptions): { gate
       connectors.amazon[region] = { client: new SpApiClient(region, lwa, transport), mode: "LIVE" };
     } else {
       connectors.unconfigured[`AMAZON_${region}`] = `faltan SPAPI_LWA_CLIENT_ID, SPAPI_LWA_CLIENT_SECRET o SPAPI_REFRESH_TOKEN_${region}`;
+    }
+    // Amazon Ads: its own LWA app (Ads API access is granted per app) and the advertiser's refresh token per region
+    const adsRefresh = env[`AMAZON_ADS_REFRESH_TOKEN_${region}`];
+    if (env.AMAZON_ADS_CLIENT_ID && env.AMAZON_ADS_CLIENT_SECRET && adsRefresh) {
+      const lwa = new LwaTokenProvider({ clientId: env.AMAZON_ADS_CLIENT_ID, clientSecret: env.AMAZON_ADS_CLIENT_SECRET, refreshToken: adsRefresh }, transport, clock, ADS_LWA_TOKEN_URLS[region]);
+      connectors.ads![region] = { client: new AmazonAdsClient(region, env.AMAZON_ADS_CLIENT_ID, lwa, transport, opts.sleep ?? realSleep), mode: "LIVE" };
+    } else {
+      connectors.unconfigured[`ADS_${region}`] = `faltan AMAZON_ADS_CLIENT_ID, AMAZON_ADS_CLIENT_SECRET o AMAZON_ADS_REFRESH_TOKEN_${region}: el TACoS se introduce a mano`;
     }
   }
   if (env.TIKTOK_SHOP_APP_KEY && env.TIKTOK_SHOP_APP_SECRET && (env.TIKTOK_SHOP_ACCESS_TOKEN || env.TIKTOK_SHOP_REFRESH_TOKEN)) {

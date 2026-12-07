@@ -200,7 +200,7 @@ curso, con el motivo, para que puedas reintentarlas.
 
 ## Conexiones con el mercado real (Fase 10 · etapa 1)
 
-La sala **Conexiones** muestra las 11 fuentes de datos por orden de impacto, qué le falta a cada una y la guía para abrirla.
+La sala **Conexiones** muestra las 12 fuentes de datos por orden de impacto, qué le falta a cada una y la guía para abrirla.
 Las claves van solo en las variables de entorno del servidor: la sala ve sus nombres, nunca sus valores.
 - **Probar conexión** hace una llamada de solo lectura para confirmar que las claves funcionan, también en modo demostración.
 - **Contratos de datos**: antes de puntuar, la primera respuesta real de cada scraper se valida campo a campo. Si el proveedor
@@ -225,6 +225,14 @@ reales al precio que pagaron los compradores y deja el resultado preparado. Solo
 registra nada. Si los resultados cambian, el sistema recalibra y avisa (Jarvis, la navegación y el webhook en LIVE).
 
 En la terminal: `pnpm ops:sales`.
+
+## Publicidad real (Fase 11 · etapa 2)
+
+Con la **Amazon Ads API** conectada (variables `AMAZON_ADS_CLIENT_ID`, `AMAZON_ADS_CLIENT_SECRET` y `AMAZON_ADS_REFRESH_TOKEN_NA` /
+`_EU`; la guía está en **Conexiones**), cada lectura de un lanzamiento en Amazon trae el gasto y las ventas de Sponsored Products
+de los últimos 90 días completos (o desde el lanzamiento). El ACOS y el TACoS llegan precargados en el formulario y el CEO solo
+confirma (o los sube si también invierte en Sponsored Brands o Display). Nada se registra sin su confirmación. En TikTok Shop el
+TACoS sigue siendo manual.
 
 ## Uso del Gatekeeper como librería
 

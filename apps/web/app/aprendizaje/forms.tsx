@@ -137,19 +137,22 @@ export function TrackLaunchForm({ products, marketplaces }: { products: Array<{ 
 }
 
 /** The CEO adds what the sales APIs do not give: the TACoS (required) and, optionally, the rest. */
-export function ConfirmReadingForm({ readingId, defaultTacos }: { readingId: string; defaultTacos: number | null }) {
+const pctField = (x: number | null) => (x === null ? "" : String(Math.round(x * 1000) / 10).replace(".", ","));
+
+export function ConfirmReadingForm({ readingId, defaultTacos, defaultAcos = null, fromAds = false }: { readingId: string; defaultTacos: number | null; defaultAcos?: number | null; fromAds?: boolean }) {
   const [state, action, pending] = useActionState<LearnState, FormData>(confirmReadingAction.bind(null, readingId), undefined);
   return (
     <form className="flex flex-col gap-2" data-testid="confirm-reading" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }}>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
-        <Label>TACoS (%)<Input name="tacos" inputMode="decimal" required placeholder="12" defaultValue={defaultTacos === null ? "" : String(Math.round(defaultTacos * 1000) / 10).replace(".", ",")} /></Label>
-        <Label>ACOS (%)<Input name="acos" inputMode="decimal" /></Label>
+        <Label>TACoS (%)<Input name="tacos" inputMode="decimal" required placeholder="12" defaultValue={pctField(defaultTacos)} /></Label>
+        <Label>ACOS (%)<Input name="acos" inputMode="decimal" defaultValue={pctField(defaultAcos)} /></Label>
         <Label>Valoración<Input name="rating" inputMode="decimal" placeholder="4,5" /></Label>
         <Label>Devoluciones (%)<Input name="returnRate" inputMode="decimal" /></Label>
         <Label>Coste aterrizado real<Input name="landedCostPerUnit" inputMode="decimal" /></Label>
-        <label className="flex items-center gap-2 self-end text-xs"><input type="checkbox" name="discontinued" /> Discontinuado</label>
+        <label className="col-span-full flex items-center gap-2 text-xs"><input type="checkbox" name="discontinued" /> Discontinuado</label>
       </div>
-      <div><Button type="submit" size="sm" disabled={pending}><Check aria-hidden className="size-3.5" />{pending ? "Registrando…" : "Registrar resultado"}</Button></div>
+      {fromAds && <p className="text-xs text-ink-2" data-testid="tacos-from-ads">TACoS y ACOS precargados desde Amazon Ads (Sponsored Products). Si también inviertes en Sponsored Brands o Display, súbelos antes de confirmar.</p>}
+      <div><Button type="submit" size="sm" disabled={pending}><Check aria-hidden className="size-3.5" />{pending ? "Registrando…" : fromAds ? "Confirmar resultado" : "Registrar resultado"}</Button></div>
       <Result state={state} testId="confirm-result" />
     </form>
   );

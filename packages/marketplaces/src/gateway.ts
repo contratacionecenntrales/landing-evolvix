@@ -1,5 +1,6 @@
 import { MARKETPLACE_PROFILES, type MarketplaceId } from "@evolvix/gatekeeper";
-import { amazonMarketplace, type SpApiRegion } from "./amazon/endpoints.js";
+import { AdsReportPendingError, type AdvertisedProductRow, type AmazonAdsClient } from "./amazon/ads.js";
+import { amazonMarketplace, type AmazonMarketplace, type SpApiRegion } from "./amazon/endpoints.js";
 import { amazonFeeQuote, amazonObservation } from "./amazon/map.js";
 import type { CatalogItem, ItemOffersPayload, SpApiClient } from "./amazon/sp-api.js";
 import { rateCardQuote } from "./fees.js";
@@ -7,7 +8,7 @@ import { HttpError, type Clock } from "./http.js";
 import { MARKETPLACES_POLICY, type MarketplacesPolicy } from "./policy.js";
 import type { TikTokOrderStatement, TikTokShopClient } from "./tiktok/client.js";
 import { settlementSample, tiktokObservation, tiktokSettlementQuote } from "./tiktok/map.js";
-import type { AmazonMarketView, ConnectorChannel, ConnectorMode, FeeQuote, LaunchSales, LaunchSalesRef, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
+import type { AmazonMarketView, ConnectorChannel, ConnectorMode, FeeQuote, LaunchAdvertising, LaunchSales, LaunchSalesRef, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
 import type { WalmartClient } from "./walmart/client.js";
 import { walmartObservation } from "./walmart/map.js";
 
@@ -17,13 +18,21 @@ export interface MarketplaceConnectors {
   amazon: Partial<Record<SpApiRegion, Connector<SpApiClient>>>;
   tiktok: Connector<TikTokShopClient> | null;
   walmart: Connector<WalmartClient> | null;
+  /** F11·E2 · Amazon Ads API per region (its own LWA app and refresh token, separate from SP-API). */
+  ads?: Partial<Record<SpApiRegion, Connector<AmazonAdsClient>>>;
   /** Why a channel is not configured (LIVE without credentials). */
-  unconfigured: Partial<Record<ConnectorChannel | `AMAZON_${SpApiRegion}`, string>>;
+  unconfigured: Partial<Record<ConnectorChannel | `AMAZON_${SpApiRegion}` | `ADS_${SpApiRegion}`, string>>;
 }
 
 export type ConnectorStatus = { channel: string; mode: ConnectorMode | "UNCONFIGURED"; detail: string };
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const DAY_MS = 86_400_000;
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS);
+/** Calendar day of an instant in a time zone (en-CA formats as YYYY-MM-DD). */
+const dayIn = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0)) || 0;
 
 /**
  * Pulls what each marketplace says about a listing — observation (price, BSR, offers) and fees
@@ -32,6 +41,8 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
  */
 export class MarketplaceGateway {
   private tiktokOrders: Promise<TikTokOrderStatement[]> | null = null;
+  /** Ads reports of this gateway's run, shared by every launch of a marketplace (key: region|profile|start|end). */
+  private adsReports = new Map<string, Promise<AdvertisedProductRow[]>>();
 
   constructor(
     private readonly connectors: MarketplaceConnectors,
@@ -49,6 +60,8 @@ export class MarketplaceGateway {
       row("Amazon SP-API (EU)", c.amazon.EU, "AMAZON_EU"),
       row("TikTok Shop", c.tiktok, "TIKTOK"),
       row("Walmart Marketplace", c.walmart, "WALMART"),
+      row("Amazon Ads (NA)", c.ads?.NA, "ADS_NA"),
+      row("Amazon Ads (EU)", c.ads?.EU, "ADS_EU"),
     ];
   }
 
@@ -168,7 +181,7 @@ export class MarketplaceGateway {
     const base: LaunchSales = {
       marketplace: ref.marketplace, externalId: ref.externalId, mode: "UNCONFIGURED", source: null,
       from: from.toISOString(), to: ref.to.toISOString(), units: null, orders: null, grossRevenue: null,
-      currency: profile.currency, fees: null, affiliateCost: null, truncated: false, errors: [], calls: 0,
+      currency: profile.currency, fees: null, affiliateCost: null, truncated: false, advertising: null, errors: [], calls: 0,
     };
     if (from.getTime() >= ref.to.getTime()) return { ...base, errors: [{ step: "window", message: "la fecha de lanzamiento es posterior a la lectura" }] };
 
@@ -195,6 +208,8 @@ export class MarketplaceGateway {
           .then((r) => amazonFeeQuote(ref.marketplace, ref.externalId, price, mp.currency, r, conn.mode))
           .catch((e): FeeQuote | null => { out.errors.push({ step: "fees", message: msg(e) }); return null; });
       }
+      out.advertising = await this.advertising(ref.externalId, mp, conn.client, from, ref.to);
+      out.calls += out.advertising.calls;
       return out;
     }
 
@@ -227,6 +242,70 @@ export class MarketplaceGateway {
   }
 
   /** Every settled order of the window, walking the pages up to the policy caps. */
+  /**
+   * F11·E2 · Sponsored Products spend and attributed sales of our ASIN over the last complete days (policy window,
+   * from the launch day if more recent), plus everything the ASIN sold in those same days (Sales API by day, in the
+   * advertiser's time zone) as the TACoS base. Never fails the sales reading: a problem is a status with its reason.
+   */
+  private async advertising(asin: string, mp: AmazonMarketplace, sp: SpApiClient, launch: Date, to: Date): Promise<LaunchAdvertising> {
+    const p = this.policy.ads;
+    const conn = this.connectors.ads?.[mp.region];
+    const empty: LaunchAdvertising = {
+      status: "UNCONFIGURED", mode: "UNCONFIGURED", source: null, from: null, to: null, days: 0, timeZone: null, coversLaunch: false,
+      spend: null, attributedSales: null, adOrders: null, adUnits: null, clicks: null, impressions: null,
+      windowUnits: null, windowGrossRevenue: null, detail: null, calls: 0,
+    };
+    if (!conn) return { ...empty, detail: this.connectors.unconfigured[`ADS_${mp.region}`] ?? "Amazon Ads sin credenciales" };
+    const client = conn.client;
+    const before = client.calls;
+    const out: LaunchAdvertising = { ...empty, mode: conn.mode, source: "AMAZON_ADS_SPONSORED_PRODUCTS" };
+    const done = (o: Partial<LaunchAdvertising>): LaunchAdvertising => ({ ...out, ...o, calls: client.calls - before + (o.calls ?? 0) });
+    try {
+      const profile = await client.profileFor(mp.id);
+      if (!profile) return done({ status: "NO_PROFILE", detail: `La cuenta de Amazon Ads no tiene perfil de vendedor en ${mp.id}: sin campañas en este marketplace o sin acceso.` });
+      const tz = profile.timezone || "UTC";
+      // complete days only: the window ends yesterday in the advertiser's time zone
+      const end = addDays(dayIn(to, tz), -1);
+      const launchDay = dayIn(launch, tz);
+      const windowStart = addDays(end, -(p.windowDays - 1));
+      const start = launchDay > windowStart ? launchDay : windowStart;
+      if (start > end) return done({ status: "NOT_AVAILABLE", timeZone: tz, detail: "Aún no hay un día completo de publicidad desde el lanzamiento." });
+
+      // reports aligned to the end of the window (shared by every launch of the marketplace), only those that overlap
+      const rows: AdvertisedProductRow[] = [];
+      for (let chunkEnd = end; chunkEnd >= start; chunkEnd = addDays(chunkEnd, -p.maxReportDays)) {
+        const chunkStart = [addDays(chunkEnd, -(p.maxReportDays - 1)), windowStart].sort().at(-1)!;
+        const key = `${mp.region}|${profile.profileId}|${chunkStart}|${chunkEnd}`;
+        let report = this.adsReports.get(key);
+        if (!report) {
+          report = client.advertisedProductReport(profile.profileId, chunkStart, chunkEnd, p);
+          this.adsReports.set(key, report);
+          report.catch(() => this.adsReports.delete(key));
+        }
+        // only the chunk's own days: a report never counts a day twice
+        rows.push(...(await report).filter((r) => r.date >= chunkStart && r.date <= chunkEnd));
+      }
+      const mine = rows.filter((r) => r.advertisedAsin === asin && r.date >= start && r.date <= end);
+      const r2 = (n: number) => Math.round(n * 100) / 100;
+      const sum = (f: (r: AdvertisedProductRow) => unknown) => mine.reduce((a, r) => a + num(f(r)), 0);
+
+      const salesBefore = sp.calls;
+      const days = await sp.getDailyOrderMetrics(asin, mp.id, start, end, tz);
+      const inWindow = days.filter((d) => { const day = d.interval.slice(0, 10); return day >= start && day <= end; });
+      return done({
+        status: "READ", from: start, to: end, days: daysBetween(start, end) + 1, timeZone: tz, coversLaunch: start === launchDay,
+        spend: r2(sum((r) => r.cost)), attributedSales: r2(sum((r) => r.sales7d)), adOrders: sum((r) => r.purchases7d), adUnits: sum((r) => r.unitsSoldClicks7d),
+        clicks: sum((r) => r.clicks), impressions: sum((r) => r.impressions),
+        windowUnits: inWindow.reduce((a, d) => a + num(d.unitCount), 0),
+        windowGrossRevenue: r2(inWindow.reduce((a, d) => a + num(d.totalSales?.amount), 0)),
+        calls: sp.calls - salesBefore,
+      });
+    } catch (e) {
+      if (e instanceof AdsReportPendingError) return done({ status: "PENDING", detail: `${e.message}: la próxima lectura lo recoge.` });
+      return done({ status: "FAILED", detail: msg(e) });
+    }
+  }
+
   private async settledOrders(client: TikTokShopClient, from: Date, to: Date): Promise<{ orders: TikTokOrderStatement[]; truncated: boolean }> {
     const caps = this.policy.sales.tiktok;
     const fromUnix = Math.floor(from.getTime() / 1000);

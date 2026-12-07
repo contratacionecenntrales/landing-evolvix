@@ -8,7 +8,8 @@ describe("F11 · launch sales through the connectors", () => {
   it("Amazon: Sales API units and sales, fees estimated at the real average price", async () => {
     const r = await gw().launchSales({ marketplace: "AMAZON_US", externalId: "B0C7K2M4QX", from: new Date("2026-09-01T00:00:00Z"), to: AT });
     expect(r.errors).toEqual([]);
-    expect(r).toMatchObject({ mode: "SANDBOX", source: "SP_API_SALES", units: 1164, orders: 1071, currency: "USD", truncated: false, calls: 2 });
+    expect(r).toMatchObject({ mode: "SANDBOX", source: "SP_API_SALES", units: 1164, orders: 1071, currency: "USD", truncated: false, calls: 13 });
+    // 2 SP-API calls (sales, fees) + 11 of the ads block (F11·E2, see ads.test.ts)
     // 1164 × 22.49 = 26 178.36
     expect(r.grossRevenue).toBeCloseTo(26178.36, 2);
     expect(r.fees).toMatchObject({ source: "SP_API_FEES_ESTIMATE", price: 22.49, estimated: false });

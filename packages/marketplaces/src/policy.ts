@@ -17,6 +17,18 @@ export const MARKETPLACES_POLICY = {
     /** TikTok has no sales endpoint per product: settled orders are walked. Beyond these caps the reading is marked truncated. */
     tiktok: { maxStatementPages: 20, maxStatementOrderPages: 20, maxOrders: 2000 },
   },
+  /**
+   * F11·E2 · Amazon Ads (Sponsored Products reporting v3). Amazon keeps ~95 days of report data and allows at most
+   * 31 days per report: the TACoS is read over the last 90 complete days (or since the launch, if more recent), in
+   * reports aligned to the end of the window so every launch of a marketplace shares them.
+   */
+  ads: {
+    windowDays: 90,
+    maxReportDays: 31,
+    /** Polling a report being generated; when it is still pending the reading says so and the next one picks it up. */
+    maxPolls: 8,
+    pollMs: 15_000,
+  },
 } as const;
 
 export type MarketplacesPolicy = typeof MARKETPLACES_POLICY;

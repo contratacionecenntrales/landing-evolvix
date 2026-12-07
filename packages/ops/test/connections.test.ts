@@ -20,7 +20,7 @@ describe("Conexiones: status from variable names (F10)", () => {
   it("an empty environment: everything missing, Helium 10 first, SANDBOX, no secrets anywhere", () => {
     const o = connectionsOverview({});
     expect(o.mode).toBe("SANDBOX");
-    expect(o.connections.map((c) => c.key)).toEqual(["HELIUM10", "AMAZON_NA", "ANTHROPIC", "APIFY", "AMAZON_EU", "META_ADS", "BRIGHTDATA", "TIKTOK_SHOP", "WALMART", "VOYAGE", "WEBHOOK"]);
+    expect(o.connections.map((c) => c.key)).toEqual(["HELIUM10", "AMAZON_NA", "ANTHROPIC", "APIFY", "AMAZON_EU", "META_ADS", "BRIGHTDATA", "TIKTOK_SHOP", "AMAZON_ADS", "WALMART", "VOYAGE", "WEBHOOK"]);
     expect(o.ready).toBe(0);
     expect(o.next?.key).toBe("HELIUM10");
     expect(o.connections.find((c) => c.key === "AMAZON_NA")).toMatchObject({ state: "MISSING", missing: ["SPAPI_LWA_CLIENT_ID", "SPAPI_LWA_CLIENT_SECRET", "SPAPI_REFRESH_TOKEN_NA"], live: false });
@@ -66,6 +66,29 @@ describe("Probar conexión (F10)", () => {
     expect(r.ok).toBe(false);
     expect(r.detail).toMatch(/LWA 401 invalid_client.*credenciales rechazadas/);
     expect(JSON.stringify(r)).not.toContain(SECRET);
+  });
+
+  it("Amazon Ads: the Ads app's token per configured region and the seller profiles it can see", async () => {
+    const ads = { AMAZON_ADS_CLIENT_ID: "ads-app", AMAZON_ADS_CLIENT_SECRET: SECRET, AMAZON_ADS_REFRESH_TOKEN_NA: SECRET };
+    const { transport, requests } = router([
+      [/api\.amazon\.com\/auth\/o2\/token/, json(200, { access_token: "Atza|ads", expires_in: 3600 })],
+      [/advertising-api\.amazon\.com\/v2\/profiles/, json(200, [
+        { profileId: 1, countryCode: "US", currencyCode: "USD", timezone: "America/Los_Angeles", accountInfo: { marketplaceStringId: "ATVPDKIKX0DER", id: "S", type: "seller" } },
+        { profileId: 2, countryCode: "US", currencyCode: "USD", timezone: "America/Los_Angeles", accountInfo: { marketplaceStringId: "ATVPDKIKX0DER", id: "V", type: "vendor" } },
+      ])],
+    ]);
+    const r = await probeConnection("AMAZON_ADS", ads, deps(transport));
+    expect(r).toMatchObject({ key: "AMAZON_ADS", ok: true });
+    expect(r.checks).toEqual([{ name: "Región NA", ok: true, detail: "1 perfil(es) de vendedor: AMAZON_US" }]);
+    // only the configured region is asked; the profile call carries the Ads app id, never the secret
+    expect(requests.filter((q) => q.url.includes("/v2/profiles"))).toHaveLength(1);
+    expect(requests.find((q) => q.url.includes("/v2/profiles"))!.headers["amazon-advertising-api-clientid"]).toBe("ads-app");
+    expect(JSON.stringify(r)).not.toContain(SECRET);
+
+    const none = router([[/token/, json(200, { access_token: "t", expires_in: 3600 })], [/profiles/, json(200, [])]]);
+    const empty = await probeConnection("AMAZON_ADS", ads, deps(none.transport));
+    expect(empty.ok).toBe(false);
+    expect(empty.detail).toMatch(/sin perfiles de vendedor/);
   });
 
   it("Apify: token plus every configured actor; a missing actor fails the check and names it", async () => {

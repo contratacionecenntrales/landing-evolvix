@@ -55,6 +55,11 @@ for asin, mp, host, cur, units, orders, price in LAUNCHES:
     est["FeesEstimate"]["TotalFeesEstimate"]["Amount"] = round(total_fees, 2)
     recordings.append(t)
 
+# keep the daily series written by build-amazon-ads.py (F11·E2)
+prev = os.path.join(FIX, "amazon-sales.json")
+if os.path.exists(prev):
+    recordings += [r for r in json.load(open(prev))["recordings"] if (r.get("query") or {}).get("granularity") == "Day"]
+
 out = {"description": "F11 SANDBOX: Sales API getOrderMetrics de los productos lanzados + tarifas al precio medio real (forma de la API, no son datos reales). Generado por scripts/build-amazon-sales.py", "recordings": recordings}
 with open(os.path.join(FIX, "amazon-sales.json"), "w") as fh:
     json.dump(out, fh, indent=2, ensure_ascii=False)

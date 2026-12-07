@@ -64,7 +64,9 @@ export interface ReadingConfirmation {
 /** F11 · the reminders of the learning loop (Jarvis's briefing, navigation badge). */
 export interface LearningNotice {
   pendingCalibration: { runId: string; version: string; changes: number; createdAt: string } | null;
-  awaitingTacos: Array<{ readingId: string; trackingId: string; productId: string; name: string; marketplace: string; readAt: string }>;
+  awaitingTacos: Array<{ readingId: string; trackingId: string; productId: string; name: string; marketplace: string; readAt: string;
+    /** F11·E2 · TACoS read from Amazon Ads (Sponsored Products), pre-filled for the CEO; null → to type. */
+    suggestedTacos?: number | null }>;
 }
 
 /**
@@ -358,7 +360,7 @@ export function createLearningRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     ]);
     return {
       pendingCalibration: run ? { runId: run.id, version: run.proposedVersion ?? "", changes: (run.result as unknown as CalibrationResult).proposal?.changes.length ?? 0, createdAt: run.createdAt.toISOString() } : null,
-      awaitingTacos: tracks.filter((t) => t.active && t.awaitingTacos).map((t) => ({ readingId: t.latest!.id, trackingId: t.id, productId: t.productId, name: t.name, marketplace: t.marketplace, readAt: t.latest!.readAt.toISOString() })),
+      awaitingTacos: tracks.filter((t) => t.active && t.awaitingTacos).map((t) => ({ readingId: t.latest!.id, trackingId: t.id, productId: t.productId, name: t.name, marketplace: t.marketplace, readAt: t.latest!.readAt.toISOString(), suggestedTacos: t.latest!.reading.suggestedTacos ?? null })),
     };
   }
 

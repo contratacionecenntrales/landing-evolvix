@@ -5,7 +5,7 @@
  * so the CEO can check the keys before switching EVOLVIX_MODE to LIVE. Secrets are never part of a result.
  */
 import {
-  HttpError, LwaTokenProvider, parseJson, TikTokShopClient, TikTokTokenProvider, WalmartClient,
+  ADS_LWA_TOKEN_URLS, AmazonAdsClient, HttpError, LwaTokenProvider, AMAZON_MARKETPLACES, parseJson, TikTokShopClient, TikTokTokenProvider, WalmartClient,
   type Clock, type Transport,
 } from "@evolvix/marketplaces";
 import { CONNECTIONS, connectionStatus, type ConnectionKey } from "./connections.js";
@@ -72,6 +72,25 @@ export async function probeConnection(key: ConnectionKey, env: Env, deps: ProbeD
         const region = key === "AMAZON_EU" ? "EU" : "NA";
         await new LwaTokenProvider({ clientId: v("SPAPI_LWA_CLIENT_ID"), clientSecret: v("SPAPI_LWA_CLIENT_SECRET"), refreshToken: v(`SPAPI_REFRESH_TOKEN_${region}`) }, deps.transport, deps.clock).token();
         detail = `Amazon emitió un token de acceso LWA para la región ${region}: la aplicación y el refresh token son válidos.`;
+        break;
+      }
+      case "ADS": {
+        const marketplaces = new Map(Object.entries(AMAZON_MARKETPLACES).map(([k, m]) => [m!.id, k]));
+        for (const region of ["NA", "EU"] as const) {
+          if (!env[`AMAZON_ADS_REFRESH_TOKEN_${region}`]?.trim()) continue;
+          try {
+            const lwa = new LwaTokenProvider({ clientId: v("AMAZON_ADS_CLIENT_ID"), clientSecret: v("AMAZON_ADS_CLIENT_SECRET"), refreshToken: v(`AMAZON_ADS_REFRESH_TOKEN_${region}`) }, deps.transport, deps.clock, ADS_LWA_TOKEN_URLS[region]);
+            const profiles = await new AmazonAdsClient(region, v("AMAZON_ADS_CLIENT_ID"), lwa, deps.transport, async () => {}).profiles();
+            const sellers = profiles.filter((p) => p.accountInfo?.type === "seller");
+            const ours = sellers.map((p) => marketplaces.get(p.accountInfo.marketplaceStringId) ?? p.countryCode);
+            checks.push({ name: `Región ${region}`, ok: sellers.length > 0, detail: sellers.length ? `${sellers.length} perfil(es) de vendedor: ${ours.join(", ")}` : "sin perfiles de vendedor (¿campañas creadas con esta cuenta?)" });
+          } catch (e) {
+            checks.push({ name: `Región ${region}`, ok: false, detail: describe(e) });
+          }
+        }
+        const bad = checks.filter((c) => !c.ok);
+        detail = checks.map((c) => `${c.name}: ${c.detail}`).join(" · ");
+        if (bad.length) throw new Error(detail);
         break;
       }
       case "WALMART":

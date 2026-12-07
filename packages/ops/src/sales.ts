@@ -2,7 +2,7 @@ import {
   CALIBRATION_POLICY, computeUnitEconomics, launchOutcomeSchema, MARKETPLACE_PROFILES,
   type CalibrationPolicy, type CandidateInput, type LaunchOutcome, type MarketplaceId,
 } from "@evolvix/gatekeeper";
-import { applyFeeQuotes, type LaunchSales, type SyncStepError } from "@evolvix/marketplaces";
+import { applyFeeQuotes, type LaunchAdvertising, type LaunchSales, type SyncStepError } from "@evolvix/marketplaces";
 
 /**
  * F11 · launch results without typing. A launched product × marketplace the CEO follows: the weekly job reads
@@ -22,6 +22,25 @@ export interface LaunchTarget {
 }
 
 export type ReadingStatus = "READY" | "INCOMPLETE" | "FAILED";
+
+/**
+ * F11·E2 · Sponsored Products of the launch. TACoS = spend / revenue without VAT of the same days (the same base as
+ * the margin); ACOS = spend / attributed sales, as Amazon reports it. Null figures when the ads could not be read.
+ */
+export interface ReadingAdvertising {
+  status: LaunchAdvertising["status"];
+  mode: LaunchAdvertising["mode"];
+  from: string | null;
+  to: string | null;
+  days: number;
+  coversLaunch: boolean;
+  spend: number | null;
+  attributedSales: number | null;
+  windowNetRevenue: number | null;
+  acos: number | null;
+  tacos: number | null;
+  detail: string | null;
+}
 
 export interface ReadingProvenance { field: string; source: string; estimated: boolean }
 
@@ -48,7 +67,11 @@ export interface LaunchReading {
     netRevenue: number; netProfit: number; netMargin: number; roi: number; landedCost: number;
     referralRate: number; fulfillmentFee: number; affiliateCost: number; complete: boolean; assumptions: string[];
   } | null;
-  /** The launch result without what the APIs do not give (TACoS): the CEO completes it. */
+  /** F11·E2 · Amazon Ads; null on channels without an ads connector (TikTok, Walmart). */
+  advertising: ReadingAdvertising | null;
+  /** TACoS read from Amazon Ads, offered to the CEO in the confirmation (never registered without them). */
+  suggestedTacos: number | null;
+  /** The launch result without the TACoS, which the CEO confirms (pre-filled when Amazon Ads gave it). */
   draft: Omit<LaunchOutcome, "tacos"> | null;
   provenance: ReadingProvenance[];
   /** Blocking: the reading cannot become a launch result. */
@@ -79,7 +102,7 @@ export function buildLaunchReading(target: LaunchTarget, sales: LaunchSales, rea
     mature: observedDays >= policy.minObservedDays,
     maturesOn: new Date(Date.parse(target.launchedAt) + policy.minObservedDays * DAY).toISOString().slice(0, 10),
     units: sales.units, orders: sales.orders, grossRevenue: sales.grossRevenue, currency: sales.currency,
-    avgSellingPrice: null, economics: null, draft: null, provenance: [], problems: [], notes: [], errors: sales.errors,
+    avgSellingPrice: null, economics: null, advertising: null, suggestedTacos: null, draft: null, provenance: [], problems: [], notes: [], errors: sales.errors,
     truncated: sales.truncated, evaluationId: target.evaluation?.evaluationId ?? null, policyVersion: target.evaluation?.policyVersion ?? null,
     apiCalls: sales.calls,
   };
@@ -128,6 +151,7 @@ export function buildLaunchReading(target: LaunchTarget, sales: LaunchSales, rea
     out.provenance.push({ field: "Comisión de afiliados", source: `${label}${sandbox}`, estimated: false });
   }
   out.provenance.push({ field: "Coste aterrizado, devoluciones y almacenaje", source: `evaluación ${ev.evaluationId} (previsión)`, estimated: true });
+  if (sales.advertising) out.advertising = readAdvertising(sales.advertising, m.vatRate ?? MARKETPLACE_PROFILES[target.marketplace].vatRate, out);
 
   const ue = computeUnitEconomics(candidate.product, candidate.sourcing, m, candidate.fx);
   out.economics = {
@@ -141,12 +165,46 @@ export function buildLaunchReading(target: LaunchTarget, sales: LaunchSales, rea
   const draft = {
     marketplace: target.marketplace, launchedAt: new Date(target.launchedAt).toISOString(), observedDays,
     unitsSold: sales.units, avgSellingPrice: out.avgSellingPrice, netMargin: ue.netMargin, roi: ue.roi,
+    ...(out.advertising?.acos != null ? { acos: out.advertising.acos } : {}),
   };
   const check = launchOutcomeSchema.safeParse({ ...draft, tacos: 0 });
   if (!check.success) { out.status = "INCOMPLETE"; out.problems.push(check.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")); return out; }
   out.draft = draft;
+  out.suggestedTacos = out.advertising?.tacos ?? null;
   if (!out.mature) out.notes.push(`Aún no cuenta para la calibración: madura el ${out.maturesOn} (${policy.minObservedDays} días de ventas).`);
   return out;
+}
+
+const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
+
+function readAdvertising(a: LaunchAdvertising, vat: number, out: LaunchReading): ReadingAdvertising {
+  const sandbox = a.mode === "SANDBOX" ? " (SANDBOX)" : "";
+  const r: ReadingAdvertising = {
+    status: a.status, mode: a.mode, from: a.from, to: a.to, days: a.days, coversLaunch: a.coversLaunch,
+    spend: a.spend, attributedSales: a.attributedSales, windowNetRevenue: null, acos: null, tacos: null, detail: a.detail,
+  };
+  if (a.status !== "READ" || a.spend === null) {
+    out.notes.push(a.status === "UNCONFIGURED"
+      ? "Amazon Ads sin conectar: introduce el TACoS a mano."
+      : `Publicidad sin leer (${a.status}): ${a.detail ?? "sin detalle"}. Introduce el TACoS a mano o vuelve a leer.`);
+    return r;
+  }
+  const net = a.windowGrossRevenue !== null ? a.windowGrossRevenue / (1 + vat) : null;
+  r.windowNetRevenue = net;
+  if (a.attributedSales && a.attributedSales > 0) r.acos = a.spend / a.attributedSales;
+  if (net && net > 0) r.tacos = a.spend / net;
+  else if (a.spend > 0) { out.notes.push("Hubo gasto publicitario sin ventas en esos días: el TACoS no se puede calcular; introdúcelo a mano."); }
+  else r.tacos = 0;
+  // the launch-result schema caps both ratios (5 = 500 %): above that it is not a usable figure
+  if (r.tacos !== null && r.tacos > 5) { out.notes.push(`TACoS de ${pct(r.tacos)}: fuera de rango, introdúcelo a mano.`); r.tacos = null; }
+  if (r.acos !== null && r.acos > 5) r.acos = null;
+
+  const window = `${a.from} → ${a.to}${a.coversLaunch ? ", todo el lanzamiento" : `, últimos ${a.days} días`}`;
+  out.provenance.push({ field: "Gasto publicitario y ACOS", source: `Amazon Ads · Sponsored Products (${window})${sandbox}`, estimated: false });
+  out.provenance.push({ field: "TACoS", source: `Amazon Ads gasto / ventas sin IVA de SP-API Sales por día (${window})${sandbox}`, estimated: false });
+  out.notes.push("TACoS de Amazon Ads solo con Sponsored Products: si también usas Sponsored Brands o Display, el TACoS real es mayor (añádelo al confirmar).");
+  if (!a.coversLaunch) out.notes.push(`El TACoS y el ACOS son de los últimos ${a.days} días (Amazon guarda ~95 días de publicidad), no de todo el lanzamiento: el arranque suele costar más.`);
+  return r;
 }
 
 /** The draft plus what the CEO adds (TACoS, and optionally what no connector gives yet) → a launch result. */

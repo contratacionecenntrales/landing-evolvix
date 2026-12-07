@@ -1,3 +1,5 @@
+import { gunzipSync } from "node:zlib";
+
 /**
  * Minimal HTTP port. Every connector talks through a `Transport`, so the same client code runs
  * against the real API (`fetchTransport`) or against recorded responses (`ReplayTransport`, SANDBOX).
@@ -7,6 +9,8 @@ export interface HttpRequest {
   url: string;
   headers: Record<string, string>;
   body?: string;
+  /** The response body is gzip-compressed (Amazon Ads report files): the transport returns it decompressed. */
+  decode?: "gzip";
 }
 
 export interface HttpResponse {
@@ -28,6 +32,12 @@ export function fetchTransport(timeoutMs = 30_000): Transport {
     });
     const headers: Record<string, string> = {};
     res.headers.forEach((v, k) => { headers[k.toLowerCase()] = v; });
+    if (req.decode === "gzip" && res.ok) {
+      const raw = Buffer.from(await res.arrayBuffer());
+      // S3 may already have inflated it (content-encoding) — gunzip only real gzip bytes
+      const body = raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw).toString("utf8") : raw.toString("utf8");
+      return { status: res.status, headers, body };
+    }
     return { status: res.status, headers, body: await res.text() };
   };
 }

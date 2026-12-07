@@ -58,6 +58,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Conexiones (F10·E1 ✅) | `@evolvix/ops` `CONNECTIONS` + `connectionsOverview` (puro, solo nombres de variables) + `probeConnection` (comprobación de solo lectura) · contratos de datos `@evolvix/intelligence` `checkContract`/`enforceContract` · `SettlementFieldsError` (TikTok) · `ConnectionCheck` · sala `/conexiones` · `pnpm ops:connections [--probe]` |
 | Aprendizaje (F10·E2 ✅) | `@evolvix/gatekeeper` `calibratePolicy` (puro: clasificación ganador/marginal/perdedor, AUC por métrica, sesgo de previsión, propuesta de política versionada con contracción y topes, prueba dentro de la muestra) + `shadowEvaluate` · CSV de resultados `@evolvix/connectors` `parseLaunchOutcomes` · `LaunchOutcome`, `CalibrationRun`, `PolicyActivation` · `activeGatekeeperPolicy` (la política en vigor llega a formulario, análisis masivo, sincronización, agentes y Jarvis) · sala `/aprendizaje` · `pnpm ops:calibrate` |
 | Ventas reales (F11·E1 ✅) | `@evolvix/marketplaces` `getOrderMetrics` (SP-API Sales v1) + `gateway.launchSales` (Amazon: unidades, pedidos, ventas y tarifas al precio medio real · TikTok: pedidos liquidados con paginación) · `@evolvix/ops` `buildLaunchReading` (puro: margen con `computeUnitEconomics` del Gatekeeper) + trabajo `launch-sales` (cola `ops`, lunes 07:53 Madrid) · `LaunchTracking`, `SalesReading` · el CEO añade el TACoS → `LaunchOutcome` · recalibra si los resultados cambian · aviso en Jarvis, navegación y webhook · `pnpm ops:sales` |
+| Publicidad real (F11·E2 ✅ pendiente de confirmar) | `@evolvix/marketplaces` `AmazonAdsClient` (Amazon Ads API: perfiles + informes v3 `spAdvertisedProduct` diarios en gzip, duplicado 425 → mismo informe, sondeo con tope) + `getDailyOrderMetrics` (Sales API por día en la zona horaria del anunciante) · bloque `advertising` de `launchSales` (últimos 90 días completos o desde el lanzamiento) · `buildLaunchReading` → ACOS en el borrador y TACoS sugerido (gasto / ventas sin IVA de los mismos días) · el CEO confirma con un clic · conexión «Amazon Ads API» con prueba de perfiles |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -113,7 +114,8 @@ evolvix/
 │   │   └── scripts/              #   build-intel-fixtures.py (datasets + imágenes) · demo.ts (pnpm swarm:demo)
 │   ├── marketplaces/             # F5 ✅ Conectores oficiales
 │   │   ├── src/http.ts           #   Transport (puerto), fetch con reintentos 429/5xx + Retry-After
-│   │   ├── src/amazon/           #   endpoints/ids · lwa.ts · sp-api.ts (catálogo, ofertas, fees) · map.ts
+│   │   ├── src/amazon/           #   endpoints/ids · lwa.ts · sp-api.ts (catálogo, ofertas, fees, ventas) · map.ts
+│   │   │                         #   · ads.ts (F11·E2: Amazon Ads API, perfiles e informes v3 de Sponsored Products)
 │   │   ├── src/tiktok/           #   sign.ts (HMAC-SHA256) · client.ts (tokens, tiendas, producto, finanzas) · map.ts
 │   │   ├── src/walmart/          #   client.ts (token client-credentials, búsqueda) · map.ts
 │   │   ├── src/fees.ts           #   rateCardQuote + applyFeeQuotes (precedencia: real > tabla > input vacío)
@@ -124,6 +126,8 @@ evolvix/
 │   │   │                         #   + amazon-global.json (4 ASIN × 6 Amazon; generado por scripts/build-amazon-global.py,
 │   │   │                         #   que también dibuja las imágenes SANDBOX en apps/web/public/sandbox/amazon/)
 │   │   │                         #   + amazon-sales.json (F11: getOrderMetrics + tarifas al precio medio; scripts/build-amazon-sales.py)
+│   │   │                         #   + amazon-ads.json (F11·E2: perfiles e informe spAdvertisedProduct de Amazon Ads; scripts/build-amazon-ads.py,
+│   │   │                         #     que también escribe en amazon-sales.json las series diarias de la Sales API)
 │   ├── ops/                      # F5 ✅ Operaciones
 │   │   ├── src/policy.ts         #   evolvix-ops-2026.12: cron (Europe/Madrid), cola, umbrales de alertas
 │   │   ├── src/alerts.ts         #   reglas puras (observación, tarifas, evaluación, sync) + reconcile
@@ -300,6 +304,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   (lectura semanal: periodo, unidades, pedidos, ventas, precio medio, margen y ROI con las tarifas reales, estado READY/INCOMPLETE/FAILED,
   la lectura completa con procedencia; `confirmedAt` + `tacos` + `outcomeId` cuando el CEO la convierte en `LaunchOutcome` con fuente
   `SALES_API`) · `OpsJobKind.LAUNCH_SALES`
+- **F11·E2** sin migración: la publicidad leída (estado, ventana, gasto, ventas atribuidas, ACOS, TACoS sugerido) viaja en
+  `SalesReading.payload` (`advertising`, `suggestedTacos`); `SalesReading.tacos` sigue siendo el que confirma el CEO
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -329,7 +335,8 @@ pnpm ops:portfolio [lote.csv | --pipeline | --round=<id>] [--queue]   # análisi
 pnpm ops:watch [--queue]   # vigilancia de la cartera bajo estrés ahora (ronda del pipeline frente a la anterior → alertas)
 pnpm ops:calibrate [resultados.csv | --sandbox]   # registra resultados (opcional) y calibra: propone, no aplica
 pnpm ops:sales [--queue]   # lee ahora las ventas de los lanzamientos en seguimiento (borradores para tu TACoS; recalibra si cambian los resultados)
-python3 packages/marketplaces/scripts/build-amazon-sales.py   # regenera las grabaciones SANDBOX de la Sales API
+python3 packages/marketplaces/scripts/build-amazon-sales.py   # regenera las grabaciones SANDBOX de la Sales API (conserva las series diarias)
+python3 packages/marketplaces/scripts/build-amazon-ads.py     # regenera las grabaciones SANDBOX de Amazon Ads y las series diarias de la Sales API
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
 npx tsx packages/connectors/scripts/build-launch-fixture.ts   # regenera los lanzamientos SANDBOX
@@ -573,7 +580,36 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
       (contenedores en Amazon US y TikTok US, ventilador de cuello en Amazon US) y los lee.
     - 427 tests (121 gatekeeper · 61 connectors · 27 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 37 ops ·
       21 integración Postgres/Redis · 11 web) + smoke E2E (leer ventas → 3 listos para el TACoS → confirmar uno → contador 3 → 2).
-  - **Etapa 2 · Publicidad real** (pendiente): Amazon Ads API para que ACOS y TACoS lleguen solos.
+  - **Etapa 2 · Publicidad real** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+    - **Amazon Ads API** (`AmazonAdsClient`): su propia app LWA (`AMAZON_ADS_CLIENT_ID`, `AMAZON_ADS_CLIENT_SECRET`) y un refresh token
+      por región (`AMAZON_ADS_REFRESH_TOKEN_NA` / `_EU`); cabeceras `Amazon-Advertising-API-ClientId` y `-Scope` (perfil de vendedor
+      del marketplace, de `GET /v2/profiles`).
+    - Informe v3 `spAdvertisedProduct` (Sponsored Products, diario, agrupado por anunciante, GZIP_JSON): petición → sondeo (tope de la
+      política) → descarga de la URL prefirmada **sin cabeceras de Amazon**, descomprimida por el transporte (`decode: "gzip"`).
+      Un 425 (duplicado) devuelve el id del informe que ya se está generando y se reutiliza. Si aún no está listo, la lectura dice
+      «en preparación» y la siguiente lo recoge: nunca falla la lectura de ventas.
+    - Ventana: los últimos **90 días completos** (Amazon guarda ~95) o desde el lanzamiento si es más reciente, en la **zona horaria
+      del anunciante**. Informes de ≤ 31 días alineados al final de la ventana: todos los lanzamientos del marketplace los comparten
+      (caché por ejecución). Las filas se filtran por ASIN y por el tramo de cada informe.
+    - Base del TACoS: lo que vendió el ASIN esos mismos días (Sales API `granularity=Day` con `granularityTimeZone` del perfil),
+      **sin IVA** (misma base que el margen). ACOS = gasto / ventas atribuidas a 7 días (como lo da Amazon).
+    - `buildLaunchReading`: el borrador lleva el **ACOS**; el **TACoS** queda como sugerencia (`suggestedTacos`) con su procedencia.
+      Notas: solo Sponsored Products (Brands y Display no entran: el TACoS real puede ser mayor) y, si la ventana no cubre el
+      lanzamiento, «últimos N días». Gasto sin ventas o fuera de rango → sin sugerencia, con el motivo.
+    - **Nada se registra solo**: el formulario de confirmación llega precargado con TACoS y ACOS («Confirmar resultado»); el CEO puede
+      subirlos si invierte en Brands/Display. TikTok Shop sigue con TACoS manual (no hay API de publicidad conectada).
+    - Sin claves en LIVE → «Amazon Ads sin conectar» y TACoS manual; sin perfil en el marketplace → «sin perfil de anunciante».
+    - Conexiones: nueva fuente **Amazon Ads API** (12 fuentes; prioridad 9), prueba = token LWA de Ads + perfiles de vendedor por región.
+    - Jarvis y el briefing: «Confirmar el TACoS de …» indica el TACoS de Amazon Ads cuando lo hay. CLI y «Leer ventas ahora» cuentan
+      cuántas lecturas traen el TACoS de Amazon Ads.
+    - SANDBOX: `amazon-ads.json` (perfiles US/CA/DE, informe con curvas fijas de ACOS y cuota de ventas por publicidad y un ASIN ajeno
+      que se filtra) y series diarias de la Sales API que suman exactamente los totales grabados. Contenedores (US): TACoS 8,3 % y
+      ACOS 25,7 % (últimos 90 días); ventilador de cuello: TACoS 20,6 % y ACOS 41,4 % (todo el lanzamiento).
+    - **Error corregido** en un test: la vigilancia de cartera (F8) evalúa todo el pipeline de la BD de tests compartida, que crece con
+      cada ejecución, y superaba el límite de 5 s → 30 s como el resto de tests de integración pesados.
+    - 439 tests (121 gatekeeper · 61 connectors · 35 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 41 ops ·
+      21 integración Postgres/Redis · 11 web) + smoke E2E (12 conexiones; leer ventas → 2 filas con publicidad leída y 1 manual →
+      confirmar con el TACoS precargado → contador 3 → 2).
 
 ## 10. Decisiones y deuda conocida
 
@@ -802,6 +838,17 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - El margen real solo recoge el error de precio, tarifas y afiliados: el coste aterrizado y las devoluciones siguen siendo la
     previsión hasta que el CEO introduzca los reales.
   - Los topes de lectura (`MARKETPLACES_POLICY.sales`) y la hora del trabajo (`OPS_POLICY.schedule.launchSalesCron`) son política.
+- **Publicidad real (F11·E2)**:
+  - El TACoS de Amazon Ads es una **sugerencia**: se registra solo cuando el CEO confirma. El ACOS va en el borrador (el CEO puede
+    cambiarlo); un campo vacío al confirmar conserva el leído.
+  - Solo Sponsored Products (`spAdvertisedProduct` es el informe por ASIN). Sponsored Brands y Display no se atribuyen a un ASIN de la
+    misma forma: si se usan, el TACoS real es mayor y se corrige a mano al confirmar.
+  - La ventana del TACoS (≤ 90 días) puede no coincidir con el periodo acumulado de las ventas: se indica en la lectura. El gasto de
+    Amazon Ads no lleva IVA; la base son las ventas sin IVA de los mismos días.
+  - Ventana, tramo por informe y sondeo (`MARKETPLACES_POLICY.ads`) son política. En el worker un informe lento espera como mucho
+    `maxPolls × pollMs` (2 min); sin Redis la espera ocurre dentro de la petición «Leer ventas ahora».
+  - **Verificar con la primera cuenta real**: los nombres de columnas del informe v3, la zona horaria del perfil y el formato del
+    detalle del 425. Si difieren, solo cambian `amazon/ads.ts` y el generador SANDBOX.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

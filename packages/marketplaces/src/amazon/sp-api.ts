@@ -63,6 +63,19 @@ export interface OrderMetricsInterval {
   totalSales: { amount: string | number; currencyCode: string };
 }
 
+/** "GMT-08:00" → "-08:00" for a time zone at an instant (Intl, no tz database of our own). */
+function zoneOffset(at: Date, timeZone: string): string {
+  const name = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(at).find((p) => p.type === "timeZoneName")?.value ?? "GMT";
+  const m = name.match(/GMT([+-]\d{2}:\d{2})/);
+  return m ? m[1]! : "+00:00";
+}
+
+/** Local midnight of a calendar day in a time zone, ISO 8601 with its offset (e.g. 2026-09-01T00:00:00-07:00). */
+export function zonedMidnight(day: string, timeZone: string): string {
+  // the offset at local midnight ≈ the offset at UTC midnight + 12 h (never straddles a DST change at midnight)
+  return `${day}T00:00:00${zoneOffset(new Date(`${day}T12:00:00Z`), timeZone)}`;
+}
+
 /** ISO 8601 without milliseconds, as the Sales API documents its intervals. */
 const isoSecond = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
@@ -140,6 +153,19 @@ export class SpApiClient {
     const row = parseJson<{ payload?: OrderMetricsInterval[] }>("SP-API", res).payload?.[0];
     if (!row) throw new HttpError("SP-API", res.status, "EMPTY", `getOrderMetrics sin intervalo para ${asin}`);
     return row;
+  }
+
+  /**
+   * Sales API v1 getOrderMetrics by day, [firstDay, lastDay] inclusive, days in `timeZone` (the advertiser's, so
+   * they line up with the Amazon Ads report days). One interval per day.
+   */
+  async getDailyOrderMetrics(asin: string, marketplaceId: string, firstDay: string, lastDay: string, timeZone: string): Promise<OrderMetricsInterval[]> {
+    const next = new Date(Date.parse(`${lastDay}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const res = await this.request("GET", `/sales/v1/orderMetrics${query({
+      marketplaceIds: marketplaceId, interval: `${zonedMidnight(firstDay, timeZone)}--${zonedMidnight(next, timeZone)}`,
+      granularity: "Day", granularityTimeZone: timeZone, asin,
+    })}`);
+    return parseJson<{ payload?: OrderMetricsInterval[] }>("SP-API", res).payload ?? [];
   }
 
   private async request(method: "GET" | "POST", pathAndQuery: string, body?: string): Promise<HttpResponse> {

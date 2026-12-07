@@ -59,7 +59,9 @@ export interface JarvisData {
 /** What the learning loop is waiting on from the CEO (F11). */
 export interface LearningNotice {
   pendingCalibration: { runId: string; version: string; changes: number; createdAt: string } | null;
-  awaitingTacos: Array<{ readingId: string; trackingId: string; productId: string; name: string; marketplace: string; readAt: string }>;
+  awaitingTacos: Array<{ readingId: string; trackingId: string; productId: string; name: string; marketplace: string; readAt: string;
+    /** F11·E2 · TACoS read from Amazon Ads (Sponsored Products), pre-filled for the CEO; null → to type. */
+    suggestedTacos?: number | null }>;
 }
 
 /** Alert raised by the marketplace sync (Amazon Retail, undercut, fee increase…), as Jarvis sees it. */

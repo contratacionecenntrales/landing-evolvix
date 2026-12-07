@@ -148,6 +148,41 @@ export interface LaunchSales {
   affiliateCost: number | null;
   /** The walk stopped at a policy cap: the figures cover only part of the window. */
   truncated: boolean;
+  /** F11·E2 · Amazon Ads (Sponsored Products) over the most recent days; null where the channel has no ads connector (TikTok, Walmart). */
+  advertising: LaunchAdvertising | null;
   errors: SyncStepError[];
+  calls: number;
+}
+
+/**
+ * READ: figures available · PENDING: Amazon is still generating the report (the next reading picks it up) ·
+ * NO_PROFILE: the account has no advertiser profile in that marketplace · UNCONFIGURED: LIVE without Ads keys ·
+ * NOT_AVAILABLE: no complete day of ads yet · FAILED: the API answered with an error.
+ */
+export type AdvertisingStatus = "READ" | "PENDING" | "NO_PROFILE" | "UNCONFIGURED" | "NOT_AVAILABLE" | "FAILED";
+
+export interface LaunchAdvertising {
+  status: AdvertisingStatus;
+  mode: ConnectorMode | "UNCONFIGURED";
+  source: "AMAZON_ADS_SPONSORED_PRODUCTS" | null;
+  /** Days of the window (advertiser's time zone), inclusive; null when nothing was read. */
+  from: string | null;
+  to: string | null;
+  days: number;
+  timeZone: string | null;
+  /** The window starts on the launch day: the figures are the whole launch, not only its last days. */
+  coversLaunch: boolean;
+  /** Sponsored Products spend (without VAT), in the marketplace currency. */
+  spend: number | null;
+  /** Sales attributed within 7 days of a click (Amazon's ACOS base; EU/UK with VAT, as buyers paid). */
+  attributedSales: number | null;
+  adOrders: number | null;
+  adUnits: number | null;
+  clicks: number | null;
+  impressions: number | null;
+  /** Everything the ASIN sold in the same days (Sales API, daily, advertiser's time zone): the TACoS base. */
+  windowUnits: number | null;
+  windowGrossRevenue: number | null;
+  detail: string | null;
   calls: number;
 }

@@ -136,7 +136,7 @@ export async function readSalesAction(): Promise<LearnState> {
   if (r.mode === "queued") return { ok: true, message: `Lectura encolada (#${r.jobId}): el worker la ejecuta en segundo plano.` };
   const s = r.result;
   const cal = s.calibration?.proposed ? ` · nueva propuesta ${s.calibration.proposed.version}` : "";
-  return { ok: s.status !== "FAILED", message: `${s.launches} lanzamiento(s): ${s.ready} listo(s) para tu TACoS · ${s.incomplete} incompleto(s) · ${s.failed} fallido(s)${cal}.` };
+  return { ok: s.status !== "FAILED", message: `${s.launches} lanzamiento(s): ${s.ready} listo(s) para confirmar (${s.withAds} con el TACoS de Amazon Ads) · ${s.incomplete} incompleto(s) · ${s.failed} fallido(s)${cal}.` };
 }
 
 export async function confirmReadingAction(readingId: string, _: LearnState, fd: FormData): Promise<LearnState> {

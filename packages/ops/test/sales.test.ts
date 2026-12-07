@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeUnitEconomics, NECK_FAN, SILICONE_CONTAINERS, type CandidateInput } from "@evolvix/gatekeeper";
+import { computeUnitEconomics, MARKETPLACE_PROFILES, NECK_FAN, SILICONE_CONTAINERS, type CandidateInput } from "@evolvix/gatekeeper";
 import { createMarketplaceGateway, type LaunchSales } from "@evolvix/marketplaces";
 import { buildLaunchReading, completeLaunchOutcome, type LaunchReading, type LaunchSalesPort, type LaunchTarget, type Notification, type Notifier } from "../src/index.js";
 import { sandboxOps } from "./helpers.js";
@@ -23,7 +23,7 @@ describe("F11 · launch reading (pure)", () => {
     const ue = computeUnitEconomics(SILICONE_CONTAINERS.product, SILICONE_CONTAINERS.sourcing,
       { ...m, sellingPrice: 22.49, referralRate: 3.37 / 22.49, fulfillmentFee: r.economics!.fulfillmentFee }, SILICONE_CONTAINERS.fx);
     expect(r.economics!.netMargin).toBeCloseTo(ue.netMargin, 10);
-    expect(r.draft).toEqual({ marketplace: "AMAZON_US", launchedAt: "2026-09-01T00:00:00.000Z", observedDays: 97, unitsSold: 1164, avgSellingPrice: 22.49, netMargin: r.economics!.netMargin, roi: r.economics!.roi });
+    expect(r.draft).toEqual({ marketplace: "AMAZON_US", launchedAt: "2026-09-01T00:00:00.000Z", observedDays: 97, unitsSold: 1164, avgSellingPrice: 22.49, netMargin: r.economics!.netMargin, roi: r.economics!.roi, acos: r.advertising!.acos });
     expect(r.economics!.roi).toBeCloseTo(ue.roi, 10);
     // the forecast landed cost is never passed off as a real one
     expect(r.draft).not.toHaveProperty("landedCostPerUnit");
@@ -60,8 +60,59 @@ describe("F11 · launch reading (pure)", () => {
     expect(r).toMatchObject({ status: "READY", observedDays: 36, mature: false, maturesOn: "2026-12-31" });
     const o = completeLaunchOutcome(r.draft!, { tacos: 0.12, rating: 4.4, acos: undefined });
     expect(o).toMatchObject({ tacos: 0.12, rating: 4.4, unitsSold: 1164 });
-    expect(o).not.toHaveProperty("acos");
+    // an empty field keeps what Amazon Ads read (F11·E2); a typed one replaces it
+    expect(o.acos).toBe(r.draft!.acos);
+    expect(completeLaunchOutcome(r.draft!, { tacos: 0.12, acos: 0.3 }).acos).toBe(0.3);
     expect(() => completeLaunchOutcome(r.draft!, { tacos: -1 })).toThrow();
+  });
+});
+
+describe("F11·E2 · advertising in the launch reading", () => {
+  it("Amazon Ads: ACOS in the draft and a suggested TACoS on revenue without VAT of the same days, with provenance", async () => {
+    const t = target();
+    const s = await sales(t);
+    const r = buildLaunchReading(t, s, AT);
+    const a = s.advertising!;
+    expect(r.advertising).toMatchObject({ status: "READ", from: "2026-09-08", to: "2026-12-06", days: 90, coversLaunch: false });
+    // US: no VAT in the price → TACoS = spend / window sales; ACOS = spend / attributed sales
+    expect(r.advertising!.tacos).toBeCloseTo(a.spend! / a.windowGrossRevenue!, 12);
+    expect(r.advertising!.acos).toBeCloseTo(a.spend! / a.attributedSales!, 12);
+    expect(r.suggestedTacos).toBe(r.advertising!.tacos);
+    expect(r.draft!.acos).toBe(r.advertising!.acos);
+    // the draft never carries the TACoS: the CEO confirms it
+    expect(r.draft).not.toHaveProperty("tacos");
+    expect(r.provenance.find((p) => p.field === "TACoS")).toMatchObject({ estimated: false });
+    expect(r.notes.join(" ")).toMatch(/Sponsored Brands/);
+    expect(r.notes.join(" ")).toMatch(/últimos 90 días/);
+  });
+
+  it("EU: the TACoS base is the revenue without VAT (same base as the margin)", async () => {
+    const t = target();
+    const s = await sales(t);
+    const de = SILICONE_CONTAINERS.markets.find((m) => m.marketplace === "AMAZON_DE");
+    expect(de).toBeDefined();
+    const vat = de!.vatRate ?? MARKETPLACE_PROFILES.AMAZON_DE.vatRate;
+    expect(vat).toBeGreaterThan(0);
+    const r = buildLaunchReading(target({ marketplace: "AMAZON_DE" }), { ...s, marketplace: "AMAZON_DE", fees: null }, AT);
+    expect(r.advertising!.tacos).toBeCloseTo(s.advertising!.spend! / (s.advertising!.windowGrossRevenue! / (1 + vat)), 12);
+  });
+
+  it("without Ads (not connected, pending, spend without sales) the TACoS stays the CEO's to type, with the reason", async () => {
+    const t = target();
+    const s = await sales(t);
+    const unconfigured = buildLaunchReading(t, { ...s, advertising: { ...s.advertising!, status: "UNCONFIGURED", mode: "UNCONFIGURED", spend: null, attributedSales: null, windowGrossRevenue: null } }, AT);
+    expect(unconfigured).toMatchObject({ status: "READY", suggestedTacos: null });
+    expect(unconfigured.draft).not.toHaveProperty("acos");
+    expect(unconfigured.notes.join(" ")).toMatch(/Amazon Ads sin conectar/);
+    const pending = buildLaunchReading(t, { ...s, advertising: { ...s.advertising!, status: "PENDING", spend: null, detail: "informe en preparación" } }, AT);
+    expect(pending.suggestedTacos).toBeNull();
+    expect(pending.notes.join(" ")).toMatch(/PENDING.*informe en preparación/);
+    const noSales = buildLaunchReading(t, { ...s, advertising: { ...s.advertising!, windowGrossRevenue: 0, windowUnits: 0 } }, AT);
+    expect(noSales.suggestedTacos).toBeNull();
+    expect(noSales.notes.join(" ")).toMatch(/gasto publicitario sin ventas/);
+    // TikTok: no ads connector → no block at all
+    const tt = target({ marketplace: "TIKTOK_US", externalId: "1729587463920817215", launchedAt: "2026-09-15T00:00:00.000Z" });
+    expect(buildLaunchReading(tt, await sales(tt), AT)).toMatchObject({ advertising: null, suggestedTacos: null });
   });
 });
 

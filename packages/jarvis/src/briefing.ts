@@ -108,8 +108,11 @@ export function buildBriefing(
       detail: `Los resultados reales de los lanzamientos proponen ${cal.changes} cambio(s) en la política del Gatekeeper. Nada se aplica hasta que la aceptes en Aprendizaje.` });
   }
   for (const r of learning?.awaitingTacos ?? []) {
+    const fromAds = r.suggestedTacos !== undefined && r.suggestedTacos !== null;
     nextSteps.push({ owner: "CEO", severity: "INFO", productId: r.productId, title: `Confirmar el TACoS de ${r.name} (${r.marketplace})`,
-      detail: `Ventas leídas el ${isoDate(new Date(r.readAt))}: falta el gasto en publicidad para registrar el resultado del lanzamiento.` });
+      detail: fromAds
+        ? `Ventas y publicidad leídas el ${isoDate(new Date(r.readAt))}: Amazon Ads da un TACoS de ${pct(r.suggestedTacos!)} (Sponsored Products); confírmalo para registrar el resultado del lanzamiento.`
+        : `Ventas leídas el ${isoDate(new Date(r.readAt))}: falta el gasto en publicidad para registrar el resultado del lanzamiento.` });
   }
   for (const p of awaiting) {
     const l = p.latest!;
