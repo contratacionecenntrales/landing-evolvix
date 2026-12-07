@@ -6,6 +6,7 @@
  * pnpm ops:watch [--queue]             — weekly stress watch of the pipeline now (bulk analysis vs the previous round → alerts).
  * pnpm ops:connections [--probe]       — status of every external source (variable names only) and, with --probe, a read-only check of each.
  * pnpm ops:calibrate [resultados.csv | --sandbox] — learning loop: record launch results (optional) and calibrate the Gatekeeper policy (proposal only; the CEO decides in /aprendizaje).
+ * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts for the CEO's TACoS; recalibrates if results changed).
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
  */
 import { readFileSync } from "node:fs";
@@ -96,6 +97,20 @@ try {
         for (const a of s.alerts) console.log(`    ${a.severity === "CRITICAL" ? "🔴" : a.severity === "WARNING" ? "🟠" : "🔵"} ${a.title}`);
       }
     }
+  } else if (cmd === "sales") {
+    const r = await queue.enqueue("launch-sales", { trigger: "cli" });
+    if (r.mode === "queued") console.log(`Encolado: launch-sales #${r.jobId}`);
+    else {
+      const s = r.result;
+      console.log(`Ventas ${s.runId}: ${s.status} · ${s.launches} lanzamiento(s) · ${s.ready} listos para tu TACoS · ${s.incomplete} incompletos · ${s.failed} fallidos · ${s.apiCalls} llamadas (${s.modes.join("/") || "—"})`);
+      for (const x of s.readings) {
+        console.log(`  ${x.status === "READY" ? "✓" : x.status === "INCOMPLETE" ? "◐" : "✗"} ${x.marketplace.padEnd(10)} ${String(x.units ?? "—").padStart(6)} uds · ${x.observedDays} días · margen ${x.netMargin === null ? "—" : `${(x.netMargin * 100).toFixed(1)} %`}  (${x.productId})`);
+        for (const p of x.problems) console.log(`      ${p}`);
+      }
+      if (s.calibration) console.log(`  Calibración ${s.calibration.runId}: ${s.calibration.status}${s.calibration.proposed ? ` → ${s.calibration.proposed.version} (${s.calibration.proposed.changes} cambios, decide en /aprendizaje)` : ""}`);
+      console.log(`  Alertas: +${s.alertsCreated} · ${s.alertsResolved} resueltas · ${s.notified}`);
+      console.log("  El TACoS lo confirmas en /aprendizaje: sin él no se registra ningún resultado.");
+    }
   } else if (cmd === "connections") {
     const conn = createConnectionsRuntime({ db: rt.db });
     const probes = rest.includes("--probe") ? new Map((await conn.probeAll("cli")).map((p) => [p.key, p])) : null;
@@ -130,7 +145,7 @@ try {
       console.log("  Nada se aplica hasta que el CEO acepte en /aprendizaje.");
     } else console.log(`  ${c.proposalReason}`);
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|connections|calibrate [--queue|--probe|--sandbox] [productId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|calibrate [--queue|--probe|--sandbox] [productId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

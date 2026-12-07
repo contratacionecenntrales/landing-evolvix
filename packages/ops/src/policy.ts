@@ -7,7 +7,7 @@ import type { AlertSeverity } from "./alerts.js";
 
 export interface OpsPolicy {
   version: string;
-  schedule: { timezone: string; briefingCron: string; syncCron: string; studyCron: string; portfolioWatchCron: string };
+  schedule: { timezone: string; briefingCron: string; syncCron: string; studyCron: string; portfolioWatchCron: string; launchSalesCron: string };
   /** Cross-market Amazon study: the marketplaces covered (one ASIN, every Amazon marketplace). */
   study: { marketplaces: readonly MarketplaceId[]; excludeStages: readonly string[] };
   /** Market Matrix (War Room, screen 5): the columns every product is read against. */
@@ -40,6 +40,8 @@ export const OPS_POLICY: OpsPolicy = {
     studyCron: "23 7 * * 1",
     /** Weekly pipeline stress watch (after the study, before the weekly review). */
     portfolioWatchCron: "41 7 * * 1",
+    /** F11 · weekly sales of the launched products (after the watch; calibrates if the confirmed results changed). */
+    launchSalesCron: "53 7 * * 1",
   },
   portfolioWatch: {
     /** Tolerable price cut shrinks by at least 3 points between rounds. */

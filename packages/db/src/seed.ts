@@ -8,7 +8,7 @@
  */
 import { parseHelium10, readSandboxFixture, readSandboxLaunchFixtures, type Helium10Report } from "@evolvix/connectors";
 import { SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
-import { DEFAULT_POLICY, evaluateCandidate, SANDBOX_CANDIDATES, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
+import { DEFAULT_POLICY, evaluateCandidate, NECK_FAN, SANDBOX_CANDIDATES, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { createEmbedder, JarvisMemory, policyMemories } from "@evolvix/jarvis";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
 import { createLearningRuntime, createOpsRuntime, createRepos, createSwarmRuntime, getPrisma } from "./index.js";
@@ -118,6 +118,23 @@ async function main() {
     const l = await learning.loadSandbox(fx.bulk, fx.launches);
     const cal = await learning.calibrate("seed");
     console.log(`+ ${l.saved} lanzamientos de demostración · calibración ${cal.status}${cal.result.proposal ? ` → ${cal.result.proposal.version} (${cal.result.proposal.changes.length} cambios)` : ""}`);
+  }
+  // F11: two launches the CEO follows (SANDBOX sales of the containers on Amazon US and TikTok US, the neck fan on Amazon US)
+  if (await db.launchTracking.count()) {
+    console.log("= Lanzamientos en seguimiento ya registrados");
+  } else {
+    const learning = createLearningRuntime({ db });
+    const follow: Array<[string, "AMAZON_US" | "TIKTOK_US", string]> = [
+      [SILICONE_CONTAINERS.product.name, "AMAZON_US", "2026-09-01"],
+      [SILICONE_CONTAINERS.product.name, "TIKTOK_US", "2026-09-15"],
+      [NECK_FAN.product.name, "AMAZON_US", "2026-10-06"],
+    ];
+    for (const [name, marketplace, date] of follow) {
+      const product = await db.product.findFirst({ where: { name }, orderBy: { createdAt: "asc" }, select: { id: true } });
+      if (product) await learning.track({ product: product.id, marketplace, launchedAt: new Date(`${date}T00:00:00.000Z`) });
+    }
+    const r = await createOpsRuntime({ db, env: { EVOLVIX_MODE: "SANDBOX" } }).ops.launchSales("seed");
+    console.log(`+ ${r.launches} lanzamientos en seguimiento · ventas leídas: ${r.ready} listas para tu TACoS · ${r.incomplete} incompletas · ${r.failed} fallidas`);
   }
   await db.$disconnect();
 }

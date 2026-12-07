@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import amazonFixture from "../fixtures/amazon.json";
 import amazonGlobalFixture from "../fixtures/amazon-global.json";
+import amazonSalesFixture from "../fixtures/amazon-sales.json";
 import tiktokFixture from "../fixtures/tiktok.json";
 import walmartFixture from "../fixtures/walmart.json";
 import { LwaTokenProvider } from "./amazon/lwa.js";
@@ -14,8 +15,8 @@ import { TikTokShopClient, TikTokTokenProvider } from "./tiktok/client.js";
 import { WalmartClient } from "./walmart/client.js";
 
 export const SANDBOX_RECORDINGS: Record<"amazon" | "tiktok" | "walmart", Recording[]> = {
-  // Global (market study) recordings go last: their price-specific fee estimates win ties.
-  amazon: [...(amazonFixture.recordings as Recording[]), ...(amazonGlobalFixture.recordings as Recording[])],
+  // Global (market study) and sales (F11) recordings go last: their price-specific fee estimates win ties.
+  amazon: [...(amazonFixture.recordings as Recording[]), ...(amazonGlobalFixture.recordings as Recording[]), ...(amazonSalesFixture.recordings as Recording[])],
   tiktok: tiktokFixture.recordings as Recording[],
   walmart: walmartFixture.recordings as Recording[],
 };

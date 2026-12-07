@@ -1,12 +1,12 @@
 "use client";
 
 import { startTransition, useActionState } from "react";
-import { Check, Download, FileUp, FlaskConical, Layers, RotateCcw, Save, X } from "lucide-react";
+import { Check, Download, Eye, EyeOff, FileUp, FlaskConical, Layers, RefreshCw, RotateCcw, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import {
-  calibrateAction, decideCalibrationAction, importLaunchesAction, loadSandboxLaunchesAction, recordLaunchAction, revertPolicyAction,
-  type LearnState,
+  calibrateAction, confirmReadingAction, decideCalibrationAction, importLaunchesAction, loadSandboxLaunchesAction, readSalesAction, recordLaunchAction,
+  revertPolicyAction, trackLaunchAction, untrackLaunchAction, type LearnState,
 } from "./actions";
 
 function Result({ state, testId }: { state: LearnState; testId?: string }) {
@@ -103,6 +103,54 @@ export function ImportLaunchesForm() {
         <a href="/aprendizaje/plantilla" className="inline-flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm hover:bg-surface-2"><Download aria-hidden className="size-4" /> Plantilla CSV</a>
       </div>
       <Result state={state} testId="import-result" />
+    </form>
+  );
+}
+
+export const ReadSalesButton = () => <ActionButton action={readSalesAction} label="Leer ventas ahora" pending="Leyendo ventas…" testId="read-sales" Icon={RefreshCw} />;
+export const UntrackButton = ({ trackingId }: { trackingId: string }) => (
+  <ActionButton action={untrackLaunchAction.bind(null, trackingId)} label="Dejar de seguir" pending="…" testId="untrack" variant="outline" Icon={EyeOff} />
+);
+
+export function TrackLaunchForm({ products, marketplaces }: { products: Array<{ id: string; name: string }>; marketplaces: Array<{ id: string; label: string }> }) {
+  const [state, action, pending] = useActionState<LearnState, FormData>(trackLaunchAction, undefined);
+  return (
+    <form className="flex flex-col gap-3" data-testid="track-launch" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }}>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Label className="sm:col-span-2">Producto lanzado
+          <Select name="product" required defaultValue="">
+            <option value="" disabled>Elige el producto</option>
+            {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </Select>
+        </Label>
+        <Label>Marketplace
+          <Select name="marketplace" required defaultValue="AMAZON_US">{marketplaces.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</Select>
+        </Label>
+        <Label>Fecha de lanzamiento<Input name="launchedAt" type="date" required /></Label>
+        <Label className="sm:col-span-2">ASIN propio o id de producto de TikTok<Input name="externalId" placeholder="Si lo dejas vacío, el del listing del producto" /></Label>
+        <Label className="sm:col-span-2">Nota (opcional)<Input name="note" maxLength={200} /></Label>
+      </div>
+      <div><Button type="submit" disabled={pending}><Eye aria-hidden className="size-4" />{pending ? "Guardando…" : "Seguir sus ventas"}</Button></div>
+      <Result state={state} testId="track-result" />
+    </form>
+  );
+}
+
+/** The CEO adds what the sales APIs do not give: the TACoS (required) and, optionally, the rest. */
+export function ConfirmReadingForm({ readingId, defaultTacos }: { readingId: string; defaultTacos: number | null }) {
+  const [state, action, pending] = useActionState<LearnState, FormData>(confirmReadingAction.bind(null, readingId), undefined);
+  return (
+    <form className="flex flex-col gap-2" data-testid="confirm-reading" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }}>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+        <Label>TACoS (%)<Input name="tacos" inputMode="decimal" required placeholder="12" defaultValue={defaultTacos === null ? "" : String(Math.round(defaultTacos * 1000) / 10).replace(".", ",")} /></Label>
+        <Label>ACOS (%)<Input name="acos" inputMode="decimal" /></Label>
+        <Label>Valoración<Input name="rating" inputMode="decimal" placeholder="4,5" /></Label>
+        <Label>Devoluciones (%)<Input name="returnRate" inputMode="decimal" /></Label>
+        <Label>Coste aterrizado real<Input name="landedCostPerUnit" inputMode="decimal" /></Label>
+        <label className="flex items-center gap-2 self-end text-xs"><input type="checkbox" name="discontinued" /> Discontinuado</label>
+      </div>
+      <div><Button type="submit" size="sm" disabled={pending}><Check aria-hidden className="size-3.5" />{pending ? "Registrando…" : "Registrar resultado"}</Button></div>
+      <Result state={state} testId="confirm-result" />
     </form>
   );
 }

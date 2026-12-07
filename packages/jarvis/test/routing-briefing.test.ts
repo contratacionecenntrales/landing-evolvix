@@ -122,6 +122,20 @@ describe("proposeDecision", () => {
 });
 
 describe("buildBriefing", () => {
+  it("F11: the learning loop's pending decisions come first among the CEO's next steps", async () => {
+    const d = await InMemoryJarvisData.sandbox(AS_OF);
+    const b = buildBriefing(await d.pipeline(), [], AS_OF, undefined, undefined, {
+      pendingCalibration: { runId: "cal-1", version: "evolvix-2026.12-cal.abcd1234", changes: 6, createdAt: AS_OF.toISOString() },
+      awaitingTacos: [{ readingId: "rd-1", trackingId: "t-1", productId: "p-1", name: "Contenedores", marketplace: "AMAZON_US", readAt: "2026-12-06T06:53:00.000Z" }],
+    });
+    expect(b.nextSteps.slice(0, 2).map((n) => [n.owner, n.severity, n.title])).toEqual([
+      ["CEO", "WARN", "Decidir la calibración evolvix-2026.12-cal.abcd1234"],
+      ["CEO", "INFO", "Confirmar el TACoS de Contenedores (AMAZON_US)"],
+    ]);
+    expect(b.nextSteps[1]!.detail).toMatch(/2026-12-06/);
+    expect(buildBriefing(await d.pipeline(), [], AS_OF).nextSteps.some((n) => n.title.startsWith("Decidir la calibración"))).toBe(false);
+  });
+
   it("SANDBOX pipeline: two products await the CEO, ranked by score", async () => {
     const d = await InMemoryJarvisData.sandbox(AS_OF);
     const b = buildBriefing(await d.pipeline(), [], AS_OF);

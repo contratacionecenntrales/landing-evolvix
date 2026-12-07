@@ -7,7 +7,9 @@ export type AlertKind =
   | "AMAZON_RETAIL_ENTERED" | "UNDERCUT" | "PRICE_DROP" | "BSR_WORSENED" | "OFFER_SURGE"
   | "FEE_INCREASE" | "VERDICT_DOWNGRADE" | "MARGIN_BELOW_FLOOR" | "MARGIN_EROSION" | "SYNC_FAILED"
   // F8: weekly pipeline stress watch (portfolio-watch.ts)
-  | "FINALIST_LOST" | "NEW_FINALIST" | "CUSHION_ERODED" | "SCENARIO_BROKEN" | "CUSHION_THIN";
+  | "FINALIST_LOST" | "NEW_FINALIST" | "CUSHION_ERODED" | "SCENARIO_BROKEN" | "CUSHION_THIN"
+  // F11: weekly sales of launched products (sales.ts)
+  | "SALES_READ_FAILED";
 
 export const SEVERITY_RANK: Record<AlertSeverity, number> = { CRITICAL: 0, WARNING: 1, INFO: 2 };
 

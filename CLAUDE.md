@@ -57,6 +57,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Agentes en cola (F9 ✅) | `@evolvix/db` `createAgentRuntime`: la web y Jarvis crean la ejecución `QUEUED` y la cola `agents` (BullMQ, `apps/worker`) la ejecuta; sin Redis, desacoplada en el proceso web. Jarvis delega por el puerto `AgentDispatchPort` y transmite el progreso leyendo la BD |
 | Conexiones (F10·E1 ✅) | `@evolvix/ops` `CONNECTIONS` + `connectionsOverview` (puro, solo nombres de variables) + `probeConnection` (comprobación de solo lectura) · contratos de datos `@evolvix/intelligence` `checkContract`/`enforceContract` · `SettlementFieldsError` (TikTok) · `ConnectionCheck` · sala `/conexiones` · `pnpm ops:connections [--probe]` |
 | Aprendizaje (F10·E2 ✅) | `@evolvix/gatekeeper` `calibratePolicy` (puro: clasificación ganador/marginal/perdedor, AUC por métrica, sesgo de previsión, propuesta de política versionada con contracción y topes, prueba dentro de la muestra) + `shadowEvaluate` · CSV de resultados `@evolvix/connectors` `parseLaunchOutcomes` · `LaunchOutcome`, `CalibrationRun`, `PolicyActivation` · `activeGatekeeperPolicy` (la política en vigor llega a formulario, análisis masivo, sincronización, agentes y Jarvis) · sala `/aprendizaje` · `pnpm ops:calibrate` |
+| Ventas reales (F11·E1 ✅ pendiente de confirmar) | `@evolvix/marketplaces` `getOrderMetrics` (SP-API Sales v1) + `gateway.launchSales` (Amazon: unidades, pedidos, ventas y tarifas al precio medio real · TikTok: pedidos liquidados con paginación) · `@evolvix/ops` `buildLaunchReading` (puro: margen con `computeUnitEconomics` del Gatekeeper) + trabajo `launch-sales` (cola `ops`, lunes 07:53 Madrid) · `LaunchTracking`, `SalesReading` · el CEO añade el TACoS → `LaunchOutcome` · recalibra si los resultados cambian · aviso en Jarvis, navegación y webhook · `pnpm ops:sales` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -122,6 +123,7 @@ evolvix/
 │   │   ├── fixtures/             #   respuestas grabadas con la forma de la API (2 días: 05-12 y 06-12)
 │   │   │                         #   + amazon-global.json (4 ASIN × 6 Amazon; generado por scripts/build-amazon-global.py,
 │   │   │                         #   que también dibuja las imágenes SANDBOX en apps/web/public/sandbox/amazon/)
+│   │   │                         #   + amazon-sales.json (F11: getOrderMetrics + tarifas al precio medio; scripts/build-amazon-sales.py)
 │   ├── ops/                      # F5 ✅ Operaciones
 │   │   ├── src/policy.ts         #   evolvix-ops-2026.12: cron (Europe/Madrid), cola, umbrales de alertas
 │   │   ├── src/alerts.ts         #   reglas puras (observación, tarifas, evaluación, sync) + reconcile
@@ -130,6 +132,7 @@ evolvix/
 │   │   ├── src/matrix.ts         #   Market Matrix (Pantalla 5): Amazon ×6 + Walmart + TikTok con la procedencia de cada cifra
 │   │   ├── src/service.ts        #   OpsService: syncMarketplaces, dailyBriefing
 │   │   ├── src/queue.ts · bull.ts#   JobQueue: InlineQueue / BullQueue + startWorker + job schedulers
+│   │   ├── src/sales.ts          #   F11: buildLaunchReading (ventas → borrador de resultado, procedencia), completeLaunchOutcome
 │   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
 │   │   └── src/store.ts          #   OpsStore (puerto) · memory-store.ts (tests)
@@ -194,13 +197,14 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
 │                                 #   F9: agent-runtime.ts (enqueue, execute, wait, retry, sweepStale, jarvisDispatch)
 │                                 #   F10: connections-runtime.ts (overview, probe, probeAll)
 │                                 #   F10·E2: learning.ts (activeGatekeeperPolicy, record, importCsv, loadSandbox, calibrate, decide, revert)
+│                                 #   F11: learning.ts (track, untrack, salesPort, confirmReading, calibrateIfChanged, salesOverview, notice)
 ```
 
 ## 5. Convenciones
@@ -292,6 +296,10 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   candidato × marketplace) · `CalibrationRun` (resultado completo de `calibratePolicy`, sombra sobre el pipeline, estado
   PROPOSED/NO_PROPOSAL/ACCEPTED/REJECTED/SUPERSEDED y decisión del CEO) · `PolicyActivation` (política del Gatekeeper en vigor,
   completa, con la versión del código sobre la que se calibró)
+- **F11·E1** `LaunchTracking` (lanzamiento que el CEO sigue: producto × marketplace, id externo propio, fecha, activo) · `SalesReading`
+  (lectura semanal: periodo, unidades, pedidos, ventas, precio medio, margen y ROI con las tarifas reales, estado READY/INCOMPLETE/FAILED,
+  la lectura completa con procedencia; `confirmedAt` + `tacos` + `outcomeId` cuando el CEO la convierte en `LaunchOutcome` con fuente
+  `SALES_API`) · `OpsJobKind.LAUNCH_SALES`
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -320,6 +328,8 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
 pnpm ops:portfolio [lote.csv | --pipeline | --round=<id>] [--queue]   # análisis masivo (sin archivo: el lote SANDBOX)
 pnpm ops:watch [--queue]   # vigilancia de la cartera bajo estrés ahora (ronda del pipeline frente a la anterior → alertas)
 pnpm ops:calibrate [resultados.csv | --sandbox]   # registra resultados (opcional) y calibra: propone, no aplica
+pnpm ops:sales [--queue]   # lee ahora las ventas de los lanzamientos en seguimiento (borradores para tu TACoS; recalibra si cambian los resultados)
+python3 packages/marketplaces/scripts/build-amazon-sales.py   # regenera las grabaciones SANDBOX de la Sales API
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
 npx tsx packages/connectors/scripts/build-launch-fixture.ts   # regenera los lanzamientos SANDBOX
@@ -538,6 +548,33 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - 415 tests (121 gatekeeper · 61 connectors · 23 marketplaces · 46 intelligence · 60 agents · 42 jarvis · 32 ops ·
       19 integración Postgres/Redis · 11 web) + smoke E2E (calibrar → propuesta → aceptar → panel con la versión calibrada → volver).
 
+- [ ] **Fase 11 — Resultados reales sin teclear**
+  - **Etapa 1 · Ventas reales sin teclear** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+    - El CEO **sigue** un lanzamiento en `/aprendizaje` (producto, marketplace Amazon o TikTok Shop, fecha, ASIN o id propio; por defecto
+      el del listing). Walmart se rechaza con el motivo: aún no hay lectura de ventas.
+    - Trabajo semanal `launch-sales` (cola `ops`, lunes 07:53 Europe/Madrid, después de la vigilancia), «Leer ventas ahora» y `pnpm ops:sales`:
+      - **Amazon**: SP-API Sales v1 `getOrderMetrics` (granularidad Total, desde el lanzamiento, máximo 730 días) → unidades, pedidos y
+        ventas; después `getMyFeesEstimateForASIN` **al precio medio real**.
+      - **TikTok Shop**: pedidos liquidados del periodo (paginación de extractos y de pedidos con topes de la política; si se alcanzan,
+        la lectura queda marcada como truncada) → unidades, ingresos, comisión y FBT efectivas y comisiones de afiliados reales.
+    - `buildLaunchReading` (puro): el margen y el ROI salen de `computeUnitEconomics` del Gatekeeper sobre el candidato de la evaluación
+      con el precio medio real, las tarifas reales y (TikTok) los afiliados reales. Coste aterrizado, devoluciones y almacenaje siguen
+      siendo la previsión de la evaluación y se etiquetan así; el borrador **no** rellena `landedCostPerUnit` (ocultaría el error).
+      Cada cifra lleva su procedencia (real / estimada).
+    - Sin evaluación, sin el marketplace en la evaluación, sin ventas o sin tarifas suficientes → INCOMPLETE con el motivo; fallo del
+      conector → FAILED y alerta de estado `SALES_READ_FAILED` (se cierra sola). Cada trabajo reconcilia solo sus alertas.
+    - **El TACoS lo pone el CEO** (la publicidad no llega aún por API): sin él no se registra nada. Puede añadir ACOS, valoración,
+      devoluciones, coste aterrizado real y discontinuado. Confirmar crea o sustituye el `LaunchOutcome` (fuente `SALES_API`).
+    - Al final del trabajo se **recalibra solo si los resultados registrados cambiaron** (hash de entrada distinto de la última
+      calibración); una propuesta nueva se avisa por el webhook (LIVE).
+    - Avisos: el briefing de Jarvis (y el diario) pone primero «Decidir la calibración …» y «Confirmar el TACoS de …»; contador en
+      «Aprendizaje» de la navegación.
+    - SANDBOX: grabaciones de la Sales API (`amazon-sales.json`) y las liquidaciones TikTok existentes. El seed sigue 3 lanzamientos
+      (contenedores en Amazon US y TikTok US, ventilador de cuello en Amazon US) y los lee.
+    - 427 tests (121 gatekeeper · 61 connectors · 27 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 37 ops ·
+      21 integración Postgres/Redis · 11 web) + smoke E2E (leer ventas → 3 listos para el TACoS → confirmar uno → contador 3 → 2).
+  - **Etapa 2 · Publicidad real** (pendiente): Amazon Ads API para que ACOS y TACoS lleguen solos.
+
 ## 10. Decisiones y deuda conocida
 
 - **Tarifas de referencia:** la tabla FBA US y los defaults de referral (TikTok 8 % US / 9 % EU,
@@ -755,6 +792,16 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - El TACoS se registra sobre ingresos sin IVA (misma base que el margen); margen tras publicidad = margen neto − TACoS.
   - Registrar cifras nuevas del mismo producto y marketplace sustituye a las anteriores (`updatedAt`); la calibración guarda el
     resultado completo de cada ejecución.
+- **Ventas reales (F11·E1)**:
+  - La lectura **informa y propone, no registra**: el resultado del lanzamiento solo existe cuando el CEO confirma con su TACoS.
+    Seguir un lanzamiento no cambia la etapa del producto.
+  - El periodo va del lanzamiento a la lectura (acumulado); confirmar una lectura nueva sustituye el resultado del mismo producto y
+    marketplace. La previsión con la que se compara es la de la evaluación en la que se basó la decisión.
+  - Amazon Sales API cuenta pedidos (incluidos pendientes) y en UE/UK las ventas llevan IVA (igual que nuestro precio). TikTok cuenta
+    pedidos liquidados: los más recientes aún no aparecen. Verificar ambos con la primera cuenta real.
+  - El margen real solo recoge el error de precio, tarifas y afiliados: el coste aterrizado y las devoluciones siguen siendo la
+    previsión hasta que el CEO introduzca los reales.
+  - Los topes de lectura (`MARKETPLACES_POLICY.sales`) y la hora del trabajo (`OPS_POLICY.schedule.launchSalesCron`) son política.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

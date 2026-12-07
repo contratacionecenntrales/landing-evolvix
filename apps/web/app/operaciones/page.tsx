@@ -24,6 +24,9 @@ function runSummary(kind: string, stats: unknown): string {
   if (kind === "PORTFOLIO_WATCH" && typeof s.products === "number") {
     return `${s.products} productos · finalistas ${s.previousFinalists ?? "—"} → ${s.finalists ?? 0} · +${s.alertsCreated ?? 0} alertas, ${s.alertsResolved ?? 0} resueltas`;
   }
+  if (kind === "LAUNCH_SALES" && typeof s.launches === "number") {
+    return `${s.launches} lanzamientos · ${s.ready ?? 0} listos para el TACoS · ${s.incomplete ?? 0} incompletos · ${s.failed ?? 0} fallidos · ${s.apiCalls ?? 0} llamadas`;
+  }
   if (kind === "DAILY_BRIEFING" && typeof s.alerts === "number") return `${s.opportunities ?? 0} oportunidades · ${s.alerts} alertas de mercado`;
   return "—";
 }

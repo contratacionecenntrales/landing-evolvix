@@ -1,0 +1,277 @@
+{
+  "description": "F11 SANDBOX: Sales API getOrderMetrics de los productos lanzados + tarifas al precio medio real (forma de la API, no son datos reales). Generado por scripts/build-amazon-sales.py",
+  "recordings": [
+    {
+      "recordedAt": "2026-12-01T00:00:00Z",
+      "method": "GET",
+      "host": "sellingpartnerapi-na.amazon.com",
+      "path": "/sales/v1/orderMetrics",
+      "query": {
+        "marketplaceIds": "ATVPDKIKX0DER",
+        "asin": "B0C7K2M4QX",
+        "granularity": "Total"
+      },
+      "status": 200,
+      "latencyMs": 640,
+      "body": {
+        "payload": [
+          {
+            "interval": "SANDBOX",
+            "unitCount": 1164,
+            "orderItemCount": 1071,
+            "orderCount": 1071,
+            "averageUnitPrice": {
+              "amount": "22.49",
+              "currencyCode": "USD"
+            },
+            "totalSales": {
+              "amount": "26178.36",
+              "currencyCode": "USD"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "recordedAt": "2026-12-01T00:00:00Z",
+      "method": "POST",
+      "host": "sellingpartnerapi-na.amazon.com",
+      "path": "/products/fees/v0/items/B0C7K2M4QX/feesEstimate",
+      "bodyIncludes": "\"MarketplaceId\":\"ATVPDKIKX0DER\",\"IsAmazonFulfilled\":true,\"PriceToEstimateFees\":{\"ListingPrice\":{\"CurrencyCode\":\"USD\",\"Amount\":22.49}",
+      "status": 200,
+      "body": {
+        "payload": {
+          "FeesEstimateResult": {
+            "Status": "Success",
+            "FeesEstimateIdentifier": {
+              "MarketplaceId": "ATVPDKIKX0DER",
+              "IdType": "ASIN",
+              "IdValue": "B0C7K2M4QX",
+              "IsAmazonFulfilled": true,
+              "SellerInputIdentifier": "sales-B0C7K2M4QX"
+            },
+            "FeesEstimate": {
+              "TimeOfFeesEstimation": "2026-12-01T00:00:00Z",
+              "TotalFeesEstimate": {
+                "CurrencyCode": "USD",
+                "Amount": 8.68
+              },
+              "FeeDetailList": [
+                {
+                  "FeeType": "ReferralFee",
+                  "FeeAmount": {
+                    "CurrencyCode": "USD",
+                    "Amount": 3.37
+                  },
+                  "FeePromotion": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FinalFee": {
+                    "CurrencyCode": "USD",
+                    "Amount": 3.37
+                  }
+                },
+                {
+                  "FeeType": "VariableClosingFee",
+                  "FeeAmount": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FeePromotion": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FinalFee": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  }
+                },
+                {
+                  "FeeType": "PerItemFee",
+                  "FeeAmount": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FeePromotion": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FinalFee": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  }
+                },
+                {
+                  "FeeType": "FBAFees",
+                  "FeeAmount": {
+                    "CurrencyCode": "USD",
+                    "Amount": 5.31
+                  },
+                  "FeePromotion": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FinalFee": {
+                    "CurrencyCode": "USD",
+                    "Amount": 5.31
+                  },
+                  "IncludedFeeDetailList": [
+                    {
+                      "FeeType": "FBAPerUnitFulfillmentFee",
+                      "FeeAmount": {
+                        "CurrencyCode": "USD",
+                        "Amount": 5.31
+                      },
+                      "FinalFee": {
+                        "CurrencyCode": "USD",
+                        "Amount": 5.31
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "Error": null
+          }
+        }
+      }
+    },
+    {
+      "recordedAt": "2026-12-01T00:00:00Z",
+      "method": "GET",
+      "host": "sellingpartnerapi-na.amazon.com",
+      "path": "/sales/v1/orderMetrics",
+      "query": {
+        "marketplaceIds": "ATVPDKIKX0DER",
+        "asin": "B0CN7T5VXD",
+        "granularity": "Total"
+      },
+      "status": 200,
+      "latencyMs": 640,
+      "body": {
+        "payload": [
+          {
+            "interval": "SANDBOX",
+            "unitCount": 210,
+            "orderItemCount": 203,
+            "orderCount": 203,
+            "averageUnitPrice": {
+              "amount": "26.99",
+              "currencyCode": "USD"
+            },
+            "totalSales": {
+              "amount": "5667.90",
+              "currencyCode": "USD"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "recordedAt": "2026-12-01T00:00:00Z",
+      "method": "POST",
+      "host": "sellingpartnerapi-na.amazon.com",
+      "path": "/products/fees/v0/items/B0CN7T5VXD/feesEstimate",
+      "bodyIncludes": "\"MarketplaceId\":\"ATVPDKIKX0DER\",\"IsAmazonFulfilled\":true,\"PriceToEstimateFees\":{\"ListingPrice\":{\"CurrencyCode\":\"USD\",\"Amount\":26.99}",
+      "status": 200,
+      "body": {
+        "payload": {
+          "FeesEstimateResult": {
+            "Status": "Success",
+            "FeesEstimateIdentifier": {
+              "MarketplaceId": "ATVPDKIKX0DER",
+              "IdType": "ASIN",
+              "IdValue": "B0CN7T5VXD",
+              "IsAmazonFulfilled": true,
+              "SellerInputIdentifier": "sales-B0CN7T5VXD"
+            },
+            "FeesEstimate": {
+              "TimeOfFeesEstimation": "2026-12-01T00:00:00Z",
+              "TotalFeesEstimate": {
+                "CurrencyCode": "USD",
+                "Amount": 9.67
+              },
+              "FeeDetailList": [
+                {
+                  "FeeType": "ReferralFee",
+                  "FeeAmount": {
+                    "CurrencyCode": "USD",
+                    "Amount": 4.05
+                  },
+                  "FeePromotion": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FinalFee": {
+                    "CurrencyCode": "USD",
+                    "Amount": 4.05
+                  }
+                },
+                {
+                  "FeeType": "VariableClosingFee",
+                  "FeeAmount": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FeePromotion": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FinalFee": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  }
+                },
+                {
+                  "FeeType": "PerItemFee",
+                  "FeeAmount": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FeePromotion": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FinalFee": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  }
+                },
+                {
+                  "FeeType": "FBAFees",
+                  "FeeAmount": {
+                    "CurrencyCode": "USD",
+                    "Amount": 5.62
+                  },
+                  "FeePromotion": {
+                    "CurrencyCode": "USD",
+                    "Amount": 0
+                  },
+                  "FinalFee": {
+                    "CurrencyCode": "USD",
+                    "Amount": 5.62
+                  },
+                  "IncludedFeeDetailList": [
+                    {
+                      "FeeType": "FBAPerUnitFulfillmentFee",
+                      "FeeAmount": {
+                        "CurrencyCode": "USD",
+                        "Amount": 5.62
+                      },
+                      "FinalFee": {
+                        "CurrencyCode": "USD",
+                        "Amount": 5.62
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            "Error": null
+          }
+        }
+      }
+    }
+  ]
+}

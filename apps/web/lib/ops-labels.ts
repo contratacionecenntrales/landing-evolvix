@@ -14,6 +14,7 @@ export const ALERT_KIND_LABEL: Record<string, string> = {
   CUSHION_ERODED: "Colchón se estrecha",
   SCENARIO_BROKEN: "Rompe un escenario",
   CUSHION_THIN: "Colchón mínimo",
+  SALES_READ_FAILED: "Lectura de ventas fallida",
 };
 
 export const ALERT_STATUS_LABEL: Record<string, string> = { OPEN: "Nueva", ACKNOWLEDGED: "Vista", RESOLVED: "Resuelta" };
@@ -25,7 +26,7 @@ export const FEE_SOURCE_LABEL: Record<string, string> = {
   WALMART_RATE_CARD: "Tabla Walmart",
 };
 
-export const JOB_LABEL: Record<string, string> = { MARKETPLACE_SYNC: "Sincronización de marketplaces", DAILY_BRIEFING: "Briefing diario", MARKET_STUDY: "Estudio de mercado Amazon", PORTFOLIO_WATCH: "Vigilancia de cartera bajo estrés" };
+export const JOB_LABEL: Record<string, string> = { MARKETPLACE_SYNC: "Sincronización de marketplaces", DAILY_BRIEFING: "Briefing diario", MARKET_STUDY: "Estudio de mercado Amazon", PORTFOLIO_WATCH: "Vigilancia de cartera bajo estrés", LAUNCH_SALES: "Ventas de los lanzamientos" };
 
 export const STUDY_CLASS_LABEL: Record<string, string> = {
   VIABLE: "Viable",

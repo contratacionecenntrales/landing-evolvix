@@ -52,6 +52,14 @@ export interface JarvisData {
   recentRuns(since: Date): Promise<RecentRun[]>;
   /** Active marketplace alerts from the sync jobs (Phase 5). Optional: absent → none. */
   marketAlerts?(): Promise<MarketAlert[]>;
+  /** F11: reminders of the learning loop (calibration waiting for the CEO, sales readings waiting for the TACoS). Optional. */
+  learningNotice?(): Promise<LearningNotice>;
+}
+
+/** What the learning loop is waiting on from the CEO (F11). */
+export interface LearningNotice {
+  pendingCalibration: { runId: string; version: string; changes: number; createdAt: string } | null;
+  awaitingTacos: Array<{ readingId: string; trackingId: string; productId: string; name: string; marketplace: string; readAt: string }>;
 }
 
 /** Alert raised by the marketplace sync (Amazon Retail, undercut, fee increase…), as Jarvis sees it. */

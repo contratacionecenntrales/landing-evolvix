@@ -117,3 +117,37 @@ export interface ListingSync {
   /** API calls made (method + path), for the sync trace. */
   calls: number;
 }
+
+/** F11 · what a launched product sold, read from the marketplace (never typed). */
+export type SalesSource = "SP_API_SALES" | "TIKTOK_SETTLEMENTS";
+
+export interface LaunchSalesRef {
+  marketplace: MarketplaceId;
+  /** Own ASIN (Amazon) · own TikTok product id. */
+  externalId: string;
+  from: Date;
+  to: Date;
+}
+
+export interface LaunchSales {
+  marketplace: MarketplaceId;
+  externalId: string;
+  mode: ConnectorMode | "UNCONFIGURED";
+  /** Null when the channel has no sales connector (Walmart) or is not configured. */
+  source: SalesSource | null;
+  from: string;
+  to: string;
+  units: number | null;
+  orders: number | null;
+  /** What buyers paid, in the marketplace currency (EU/UK: VAT included). */
+  grossRevenue: number | null;
+  currency: string;
+  /** Real fees at the real average price: SP-API estimate (Amazon) or effective settlement rates (TikTok). */
+  fees: FeeQuote | null;
+  /** Affiliate commissions actually settled (TikTok), total over the window. */
+  affiliateCost: number | null;
+  /** The walk stopped at a policy cap: the figures cover only part of the window. */
+  truncated: boolean;
+  errors: SyncStepError[];
+  calls: number;
+}

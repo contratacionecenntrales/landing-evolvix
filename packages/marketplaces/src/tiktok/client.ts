@@ -108,17 +108,31 @@ export class TikTokShopClient {
   }
 
   async statements(fromUnix: number, toUnix: number, pageSize = 20): Promise<TikTokStatement[]> {
-    return (await this.call<{ statements: TikTokStatement[] }>("GET", "/finance/202309/statements", {
+    return (await this.statementsPage(fromUnix, toUnix, undefined, pageSize)).statements;
+  }
+
+  /** One page of statements; `nextPageToken` is null on the last page. */
+  async statementsPage(fromUnix: number, toUnix: number, pageToken?: string, pageSize = 20): Promise<{ statements: TikTokStatement[]; nextPageToken: string | null }> {
+    const d = await this.call<{ statements: TikTokStatement[]; next_page_token?: string }>("GET", "/finance/202309/statements", {
       statement_time_ge: String(fromUnix), statement_time_lt: String(toUnix), page_size: String(pageSize), sort_field: "statement_time",
-    })).statements;
+      ...(pageToken ? { page_token: pageToken } : {}),
+    });
+    return { statements: d.statements, nextPageToken: d.next_page_token || null };
   }
 
   async statementOrderIds(statementId: string, pageSize = 50): Promise<string[]> {
-    const d = await this.call<{ statement_transactions: Array<{ order_id?: string; type?: string }> }>(
+    return (await this.statementOrderIdsPage(statementId, undefined, pageSize)).orderIds;
+  }
+
+  async statementOrderIdsPage(statementId: string, pageToken?: string, pageSize = 50): Promise<{ orderIds: string[]; nextPageToken: string | null }> {
+    const d = await this.call<{ statement_transactions: Array<{ order_id?: string; type?: string }>; next_page_token?: string }>(
       "GET", `/finance/202309/statements/${encodeURIComponent(statementId)}/statement_transactions`,
-      { page_size: String(pageSize), sort_field: "order_create_time" },
+      { page_size: String(pageSize), sort_field: "order_create_time", ...(pageToken ? { page_token: pageToken } : {}) },
     );
-    return d.statement_transactions.filter((t) => t.order_id && (t.type ?? "ORDER") === "ORDER").map((t) => t.order_id!);
+    return {
+      orderIds: d.statement_transactions.filter((t) => t.order_id && (t.type ?? "ORDER") === "ORDER").map((t) => t.order_id!),
+      nextPageToken: d.next_page_token || null,
+    };
   }
 
   async orderStatement(orderId: string): Promise<TikTokOrderStatement> {

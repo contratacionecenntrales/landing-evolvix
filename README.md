@@ -217,6 +217,15 @@ optimista, sin rechazar nunca a un ganador real. Incluye qué cambiaría en el p
 
 En la terminal: `pnpm ops:calibrate [resultados.csv | --sandbox]`.
 
+## Ventas reales sin teclear (Fase 11 · etapa 1)
+
+En **Aprendizaje → Ventas reales de los lanzamientos** se elige qué lanzamientos seguir (Amazon o TikTok Shop). Cada lunes el
+sistema lee lo que vendieron (Amazon por la Sales API de SP-API, TikTok por sus liquidaciones), calcula el margen con las tarifas
+reales al precio que pagaron los compradores y deja el resultado preparado. Solo falta el **TACoS**, que pone el CEO: sin él no se
+registra nada. Si los resultados cambian, el sistema recalibra y avisa (Jarvis, la navegación y el webhook en LIVE).
+
+En la terminal: `pnpm ops:sales`.
+
 ## Uso del Gatekeeper como librería
 
 ```ts

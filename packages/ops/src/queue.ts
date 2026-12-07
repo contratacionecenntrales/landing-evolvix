@@ -1,6 +1,6 @@
-import type { BriefingSummary, OpsService, PortfolioWatchSummary, StudyPayload, StudySummary, SyncPayload, SyncSummary } from "./service.js";
+import type { BriefingSummary, LaunchSalesSummary, OpsService, PortfolioWatchSummary, StudyPayload, StudySummary, SyncPayload, SyncSummary } from "./service.js";
 
-export const JOB_NAMES = ["marketplace-sync", "daily-briefing", "market-study", "portfolio-watch"] as const;
+export const JOB_NAMES = ["marketplace-sync", "daily-briefing", "market-study", "portfolio-watch", "launch-sales"] as const;
 export type JobName = (typeof JOB_NAMES)[number];
 
 export interface JobPayloads {
@@ -8,12 +8,14 @@ export interface JobPayloads {
   "daily-briefing": { trigger: string };
   "market-study": StudyPayload;
   "portfolio-watch": { trigger: string };
+  "launch-sales": { trigger: string };
 }
 export interface JobResults {
   "marketplace-sync": SyncSummary;
   "daily-briefing": BriefingSummary;
   "market-study": StudySummary;
   "portfolio-watch": PortfolioWatchSummary;
+  "launch-sales": LaunchSalesSummary;
 }
 
 export type EnqueueResult<N extends JobName> =
@@ -34,6 +36,7 @@ export function jobHandlers(ops: OpsService): { [N in JobName]: (p: JobPayloads[
     "daily-briefing": (p) => ops.dailyBriefing(p.trigger),
     "market-study": (p) => ops.marketStudy(p),
     "portfolio-watch": (p) => ops.portfolioWatch(p.trigger),
+    "launch-sales": (p) => ops.launchSales(p.trigger),
   };
 }
 

@@ -6,6 +6,8 @@ import { launchOutcomeSchema } from "@evolvix/gatekeeper";
 import { fmt } from "@evolvix/jarvis";
 import { getMemory } from "@/lib/jarvis";
 import { getLearning, sandboxLaunchTexts } from "@/lib/learning";
+import { getQueue } from "@/lib/ops";
+import { MARKETPLACES, type MarketplaceId } from "@evolvix/gatekeeper";
 
 export type LearnState = { ok?: boolean; message?: string; error?: string; errors?: string[] } | undefined;
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -99,4 +101,59 @@ export async function revertPolicyAction(): Promise<LearnState> {
   revalidatePath("/aprendizaje");
   revalidatePath("/");
   return { ok: true, message: `Política del código ${r.version} en vigor.` };
+}
+
+// ─── F11 · ventas reales de los lanzamientos ─────────────────────────────────
+
+export async function trackLaunchAction(_: LearnState, fd: FormData): Promise<LearnState> {
+  const marketplace = String(fd.get("marketplace") ?? "") as MarketplaceId;
+  const launched = String(fd.get("launchedAt") ?? "");
+  if (!MARKETPLACES.includes(marketplace)) return { error: "Elige el marketplace." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(launched)) return { error: "Indica la fecha de lanzamiento." };
+  try {
+    const r = await getLearning().track({
+      product: String(fd.get("product") ?? ""), marketplace, launchedAt: new Date(`${launched}T00:00:00.000Z`),
+      externalId: String(fd.get("externalId") ?? ""), note: String(fd.get("note") ?? ""),
+    });
+    revalidatePath("/aprendizaje");
+    return { ok: true, message: `«${r.name}» en seguimiento (${r.externalId}). Pulsa «Leer ventas ahora» o espera a la lectura del lunes.` };
+  } catch (e) {
+    if (known(e)) return { error: message(e) };
+    throw e;
+  }
+}
+
+export async function untrackLaunchAction(trackingId: string): Promise<LearnState> {
+  await getLearning().untrack(trackingId);
+  revalidatePath("/aprendizaje");
+  return { ok: true, message: "Seguimiento detenido; sus lecturas se conservan." };
+}
+
+export async function readSalesAction(): Promise<LearnState> {
+  const r = await (await getQueue()).enqueue("launch-sales", { trigger: "manual:CEO" });
+  revalidatePath("/aprendizaje");
+  revalidatePath("/", "layout");
+  if (r.mode === "queued") return { ok: true, message: `Lectura encolada (#${r.jobId}): el worker la ejecuta en segundo plano.` };
+  const s = r.result;
+  const cal = s.calibration?.proposed ? ` · nueva propuesta ${s.calibration.proposed.version}` : "";
+  return { ok: s.status !== "FAILED", message: `${s.launches} lanzamiento(s): ${s.ready} listo(s) para tu TACoS · ${s.incomplete} incompleto(s) · ${s.failed} fallido(s)${cal}.` };
+}
+
+export async function confirmReadingAction(readingId: string, _: LearnState, fd: FormData): Promise<LearnState> {
+  const tacos = num(fd, "tacos", true);
+  if (tacos === undefined || Number.isNaN(tacos)) return { error: "El TACoS es obligatorio (publicidad / ingresos sin IVA, en %)." };
+  const extra = {
+    tacos, acos: num(fd, "acos", true), rating: num(fd, "rating"), returnRate: num(fd, "returnRate", true),
+    landedCostPerUnit: num(fd, "landedCostPerUnit"), discontinued: fd.get("discontinued") === "on" ? true : undefined,
+  };
+  if (Object.values(extra).some((v) => typeof v === "number" && Number.isNaN(v))) return { error: "Hay un número no válido." };
+  try {
+    const r = await getLearning().confirmReading(readingId, extra);
+    revalidatePath("/aprendizaje");
+    revalidatePath("/", "layout");
+    return { ok: true, message: `Resultado de «${r.name}» (${r.marketplace}) registrado desde las ventas reales. Cuenta en la próxima calibración.` };
+  } catch (e) {
+    if (known(e)) return { error: message(e) };
+    throw e;
+  }
 }

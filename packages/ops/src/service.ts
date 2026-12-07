@@ -10,6 +10,7 @@ import { OPS_POLICY, type OpsPolicy } from "./policy.js";
 import { PORTFOLIO_ALERT_KINDS, portfolioAlerts } from "./portfolio-watch.js";
 import { refreshEvaluation } from "./refresh.js";
 import type { OpsStore } from "./store.js";
+import { buildLaunchReading, type LaunchReading, type LaunchTarget } from "./sales.js";
 import { buildMarketStudy } from "./study.js";
 
 export interface OpsDeps {
@@ -26,7 +27,41 @@ export interface OpsDeps {
   jarvisPolicy?: JarvisPolicy;
   /** F8: the bulk analysis of the pipeline (implemented over Postgres by @evolvix/db). */
   portfolio?: PortfolioWatchPort;
+  /** F11: the launches the CEO follows, their readings and the learning loop (implemented by @evolvix/db). */
+  launches?: LaunchSalesPort;
 }
+
+/** F11 · persistence of the weekly sales job. */
+export interface LaunchSalesPort {
+  /** Active launches with an own external id, each with the evaluation its go decision used. */
+  targets(): Promise<LaunchTarget[]>;
+  saveReading(runId: string, reading: LaunchReading): Promise<{ id: string }>;
+  /**
+   * Calibrate when the recorded launch results changed since the last calibration (input hash). Returns null
+   * when nothing changed; `proposed` carries the version when the run left a proposal waiting for the CEO.
+   */
+  calibrateIfChanged(trigger: string): Promise<{ runId: string; status: string; proposed: { version: string; changes: number } | null } | null>;
+}
+
+export interface LaunchSalesSummary {
+  runId: string;
+  status: "SUCCEEDED" | "PARTIAL" | "FAILED";
+  launches: number;
+  ready: number;
+  incomplete: number;
+  failed: number;
+  apiCalls: number;
+  modes: string[];
+  readings: Array<{ readingId: string; trackingId: string; productId: string; marketplace: string; status: string; units: number | null; netMargin: number | null; observedDays: number; problems: string[] }>;
+  calibration: { runId: string; status: string; proposed: { version: string; changes: number } | null } | null;
+  alertsCreated: number;
+  alertsUpdated: number;
+  alertsResolved: number;
+  notified: string;
+}
+
+/** Alert kinds each job owns: a job only reconciles its own (F8, F11). */
+export const SALES_ALERT_KINDS = ["SALES_READ_FAILED"] as const;
 
 /** A new round of the whole pipeline through the bulk analysis, with the previous pipeline round to compare. */
 export interface PortfolioWatchPort {
@@ -170,8 +205,9 @@ export class OpsService {
       detected.push(...evaluationStateAlerts(current, gk));
     }
 
-    // the stress watch owns its own alerts: a sync never closes them
-    const open = (await store.openAlerts()).filter((o) => !(PORTFOLIO_ALERT_KINDS as readonly string[]).includes(o.kind));
+    // the stress watch and the sales job own their alerts: a sync never closes them
+    const foreign: readonly string[] = [...PORTFOLIO_ALERT_KINDS, ...SALES_ALERT_KINDS];
+    const open = (await store.openAlerts()).filter((o) => !foreign.includes(o.kind));
     const scope = { productIds, listingIds: syncs.filter((s) => s.observation || !s.errors.length).map((s) => s.listing.listingId) };
     const { upsert, resolve } = reconcileAlerts(open, detected, scope);
     const created: DetectedAlert[] = [];
@@ -271,6 +307,73 @@ export class OpsService {
     }
   }
 
+  /**
+   * F11 · weekly sales of the launched products: each followed launch is read through its connector (Amazon
+   * Sales API, TikTok settlements), turned into a draft launch result with the Gatekeeper's unit economics and
+   * stored for the CEO, who adds the TACoS. A failed reading raises its own stateful alert. At the end the
+   * learning loop recalibrates if the recorded results changed, and a new proposal is pushed to the CEO.
+   * It moves no product and writes no launch result by itself.
+   */
+  async launchSales(trigger: string): Promise<LaunchSalesSummary> {
+    const { store, clock } = this.deps;
+    if (!this.deps.launches) throw new Error("La lectura de ventas necesita el puerto de lanzamientos (LaunchSalesPort).");
+    const port = this.deps.launches;
+    const run = await store.startRun("LAUNCH_SALES", trigger, clock());
+    try {
+      const gateway = this.deps.gateway();
+      const targets = await port.targets();
+      const summary: LaunchSalesSummary = {
+        runId: run.id, status: "SUCCEEDED", launches: targets.length, ready: 0, incomplete: 0, failed: 0, apiCalls: 0, modes: [],
+        readings: [], calibration: null, alertsCreated: 0, alertsUpdated: 0, alertsResolved: 0, notified: "",
+      };
+      const detected: DetectedAlert[] = [];
+      // Sequential on purpose: marketplace rate limits are per seller account.
+      for (const t of targets) {
+        const now = clock();
+        const sales = await gateway.launchSales({ marketplace: t.marketplace, externalId: t.externalId, from: new Date(t.launchedAt), to: now });
+        const reading = buildLaunchReading(t, sales, now);
+        const saved = await port.saveReading(run.id, reading);
+        summary.apiCalls += reading.apiCalls;
+        if (!summary.modes.includes(reading.mode)) summary.modes.push(reading.mode);
+        if (reading.status === "READY") summary.ready++; else if (reading.status === "INCOMPLETE") summary.incomplete++; else summary.failed++;
+        summary.readings.push({ readingId: saved.id, trackingId: t.trackingId, productId: t.productId, marketplace: t.marketplace, status: reading.status,
+          units: reading.units, netMargin: reading.economics?.netMargin ?? null, observedDays: reading.observedDays, problems: reading.problems });
+        if (reading.status === "FAILED") {
+          detected.push({
+            kind: "SALES_READ_FAILED", severity: "WARNING", stateful: true, key: `SALES_READ_FAILED:${t.trackingId}`,
+            productId: t.productId, listingId: t.listingId, marketplace: t.marketplace,
+            title: `No se pudieron leer las ventas de ${t.productName} (${t.marketplace})`,
+            body: `${reading.problems.join(" ")} El resultado del lanzamiento no se actualiza hasta que la lectura funcione.`,
+            data: { trackingId: t.trackingId, readingId: saved.id, errors: reading.errors },
+          });
+        }
+      }
+      const open = (await store.openAlerts()).filter((a) => (SALES_ALERT_KINDS as readonly string[]).includes(a.kind));
+      const scope = { productIds: targets.map((t) => t.productId), listingIds: targets.flatMap((t) => (t.listingId ? [t.listingId] : [])) };
+      const { upsert, resolve } = reconcileAlerts(open, detected, scope);
+      const notify: Notification[] = [];
+      for (const a of upsert) {
+        const r = await store.upsertAlert(a, clock(), run.id);
+        if (r.created) { summary.alertsCreated++; if (this.policy.alerts.notify.includes(a.severity)) notify.push({ severity: a.severity, title: a.title, body: a.body, path: "/alertas" }); } else summary.alertsUpdated++;
+      }
+      summary.alertsResolved = await store.resolveAlerts(resolve, clock(), `ventas leídas en ${run.id}`);
+
+      summary.calibration = await port.calibrateIfChanged(`sales:${run.id}`);
+      if (summary.calibration?.proposed) {
+        const p = summary.calibration.proposed;
+        notify.push({ severity: "WARNING", title: `Calibración pendiente de tu decisión: ${p.version}`,
+          body: `Los resultados reales de los lanzamientos proponen ${p.changes} cambio(s) en la política del Gatekeeper. Nada se aplica hasta que lo aceptes.`, path: "/aprendizaje" });
+      }
+      summary.notified = (await this.deps.notifier.notify(notify)).detail;
+      if (summary.failed) summary.status = summary.ready + summary.incomplete > 0 ? "PARTIAL" : "FAILED";
+      await store.finishRun(run.id, summary.status, clock(), { ...summary });
+      return summary;
+    } catch (e) {
+      await store.finishRun(run.id, "FAILED", clock(), {}, errMsg(e));
+      throw e;
+    }
+  }
+
   /** Daily briefing: the same pure function Jarvis uses, plus the open marketplace alerts. Stored and pushed. */
   async dailyBriefing(trigger: string): Promise<BriefingSummary> {
     const { store, clock, data } = this.deps;
@@ -280,8 +383,10 @@ export class OpsService {
     try {
       const jp = this.deps.jarvisPolicy ?? JARVIS_POLICY;
       const since = new Date(now.getTime() - jp.briefing.failedRunsWindowHours * 3_600_000);
-      const [products, runs, open] = await Promise.all([data.pipeline(), data.recentRuns(since), store.openAlerts()]);
-      const briefing = buildBriefing(products, runs, now, gk, jp);
+      const [products, runs, open, learning] = await Promise.all([
+        data.pipeline(), data.recentRuns(since), store.openAlerts(), data.learningNotice ? data.learningNotice() : Promise.resolve(null),
+      ]);
+      const briefing = buildBriefing(products, runs, now, gk, jp, learning);
       const names = new Map(products.map((p) => [p.productId, p.name]));
       const alerts = open
         .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])

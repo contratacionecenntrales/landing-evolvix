@@ -13,7 +13,8 @@
     "portfolio": "tsx src/cli.ts portfolio",
     "watch": "tsx src/cli.ts watch",
     "connections": "tsx src/cli.ts connections",
-    "calibrate": "tsx src/cli.ts calibrate"
+    "calibrate": "tsx src/cli.ts calibrate",
+    "sales": "tsx src/cli.ts sales"
   },
   "dependencies": {
     "@evolvix/connectors": "workspace:*",

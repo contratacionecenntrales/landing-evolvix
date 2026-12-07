@@ -8,7 +8,9 @@ import { Table, Td, Th } from "@/components/ui/table";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { dateTime, int, MARKETPLACE_LABEL, pct } from "@/lib/format";
 import { getLearning } from "@/lib/learning";
-import { CalibrateButton, DecisionForm, ImportLaunchesForm, RecordLaunchForm, RevertButton, SandboxLaunchesButton } from "./forms";
+import { CalibrateButton, ConfirmReadingForm, DecisionForm, ImportLaunchesForm, ReadSalesButton, RecordLaunchForm, RevertButton, SandboxLaunchesButton, TrackLaunchForm, UntrackButton } from "./forms";
+import { MARKETPLACE_PROFILES } from "@evolvix/gatekeeper";
+import { OPS_POLICY } from "@evolvix/ops";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +50,8 @@ export default async function LearningPage() {
   const products = await learning.db.product.findMany({
     where: { stage: { not: "ARCHIVED" }, evaluations: { some: {} } }, select: { id: true, name: true }, orderBy: { name: "asc" },
   });
+  const tracks = await learning.salesOverview();
+  const salesMarkets = MARKETPLACES.filter((m) => ["AMAZON", "TIKTOK"].includes(MARKETPLACE_PROFILES[m].channel)).map((m) => ({ id: m, label: MARKETPLACE_LABEL[m] ?? m }));
   const latest = o.latest;
   const r = latest?.result ?? null;
   const p = r?.proposal ?? null;
@@ -77,6 +81,67 @@ export default async function LearningPage() {
             {o.active.stale && <div className="mt-1 flex items-center gap-1 text-xs text-critical"><AlertTriangle aria-hidden className="size-3.5" />{o.active.stale.reason}</div>}
           </div>
           {o.active.source === "CALIBRATED" && <div className="ml-auto"><RevertButton /></div>}
+        </CardContent>
+      </Card>
+
+
+      <Card data-testid="launch-sales">
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle>Ventas reales de los lanzamientos</CardTitle>
+            <CardDescription>
+              Cada lunes ({OPS_POLICY.schedule.launchSalesCron.split(" ").slice(0, 2).reverse().join(":").replace(/^(\d):/, "0$1:")} {OPS_POLICY.schedule.timezone}) se leen las ventas de cada lanzamiento que sigues: Amazon por la Sales API de SP-API, TikTok Shop por sus liquidaciones.
+              El margen sale de las tarifas reales al precio que pagaron los compradores; el coste aterrizado, las devoluciones y el almacenaje siguen siendo los de la evaluación (previsión).
+              El gasto en publicidad no llega todavía por API: <strong>el TACoS lo pones tú</strong> y nada se registra sin él.
+            </CardDescription>
+          </div>
+          {tracks.some((t) => t.active) && <ReadSalesButton />}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5 text-sm">
+          {tracks.length > 0 && (
+            <div className="overflow-x-auto">
+              <Table>
+                <thead><tr><Th>Lanzamiento</Th><Th>Lectura</Th><Th className="text-right">Días</Th><Th className="text-right">Unidades</Th><Th className="text-right">Precio medio</Th><Th className="text-right">Margen real</Th><Th className="text-right">ROI</Th><Th>Estado</Th></tr></thead>
+                <tbody>{tracks.map((t) => {
+                  const rd = t.latest?.reading ?? null;
+                  const status = !t.active ? "Sin seguimiento" : !rd ? "Sin leer" : t.latest!.confirmedAt ? "Registrado" : rd.status === "READY" ? "Falta tu TACoS" : rd.status === "INCOMPLETE" ? "Incompleta" : "Lectura fallida";
+                  return (
+                    <tr key={t.id} data-testid="tracking-row" data-status={rd ? (t.latest!.confirmedAt ? "CONFIRMED" : rd.status) : "NONE"} className="align-top">
+                      <Td>
+                        <div className="font-medium">{t.name}</div>
+                        <div className="text-xs text-ink-2">{MARKETPLACE_LABEL[t.marketplace] ?? t.marketplace} · <code>{t.externalId}</code> · lanzado el {t.launchedAt.toISOString().slice(0, 10)}</div>
+                        {t.confirmed && <div className="text-xs text-good-text">Último resultado registrado: lectura del {dateTime(t.confirmed.readAt)} (TACoS {t.confirmed.tacos === null ? "—" : pct(t.confirmed.tacos)})</div>}
+                      </Td>
+                      <Td className="text-xs">{t.latest ? <>{dateTime(t.latest.readAt)}<div className="text-ink-2">{rd?.source === "SP_API_SALES" ? "SP-API Sales" : rd?.source === "TIKTOK_SETTLEMENTS" ? "Liquidaciones TikTok" : "—"} · {rd?.mode}</div></> : "—"}</Td>
+                      <Td className="text-right tabular-nums">{rd ? <>{rd.observedDays}{!rd.mature && <div className="text-xs text-ink-2">madura el {rd.maturesOn}</div>}</> : "—"}</Td>
+                      <Td className="text-right tabular-nums">{rd?.units === null || !rd ? "—" : int(rd.units)}</Td>
+                      <Td className="text-right tabular-nums">{rd?.avgSellingPrice ? `${rd.avgSellingPrice.toFixed(2).replace(".", ",")} ${rd.currency}` : "—"}</Td>
+                      <Td className="text-right tabular-nums">{rd?.economics ? pct(rd.economics.netMargin) : "—"}</Td>
+                      <Td className="text-right tabular-nums">{rd?.economics ? pct(rd.economics.roi, 0) : "—"}</Td>
+                      <Td className="min-w-72">
+                        <Badge className={status === "Falta tu TACoS" ? "border-warning" : status === "Lectura fallida" ? "border-critical text-critical" : ""}>{status}</Badge>
+                        {rd && rd.problems.length > 0 && <ul className="mt-1 list-disc pl-4 text-xs text-critical">{rd.problems.map((x) => <li key={x}>{x}</li>)}</ul>}
+                        {rd && rd.notes.length > 0 && <ul className="mt-1 list-disc pl-4 text-xs text-ink-2">{rd.notes.map((x) => <li key={x}>{x}</li>)}</ul>}
+                        {rd && rd.provenance.length > 0 && (
+                          <details className="mt-1 text-xs text-ink-2"><summary className="cursor-pointer">Procedencia de cada cifra</summary>
+                            <ul className="list-disc pl-4">{rd.provenance.map((pv) => <li key={pv.field}>{pv.field}: {pv.source}{pv.estimated ? " · estimado" : " · real"}</li>)}</ul>
+                          </details>
+                        )}
+                        {t.active && t.awaitingTacos && <div className="mt-2"><ConfirmReadingForm readingId={t.latest!.id} defaultTacos={t.confirmed?.tacos ?? null} /></div>}
+                        {t.active && <div className="mt-2"><UntrackButton trackingId={t.id} /></div>}
+                      </Td>
+                    </tr>
+                  );
+                })}</tbody>
+              </Table>
+            </div>
+          )}
+          {products.length ? (
+            <div className="flex flex-col gap-2">
+              <div className="text-xs font-semibold uppercase tracking-wide text-ink-2">Seguir un lanzamiento</div>
+              <TrackLaunchForm products={products} marketplaces={salesMarkets} />
+            </div>
+          ) : <p className="text-xs text-ink-2">No hay productos evaluados en el pipeline.</p>}
         </CardContent>
       </Card>
 

@@ -7,7 +7,7 @@ import { HttpError, type Clock } from "./http.js";
 import { MARKETPLACES_POLICY, type MarketplacesPolicy } from "./policy.js";
 import type { TikTokOrderStatement, TikTokShopClient } from "./tiktok/client.js";
 import { settlementSample, tiktokObservation, tiktokSettlementQuote } from "./tiktok/map.js";
-import type { AmazonMarketView, ConnectorChannel, ConnectorMode, FeeQuote, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
+import type { AmazonMarketView, ConnectorChannel, ConnectorMode, FeeQuote, LaunchSales, LaunchSalesRef, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
 import type { WalmartClient } from "./walmart/client.js";
 import { walmartObservation } from "./walmart/map.js";
 
@@ -153,6 +153,109 @@ export class MarketplaceGateway {
       if (!observation) errors.push({ step: "search", message: `el artículo ${listing.externalId} no aparece en la búsqueda de Walmart` });
     } catch (e) { errors.push({ step: "search", message: msg(e) }); }
     return { listing, mode, observation, fees: rateCardQuote(listing, mode), errors, calls: client.calls - before };
+  }
+
+  /**
+   * F11 · sales of a launched product over [from, to): Amazon through the Sales API (units, orders, sales) and
+   * the fee estimate at the real average price; TikTok Shop through its settled orders (units, revenue,
+   * effective commission, FBT and affiliate costs). Walmart has no sales connector yet. Nothing is estimated
+   * here: a figure the API does not give stays null and the error says why.
+   */
+  async launchSales(ref: LaunchSalesRef): Promise<LaunchSales> {
+    const profile = MARKETPLACE_PROFILES[ref.marketplace];
+    const maxFrom = ref.to.getTime() - this.policy.sales.maxWindowDays * 86_400_000;
+    const from = new Date(Math.max(ref.from.getTime(), maxFrom));
+    const base: LaunchSales = {
+      marketplace: ref.marketplace, externalId: ref.externalId, mode: "UNCONFIGURED", source: null,
+      from: from.toISOString(), to: ref.to.toISOString(), units: null, orders: null, grossRevenue: null,
+      currency: profile.currency, fees: null, affiliateCost: null, truncated: false, errors: [], calls: 0,
+    };
+    if (from.getTime() >= ref.to.getTime()) return { ...base, errors: [{ step: "window", message: "la fecha de lanzamiento es posterior a la lectura" }] };
+
+    if (profile.channel === "AMAZON") {
+      const mp = amazonMarketplace(ref.marketplace);
+      const conn = this.connectors.amazon[mp.region];
+      if (!conn) return { ...base, errors: [{ step: "config", message: this.connectors.unconfigured[`AMAZON_${mp.region}`] ?? "conector sin credenciales" }] };
+      const out: LaunchSales = { ...base, mode: conn.mode, source: "SP_API_SALES", calls: 1 };
+      try {
+        const m = await conn.client.getOrderMetrics(ref.externalId, mp.id, from, ref.to);
+        out.units = m.unitCount;
+        out.orders = m.orderCount;
+        out.grossRevenue = Number(m.totalSales.amount);
+        out.currency = m.totalSales.currencyCode || mp.currency;
+      } catch (e) {
+        out.errors.push({ step: "sales", message: msg(e) });
+        return out;
+      }
+      if (out.units && out.grossRevenue) {
+        // fees as the marketplace computes them at the price buyers really paid (2 decimals, like any price)
+        const price = Math.round((out.grossRevenue / out.units) * 100) / 100;
+        out.calls++;
+        out.fees = await conn.client.getMyFeesEstimateForAsin(ref.externalId, mp.id, { CurrencyCode: mp.currency, Amount: price }, { fba: true, identifier: `sales-${ref.externalId}` })
+          .then((r) => amazonFeeQuote(ref.marketplace, ref.externalId, price, mp.currency, r, conn.mode))
+          .catch((e): FeeQuote | null => { out.errors.push({ step: "fees", message: msg(e) }); return null; });
+      }
+      return out;
+    }
+
+    if (profile.channel === "TIKTOK") {
+      const conn = this.connectors.tiktok;
+      if (!conn) return { ...base, errors: [{ step: "config", message: this.connectors.unconfigured.TIKTOK ?? "conector sin credenciales" }] };
+      const { client, mode } = conn;
+      const before = client.calls;
+      const out: LaunchSales = { ...base, mode, source: "TIKTOK_SETTLEMENTS" };
+      try {
+        const { orders, truncated } = await this.settledOrders(client, from, ref.to);
+        const sample = settlementSample(ref.externalId, orders);
+        out.truncated = truncated;
+        out.units = sample.units;
+        out.orders = sample.orders;
+        out.grossRevenue = sample.revenue;
+        out.affiliateCost = sample.affiliate;
+        out.currency = orders[0]?.currency ?? profile.currency;
+        if (sample.units > 0 && sample.revenue > 0) {
+          const price = Math.round((sample.revenue / sample.units) * 100) / 100;
+          out.fees = tiktokSettlementQuote(ref.marketplace, ref.externalId, price, profile.currency, sample, ref.to.toISOString().slice(0, 10), mode);
+        }
+      } catch (e) { out.errors.push({ step: "settlements", message: msg(e) }); }
+      out.calls = client.calls - before;
+      return out;
+    }
+
+    return { ...base, mode: this.connectors.walmart?.mode ?? "UNCONFIGURED",
+      errors: [{ step: "sales", message: "Walmart: la lectura de ventas no está conectada todavía; registra el resultado a mano" }] };
+  }
+
+  /** Every settled order of the window, walking the pages up to the policy caps. */
+  private async settledOrders(client: TikTokShopClient, from: Date, to: Date): Promise<{ orders: TikTokOrderStatement[]; truncated: boolean }> {
+    const caps = this.policy.sales.tiktok;
+    const fromUnix = Math.floor(from.getTime() / 1000);
+    const toUnix = Math.floor(to.getTime() / 1000);
+    let truncated = false;
+    const statements: string[] = [];
+    let token: string | undefined;
+    for (let page = 0; ; page++) {
+      if (page >= caps.maxStatementPages) { truncated = true; break; }
+      const r = await client.statementsPage(fromUnix, toUnix, token);
+      for (const st of r.statements) if (!statements.includes(st.id)) statements.push(st.id);
+      if (!r.nextPageToken) break;
+      token = r.nextPageToken;
+    }
+    const orderIds: string[] = [];
+    for (const id of statements) {
+      let t: string | undefined;
+      for (let page = 0; ; page++) {
+        if (page >= caps.maxStatementOrderPages) { truncated = true; break; }
+        const r = await client.statementOrderIdsPage(id, t);
+        for (const o of r.orderIds) if (!orderIds.includes(o)) orderIds.push(o);
+        if (!r.nextPageToken) break;
+        t = r.nextPageToken;
+      }
+    }
+    if (orderIds.length > caps.maxOrders) truncated = true;
+    const orders: TikTokOrderStatement[] = [];
+    for (const id of orderIds.slice(0, caps.maxOrders)) orders.push(await client.orderStatement(id));
+    return { orders, truncated };
   }
 
   /** Settled orders of the window, fetched once per gateway (shared by every TikTok listing of a run). */

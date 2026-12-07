@@ -11,6 +11,11 @@ export function getLearning(): LearningRuntime {
   return rt;
 }
 
+/** F11: what the learning loop waits on from the CEO (navigation badge). Never breaks the layout. */
+export async function learningNotice() {
+  try { return await getLearning().notice(); } catch { return null; }
+}
+
 /** The Gatekeeper policy in force (code policy or the calibrated version the CEO accepted). */
 export async function activePolicy() {
   return (await activeGatekeeperPolicy()).policy;

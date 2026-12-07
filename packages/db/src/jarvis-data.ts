@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { keywordInsightsFromRows, type AgentContext } from "@evolvix/agents";
 import type { CandidateInput, GatekeeperResult, MarketplaceId } from "@evolvix/gatekeeper";
-import { summarizeEvaluation, type DecisionType, type JarvisData, type PipelineProduct, type RecentRun, type MarketAlert } from "@evolvix/jarvis";
+import { summarizeEvaluation, type DecisionType, type JarvisData, type PipelineProduct, type RecentRun, type MarketAlert, type LearningNotice } from "@evolvix/jarvis";
 import type { DatasetsRepo } from "./datasets.js";
 import type { ActiveRows, ImportsRepo } from "./imports.js";
 
@@ -79,6 +79,12 @@ export class JarvisDataRepo implements JarvisData {
       productName: r.product?.name ?? null, error: r.error,
       recommendation: ((r.output as { recommendation?: string } | null)?.recommendation) ?? null,
     }));
+  }
+
+  /** F11: what the learning loop waits on from the CEO. */
+  async learningNotice(): Promise<LearningNotice> {
+    const { createLearningRuntime } = await import("./learning.js");
+    return createLearningRuntime({ db: this.db }).notice();
   }
 
   async marketAlerts(): Promise<MarketAlert[]> {

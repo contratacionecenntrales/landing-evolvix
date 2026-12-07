@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Bell, Bot, Cable, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap } from "lucide-react";
 import { alertCounts } from "@/lib/ops";
+import { learningNotice } from "@/lib/learning";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -29,7 +30,8 @@ const NAV = [
 export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const counts = await alertCounts();
+  const [counts, learning] = await Promise.all([alertCounts(), learningNotice()]);
+  const learningPending = (learning?.pendingCalibration ? 1 : 0) + (learning?.awaitingTacos.length ?? 0);
   const mode = process.env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX";
   return (
     <html lang="es">
@@ -52,6 +54,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                       title={`${counts.open} nuevas · ${counts.critical} críticas`}
                     >
                       {counts.open + counts.acknowledged}
+                    </span>
+                  ) : null}
+                  {href === "/aprendizaje" && learningPending > 0 ? (
+                    <span
+                      data-testid="learning-badge"
+                      className={`ml-auto rounded-full px-1.5 text-xs font-semibold ${learning?.pendingCalibration ? "bg-warning text-ink" : "bg-surface-2 text-ink"}`}
+                      title={[learning?.pendingCalibration ? `calibración ${learning.pendingCalibration.version} pendiente de tu decisión` : "", learning?.awaitingTacos.length ? `${learning.awaitingTacos.length} lanzamiento(s) esperan tu TACoS` : ""].filter(Boolean).join(" · ")}
+                    >
+                      {learningPending}
                     </span>
                   ) : null}
                 </Link>

@@ -152,12 +152,13 @@ export const dailyBriefing = tool({
   input: z.object({}),
   async run(_i, env) {
     const since = new Date(env.asOf.getTime() - env.policy.briefing.failedRunsWindowHours * 3_600_000);
-    const [products, runs, market] = await Promise.all([
+    const [products, runs, market, learning] = await Promise.all([
       env.data.pipeline(), env.data.recentRuns(since), env.data.marketAlerts ? env.data.marketAlerts() : Promise.resolve([]),
+      env.data.learningNotice ? env.data.learningNotice() : Promise.resolve(null),
     ]);
     const rank = { CRITICAL: 0, WARNING: 1, INFO: 2 } as const;
     const marketAlerts = [...market].sort((a, b) => rank[a.severity] - rank[b.severity] || b.lastSeenAt.localeCompare(a.lastSeenAt)).slice(0, 10);
-    return { ...buildBriefing(products, runs, env.asOf, env.gatekeeper, env.policy), marketAlerts };
+    return { ...buildBriefing(products, runs, env.asOf, env.gatekeeper, env.policy, learning), marketAlerts };
   },
 });
 

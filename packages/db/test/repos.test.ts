@@ -568,4 +568,52 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       await db!.policyActivation.deleteMany({ where: { id: { notIn: before.map((b) => b.id) } } });
     }
   }, 30_000);
+
+  it("F11: ventas reales sin teclear (seguimiento, lectura semanal, TACoS del CEO, resultado y calibración si cambia)", async () => {
+    const at = new Date("2026-12-07T12:00:00.000Z");
+    const env = { EVOLVIX_MODE: "SANDBOX" };
+    const rt = createLearningRuntime({ db: db!, env, clock: () => at });
+    const product = await db!.product.findFirst({ where: { projectId, evaluations: { some: {} } }, select: { id: true, name: true } });
+    const before = await db!.policyActivation.findMany({ select: { id: true } });
+    let trackingId = "";
+    try {
+      await expect(rt.track({ product: product!.id, marketplace: "WALMART_US", launchedAt: new Date("2026-09-01") })).rejects.toThrow(/solo existe para Amazon y TikTok/);
+      await expect(rt.track({ product: product!.id, marketplace: "AMAZON_US", launchedAt: new Date("2027-01-01") })).rejects.toThrow(/futura/);
+      const t = await rt.track({ product: product!.id, marketplace: "AMAZON_US", launchedAt: new Date("2026-09-01T00:00:00.000Z"), externalId: "B0C7K2M4QX" });
+      trackingId = t.id;
+
+      const ops = createOpsRuntime({ db: db!, env, clock: () => at });
+      const s = await ops.ops.launchSales("test");
+      const mine = s.readings.find((r) => r.trackingId === trackingId)!;
+      expect(mine).toMatchObject({ status: "READY", units: 1164, observedDays: 97 });
+      const run = await db!.opsRun.findUnique({ where: { id: s.runId } });
+      expect(run).toMatchObject({ kind: "LAUNCH_SALES" });
+      const reading = await db!.salesReading.findUnique({ where: { id: mine.readingId } });
+      expect(reading).toMatchObject({ status: "READY", mode: "SANDBOX", source: "SP_API_SALES", avgSellingPrice: 22.49, opsRunId: s.runId, confirmedAt: null });
+
+      // the CEO is reminded (Jarvis's data port) until the TACoS arrives
+      const repos2 = createRepos(db!);
+      expect((await repos2.jarvisData.learningNotice()).awaitingTacos.map((x) => x.readingId)).toContain(mine.readingId);
+      await expect(rt.confirmReading(mine.readingId, { tacos: -0.1 })).rejects.toThrow(/no válidos/);
+      const c = await rt.confirmReading(mine.readingId, { tacos: 0.11, rating: 4.5 });
+      const outcome = await db!.launchOutcome.findUnique({ where: { id: c.outcomeId } });
+      expect(outcome).toMatchObject({ source: "SALES_API", productId: product!.id, unitsSold: 1164, avgSellingPrice: 22.49, tacos: 0.11, rating: 4.5, observedDays: 97, landedCostPerUnit: null });
+      expect(outcome!.netMargin).toBeCloseTo(reading!.netMargin!, 10);
+      await expect(rt.confirmReading(mine.readingId, { tacos: 0.11 })).rejects.toThrow(/ya está confirmada/);
+      expect((await repos2.jarvisData.learningNotice()).awaitingTacos.map((x) => x.readingId)).not.toContain(mine.readingId);
+
+      // the confirmed result changed the launches → the next run recalibrates; with nothing new it does not
+      await db!.policyActivation.create({ data: { version: "evolvix-2026.12", baseVersion: "evolvix-2026.12", policy: {}, note: "test: política del código", activatedAt: new Date(at.getTime() - 1000) } });
+      const s2 = await ops.ops.launchSales("test");
+      expect(s2.calibration).not.toBeNull();
+      const s3 = await ops.ops.launchSales("test");
+      expect(s3.calibration).toBeNull();
+      const ov = await rt.salesOverview();
+      const row = ov.find((x) => x.id === trackingId)!;
+      expect(row).toMatchObject({ awaitingTacos: true, confirmed: { id: mine.readingId, tacos: 0.11 } });
+    } finally {
+      if (trackingId) await db!.launchTracking.delete({ where: { id: trackingId } });
+      await db!.policyActivation.deleteMany({ where: { id: { notIn: before.map((b) => b.id) } } });
+    }
+  }, 30_000);
 });

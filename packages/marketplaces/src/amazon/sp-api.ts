@@ -53,6 +53,19 @@ export interface FeesEstimateResult {
   Error?: { Type: string; Code: string; Message: string } | null;
 }
 
+/** Sales API v1 getOrderMetrics, one interval (granularity Total). Amounts come as decimal strings. */
+export interface OrderMetricsInterval {
+  interval: string;
+  unitCount: number;
+  orderItemCount: number;
+  orderCount: number;
+  averageUnitPrice: { amount: string | number; currencyCode: string };
+  totalSales: { amount: string | number; currencyCode: string };
+}
+
+/** ISO 8601 without milliseconds, as the Sales API documents its intervals. */
+const isoSecond = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+
 interface SpApiErrorBody { errors?: Array<{ code: string; message: string }> }
 
 /**
@@ -61,6 +74,7 @@ interface SpApiErrorBody { errors?: Array<{ code: string; message: string }> }
  *  - Catalog Items 2022-04-01 getCatalogItem / searchCatalogItems → title, brand, sales ranks, images
  *  - Product Pricing v0 getItemOffers → Buy Box, lowest price, offer count, Amazon Retail
  *  - Product Fees v0 getMyFeesEstimateForASIN → real referral + FBA fees at our price
+ *  - Sales v1 getOrderMetrics → units, orders and sales of our ASIN over an interval (F11: launch results)
  */
 export class SpApiClient {
   calls = 0;
@@ -113,6 +127,19 @@ export class SpApiClient {
       throw new HttpError("SP-API", res.status, result.Error?.Code ?? result.Status, result.Error?.Message ?? "fees estimate failed");
     }
     return result;
+  }
+
+  /**
+   * Sales API v1 getOrderMetrics for one ASIN over [from, to), granularity Total: the seller's own orders
+   * (units, orders, total sales in the marketplace currency; EU/UK sales include VAT, as the buyer paid).
+   */
+  async getOrderMetrics(asin: string, marketplaceId: string, from: Date, to: Date): Promise<OrderMetricsInterval> {
+    const res = await this.request("GET", `/sales/v1/orderMetrics${query({
+      marketplaceIds: marketplaceId, interval: `${isoSecond(from)}--${isoSecond(to)}`, granularity: "Total", asin,
+    })}`);
+    const row = parseJson<{ payload?: OrderMetricsInterval[] }>("SP-API", res).payload?.[0];
+    if (!row) throw new HttpError("SP-API", res.status, "EMPTY", `getOrderMetrics sin intervalo para ${asin}`);
+    return row;
   }
 
   private async request(method: "GET" | "POST", pathAndQuery: string, body?: string): Promise<HttpResponse> {

@@ -153,6 +153,7 @@ enum OpsJobKind {
   DAILY_BRIEFING
   MARKET_STUDY
   PORTFOLIO_WATCH
+  LAUNCH_SALES
 }
 
 enum OpsRunStatus {
@@ -207,6 +208,7 @@ model Product {
   datasets       ProductDataset[]
   alerts         Alert[]
   launches       LaunchOutcome[]
+  launchTracks   LaunchTracking[]
   marketStudies  MarketStudy[]
   project        ResearchProject?        @relation(fields: [projectId], references: [id])
 
@@ -608,6 +610,7 @@ model OpsRun {
   alerts    Alert[]
   briefings BriefingRecord[]
   studies   MarketStudy[]
+  readings  SalesReading[]
 
   @@index([kind, startedAt])
 }
@@ -962,7 +965,7 @@ model ConnectionCheck {
 /// F10·E2 · Real result of a launched product in one marketplace, against what the Gatekeeper predicted.
 /// One row per (candidate, marketplace); recording newer figures replaces the old ones (updatedAt).
 model LaunchOutcome {
-  id                String    @id @default(cuid())
+  id                String   @id @default(cuid())
   productId         String?
   /// Evaluation the go decision was based on (latest evaluation on or before the launch date).
   evaluationId      String?
@@ -981,15 +984,15 @@ model LaunchOutcome {
   rating            Float?
   returnRate        Float?
   landedCostPerUnit Float?
-  discontinued      Boolean   @default(false)
+  discontinued      Boolean  @default(false)
   /// Snapshot of the CandidateInput the decision used (the calibration re-scores it).
   input             Json
   /// Policy version of that evaluation (audit).
   policyVersion     String?
   /// MANUAL · CSV · SANDBOX
   source            String
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
@@ -1037,4 +1040,59 @@ model PolicyActivation {
   calibrationRun CalibrationRun? @relation(fields: [calibrationRunId], references: [id], onDelete: SetNull)
 
   @@index([activatedAt])
+}
+
+/// F11·E1 · A launched product × marketplace the CEO follows: the weekly job reads its sales through the connectors.
+model LaunchTracking {
+  id          String      @id @default(cuid())
+  productId   String
+  marketplace Marketplace
+  /// Own ASIN / own TikTok product id (copied from the listing when the tracking starts; editable).
+  externalId  String
+  launchedAt  DateTime
+  active      Boolean     @default(true)
+  note        String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  product  Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  readings SalesReading[]
+
+  @@unique([productId, marketplace])
+}
+
+/// F11·E1 · One weekly reading of a followed launch: real sales, real fees at the real price, margin with the
+/// Gatekeeper's unit economics and the draft launch result. READY · INCOMPLETE · FAILED; `confirmedAt` + the
+/// CEO's TACoS turn it into the LaunchOutcome (`outcomeId`).
+model SalesReading {
+  id              String    @id @default(cuid())
+  trackingId      String
+  opsRunId        String?
+  readAt          DateTime
+  status          String
+  mode            String
+  source          String?
+  periodFrom      DateTime
+  periodTo        DateTime
+  observedDays    Int
+  mature          Boolean
+  units           Float?
+  orders          Float?
+  grossRevenue    Float?
+  currency        String
+  avgSellingPrice Float?
+  netMargin       Float?
+  roi             Float?
+  evaluationId    String?
+  /// The full LaunchReading (economics, provenance, problems, notes, draft).
+  payload         Json
+  confirmedAt     DateTime?
+  tacos           Float?
+  outcomeId       String?
+  createdAt       DateTime  @default(now())
+
+  tracking LaunchTracking @relation(fields: [trackingId], references: [id], onDelete: Cascade)
+  opsRun   OpsRun?        @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([trackingId, readAt])
 }

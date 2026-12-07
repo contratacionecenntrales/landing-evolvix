@@ -309,6 +309,24 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.locator('[data-testid="policy-in-force"]').filter({ hasNotText: "-cal." }).waitFor({ timeout: 30000 });
   console.log("revert: policy", await page.getByTestId("active-version").innerText());
 
+  // Phase 11 · stage 1: real sales of the followed launches (read now → drafts → the CEO's TACoS → launch result)
+  await page.goto(BASE + "/aprendizaje");
+  const badge = async () => ((await page.getByTestId("learning-badge").count()) ? await page.getByTestId("learning-badge").innerText() : "0");
+  await page.locator('[data-testid="read-sales"] button').click();
+  await page.locator('[data-testid="read-sales-result"] [role="status"]').waitFor({ timeout: 60000 });
+  console.log("read sales:", await page.locator('[data-testid="read-sales-result"] [role="status"]').innerText());
+  await page.reload();
+  const rowsBy = async (st) => page.locator(`[data-testid="tracking-row"][data-status="${st}"]`).count();
+  const confirmedBefore = await rowsBy("CONFIRMED");
+  console.log("sales rows:", await page.getByTestId("tracking-row").count(), "| awaiting TACoS", await rowsBy("READY"), "| learning badge", await badge());
+  const ready = page.locator('[data-testid="tracking-row"][data-status="READY"]').first();
+  await ready.locator('input[name="tacos"]').fill("11");
+  await ready.locator('input[name="rating"]').fill("4,5");
+  await ready.locator('[data-testid="confirm-reading"] button[type="submit"]').click();
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid="tracking-row"][data-status="CONFIRMED"]').length > n, confirmedBefore, { timeout: 30000 });
+  console.log("confirmed: rows", await rowsBy("CONFIRMED"), "| awaiting TACoS", await rowsBy("READY"), "| learning badge", await badge());
+  await page.getByTestId("launch-sales").screenshot({ path: OUT + "26-ventas-reales.png" });
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

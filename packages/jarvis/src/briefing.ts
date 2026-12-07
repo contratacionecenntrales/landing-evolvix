@@ -1,6 +1,6 @@
 import type { DepartmentAgent } from "@evolvix/agents";
 import { DEFAULT_POLICY, type GatekeeperPolicy } from "@evolvix/gatekeeper";
-import type { PipelineProduct, PipelineStage, RecentRun } from "./data.js";
+import type { LearningNotice, PipelineProduct, PipelineStage, RecentRun } from "./data.js";
 import { isoDate, num, pct } from "./format.js";
 import { JARVIS_POLICY, type JarvisPolicy } from "./policy.js";
 
@@ -48,7 +48,7 @@ export function awaitsDecision(p: PipelineProduct): boolean {
  */
 export function buildBriefing(
   products: PipelineProduct[], runs: RecentRun[], asOf: Date,
-  gk: GatekeeperPolicy = DEFAULT_POLICY, policy: JarvisPolicy = JARVIS_POLICY,
+  gk: GatekeeperPolicy = DEFAULT_POLICY, policy: JarvisPolicy = JARVIS_POLICY, learning: LearningNotice | null = null,
 ): Briefing {
   const b = policy.briefing;
   const active = products.filter((p) => !CLOSED.includes(p.stage));
@@ -101,6 +101,16 @@ export function buildBriefing(
   alerts.sort((x, y) => rank[x.severity] - rank[y.severity]);
 
   const nextSteps: NextStep[] = [];
+  // F11: the learning loop waits on the CEO — a calibration to accept or reject, launch readings without TACoS
+  const cal = learning?.pendingCalibration;
+  if (cal) {
+    nextSteps.push({ owner: "CEO", severity: "WARN", title: `Decidir la calibración ${cal.version}`,
+      detail: `Los resultados reales de los lanzamientos proponen ${cal.changes} cambio(s) en la política del Gatekeeper. Nada se aplica hasta que la aceptes en Aprendizaje.` });
+  }
+  for (const r of learning?.awaitingTacos ?? []) {
+    nextSteps.push({ owner: "CEO", severity: "INFO", productId: r.productId, title: `Confirmar el TACoS de ${r.name} (${r.marketplace})`,
+      detail: `Ventas leídas el ${isoDate(new Date(r.readAt))}: falta el gasto en publicidad para registrar el resultado del lanzamiento.` });
+  }
   for (const p of awaiting) {
     const l = p.latest!;
     nextSteps.push({ owner: "CEO", severity: "WARN", productId: p.productId, evaluationId: l.evaluationId, title: `Decidir sobre ${p.name}`, detail: `${l.verdict} con ${num(l.totalScore, 1)}/100. ${l.verdictReasons[0] ?? ""}`.trim() });

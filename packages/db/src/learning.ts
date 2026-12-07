@@ -4,6 +4,8 @@ import {
   assertValidPolicy, calibratePolicy, CALIBRATION_POLICY, DEFAULT_POLICY, launchOutcomeSchema, shadowEvaluate,
   type CalibrationResult, type CandidateInput, type GatekeeperPolicy, type LaunchOutcome, type LaunchRecord,
 } from "@evolvix/gatekeeper";
+import { completeLaunchOutcome, type LaunchReading, type LaunchSalesPort, type LaunchTarget } from "@evolvix/ops";
+import { MARKETPLACE_PROFILES, type MarketplaceId } from "@evolvix/gatekeeper";
 import { getPrisma } from "./client.js";
 
 type Env = Record<string, string | undefined>;
@@ -48,6 +50,22 @@ export interface RecordLaunchInput {
 }
 
 export class LaunchNotRecordedError extends Error {}
+
+/** What the CEO adds to a sales reading: the TACoS (no connector gives it yet) and, optionally, the rest. */
+export interface ReadingConfirmation {
+  tacos: number;
+  acos?: number;
+  rating?: number;
+  returnRate?: number;
+  landedCostPerUnit?: number;
+  discontinued?: boolean;
+}
+
+/** F11 · the reminders of the learning loop (Jarvis's briefing, navigation badge). */
+export interface LearningNotice {
+  pendingCalibration: { runId: string; version: string; changes: number; createdAt: string } | null;
+  awaitingTacos: Array<{ readingId: string; trackingId: string; productId: string; name: string; marketplace: string; readAt: string }>;
+}
 
 /**
  * Composition root of the learning loop (F10·E2): launch results, calibration runs (pure engine), shadow run of
@@ -228,6 +246,125 @@ export function createLearningRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     };
   }
 
-  return { db, record, importCsv, loadSandbox, records, calibrate, decide, revert, overview, active: () => activeGatekeeperPolicy(db) };
+  // ─── F11 · sales of the launched products ──────────────────────────────────
+
+  /** Follow a launch: the weekly job reads its sales. Amazon and TikTok Shop only (Walmart has no sales connector yet). */
+  async function track(input: { product: string; marketplace: MarketplaceId; launchedAt: Date; externalId?: string; note?: string }) {
+    const product = await resolveProduct(input.product.trim());
+    const channel = MARKETPLACE_PROFILES[input.marketplace]?.channel;
+    if (channel !== "AMAZON" && channel !== "TIKTOK") throw new LaunchNotRecordedError(`${input.marketplace}: la lectura de ventas solo existe para Amazon y TikTok Shop; registra el resultado a mano.`);
+    if (Number.isNaN(input.launchedAt.getTime()) || input.launchedAt.getTime() > clock().getTime()) throw new LaunchNotRecordedError("La fecha de lanzamiento no es válida o es futura.");
+    const listing = await db.marketListing.findFirst({ where: { productId: product.id, marketplace: input.marketplace }, select: { externalId: true } });
+    const externalId = input.externalId?.trim() || listing?.externalId?.trim();
+    if (!externalId) throw new LaunchNotRecordedError(`«${product.name}» no tiene ${channel === "AMAZON" ? "ASIN" : "id de producto de TikTok"} en ${input.marketplace}: indícalo.`);
+    const row = { externalId, launchedAt: input.launchedAt, active: true, note: input.note?.trim() || null };
+    const t = await db.launchTracking.upsert({
+      where: { productId_marketplace: { productId: product.id, marketplace: input.marketplace } },
+      create: { productId: product.id, marketplace: input.marketplace, ...row }, update: row, select: { id: true },
+    });
+    return { id: t.id, productId: product.id, name: product.name, externalId };
+  }
+
+  async function untrack(trackingId: string) {
+    await db.launchTracking.update({ where: { id: trackingId }, data: { active: false } });
+  }
+
+  async function launchTargets(): Promise<LaunchTarget[]> {
+    const rows = await db.launchTracking.findMany({ where: { active: true }, orderBy: [{ launchedAt: "asc" }, { id: "asc" }], include: { product: { select: { name: true } } } });
+    const out: LaunchTarget[] = [];
+    for (const t of rows) {
+      const ev = await decisionEvaluation(t.productId, t.launchedAt);
+      const listing = await db.marketListing.findFirst({ where: { productId: t.productId, marketplace: t.marketplace }, select: { id: true } });
+      out.push({
+        trackingId: t.id, productId: t.productId, productName: t.product.name, marketplace: t.marketplace as MarketplaceId, externalId: t.externalId,
+        launchedAt: t.launchedAt.toISOString(), listingId: listing?.id ?? null,
+        evaluation: ev ? { evaluationId: ev.id, input: ev.input as unknown as CandidateInput, policyVersion: ev.policyVersion } : null,
+      });
+    }
+    return out;
+  }
+
+  async function saveReading(runId: string | null, r: LaunchReading) {
+    return db.salesReading.create({
+      data: {
+        trackingId: r.trackingId, opsRunId: runId, readAt: new Date(r.readAt), status: r.status, mode: r.mode, source: r.source,
+        periodFrom: new Date(r.from), periodTo: new Date(r.to), observedDays: r.observedDays, mature: r.mature,
+        units: r.units, orders: r.orders, grossRevenue: r.grossRevenue, currency: r.currency, avgSellingPrice: r.avgSellingPrice,
+        netMargin: r.economics?.netMargin ?? null, roi: r.economics?.roi ?? null, evaluationId: r.evaluationId, payload: json(r),
+      },
+      select: { id: true },
+    });
+  }
+
+  /**
+   * The CEO completes a READY reading with the TACoS: it becomes the launch result (source SALES_API) compared
+   * with the evaluation the reading used. Confirming a newer reading replaces the result of the same launch.
+   */
+  async function confirmReading(readingId: string, extra: ReadingConfirmation) {
+    const row = await db.salesReading.findUnique({ where: { id: readingId }, include: { tracking: { include: { product: { select: { id: true, name: true } } } } } });
+    if (!row) throw new LaunchNotRecordedError(`Lectura ${readingId} no encontrada.`);
+    const reading = row.payload as unknown as LaunchReading;
+    if (row.status !== "READY" || !reading.draft) throw new LaunchNotRecordedError(`La lectura no está lista (${row.status}): ${reading.problems.join(" ") || "sin borrador"}`);
+    if (row.confirmedAt) throw new LaunchNotRecordedError("Esta lectura ya está confirmada.");
+    if (!row.evaluationId) throw new LaunchNotRecordedError("La lectura no tiene evaluación con la que comparar.");
+    const ev = await db.gatekeeperEvaluation.findUnique({ where: { id: row.evaluationId }, select: { id: true, input: true, policyVersion: true } });
+    if (!ev) throw new LaunchNotRecordedError(`La evaluación ${row.evaluationId} ya no existe.`);
+    let outcome: LaunchOutcome;
+    try { outcome = completeLaunchOutcome(reading.draft, extra); } catch (e) {
+      throw new LaunchNotRecordedError(`Valores no válidos: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    const p = row.tracking.product;
+    const saved = await upsert({ productId: p.id, evaluationId: ev.id, candidateId: p.id, name: p.name, input: ev.input as unknown as CandidateInput, policyVersion: ev.policyVersion, outcome, source: "SALES_API" });
+    await db.salesReading.update({ where: { id: readingId }, data: { confirmedAt: clock(), tacos: outcome.tacos, outcomeId: saved.id } });
+    return { outcomeId: saved.id, productId: p.id, name: p.name, marketplace: outcome.marketplace };
+  }
+
+  /** Calibrate only when the recorded launch results changed since the latest calibration (same input hash → nothing to do). */
+  async function calibrateIfChanged(trigger: string) {
+    const recs = await records();
+    if (!recs.length) return null;
+    const active = await activeGatekeeperPolicy(db);
+    const probe = calibratePolicy(recs, { evaluatedAt: clock(), basePolicy: active.policy });
+    const last = await db.calibrationRun.findFirst({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { inputHash: true } });
+    if (last?.inputHash === probe.inputHash) return null;
+    const r = await calibrate(trigger);
+    return { runId: r.runId, status: r.status, proposed: r.result.proposal ? { version: r.result.proposal.version, changes: r.result.proposal.changes.length } : null };
+  }
+
+  const salesPort: LaunchSalesPort = { targets: launchTargets, saveReading: (runId, r) => saveReading(runId, r), calibrateIfChanged };
+
+  /** Followed launches with their latest reading and the latest confirmed one. */
+  async function salesOverview() {
+    const rows = await db.launchTracking.findMany({
+      orderBy: [{ active: "desc" }, { launchedAt: "desc" }, { id: "asc" }],
+      include: { product: { select: { name: true } }, readings: { orderBy: [{ readAt: "desc" }, { id: "desc" }], take: 12 } },
+    });
+    return rows.map((t) => {
+      const latest = t.readings[0] ?? null;
+      const confirmed = t.readings.find((r) => r.confirmedAt) ?? null;
+      return {
+        id: t.id, productId: t.productId, name: t.product.name, marketplace: t.marketplace, externalId: t.externalId, launchedAt: t.launchedAt, active: t.active,
+        latest: latest ? { ...latest, reading: latest.payload as unknown as LaunchReading } : null,
+        confirmed: confirmed ? { id: confirmed.id, readAt: confirmed.readAt, tacos: confirmed.tacos, observedDays: confirmed.observedDays } : null,
+        awaitingTacos: Boolean(latest && latest.status === "READY" && !latest.confirmedAt),
+      };
+    });
+  }
+
+  async function notice(): Promise<LearningNotice> {
+    const [run, tracks] = await Promise.all([
+      db.calibrationRun.findFirst({ where: { status: "PROPOSED" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true, proposedVersion: true, result: true, createdAt: true } }),
+      salesOverview(),
+    ]);
+    return {
+      pendingCalibration: run ? { runId: run.id, version: run.proposedVersion ?? "", changes: (run.result as unknown as CalibrationResult).proposal?.changes.length ?? 0, createdAt: run.createdAt.toISOString() } : null,
+      awaitingTacos: tracks.filter((t) => t.active && t.awaitingTacos).map((t) => ({ readingId: t.latest!.id, trackingId: t.id, productId: t.productId, name: t.name, marketplace: t.marketplace, readAt: t.latest!.readAt.toISOString() })),
+    };
+  }
+
+  return {
+    db, record, importCsv, loadSandbox, records, calibrate, decide, revert, overview, active: () => activeGatekeeperPolicy(db),
+    track, untrack, launchTargets, saveReading, confirmReading, calibrateIfChanged, salesPort, salesOverview, notice,
+  };
 }
 export type LearningRuntime = ReturnType<typeof createLearningRuntime>;
