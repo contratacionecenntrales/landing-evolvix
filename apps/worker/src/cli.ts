@@ -3,6 +3,7 @@
  * pnpm ops:briefing [--queue]           — generate the daily briefing now.
  * pnpm ops:study [--queue] [productId…] — cross-market Amazon study (6 marketplaces) now.
  * pnpm ops:swarm "orden" [--queue]      — swarm mission over Postgres (inline, or the worker with --queue).
+ * pnpm ops:watch [--queue]             — weekly stress watch of the pipeline now (bulk analysis vs the previous round → alerts).
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
  */
 import { readFileSync } from "node:fs";
@@ -81,8 +82,20 @@ try {
       for (const x of s.studies) console.log(`  ${x.asin} · listado en ${x.listed}/6 · viable en ${x.viable}${x.best ? ` · mejor ${x.best}` : ""}`);
       for (const e of s.errors) console.log(`    ✗ ${e.marketplace} ${e.step}: ${e.message}`);
     }
+  } else if (cmd === "watch") {
+    const r = await queue.enqueue("portfolio-watch", { trigger: "cli" });
+    if (r.mode === "queued") console.log(`Encolado: portfolio-watch #${r.jobId}`);
+    else {
+      const s = r.result;
+      if (!s.portfolioRunId) console.log(`Vigilancia ${s.runId}: no hay productos evaluados en el pipeline.`);
+      else {
+        console.log(`Vigilancia ${s.runId}: ${s.products} productos · finalistas ${s.previousFinalists ?? "—"} → ${s.finalists} · análisis ${s.portfolioRunId}${s.previousRunId ? ` (frente a ${s.previousRunId})` : " (primera ronda)"}`);
+        console.log(`  Alertas: +${s.alertsCreated} nuevas · ${s.alertsUpdated} actualizadas · ${s.alertsResolved} resueltas · ${s.notified}`);
+        for (const a of s.alerts) console.log(`    ${a.severity === "CRITICAL" ? "🔴" : a.severity === "WARNING" ? "🟠" : "🔵"} ${a.title}`);
+      }
+    }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio [--queue] [productId…]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch [--queue] [productId…]");
     process.exitCode = 1;
   }
 } finally {

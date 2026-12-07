@@ -10,7 +10,8 @@
     "study": "tsx src/cli.ts study",
     "swarm": "tsx src/cli.ts swarm",
     "typecheck": "tsc --noEmit",
-    "portfolio": "tsx src/cli.ts portfolio"
+    "portfolio": "tsx src/cli.ts portfolio",
+    "watch": "tsx src/cli.ts watch"
   },
   "dependencies": {
     "@evolvix/connectors": "workspace:*",

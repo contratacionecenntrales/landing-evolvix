@@ -7,13 +7,15 @@ import type { AlertSeverity } from "./alerts.js";
 
 export interface OpsPolicy {
   version: string;
-  schedule: { timezone: string; briefingCron: string; syncCron: string; studyCron: string };
+  schedule: { timezone: string; briefingCron: string; syncCron: string; studyCron: string; portfolioWatchCron: string };
   /** Cross-market Amazon study: the marketplaces covered (one ASIN, every Amazon marketplace). */
   study: { marketplaces: readonly MarketplaceId[]; excludeStages: readonly string[] };
   /** Market Matrix (War Room, screen 5): the columns every product is read against. */
   matrix: { marketplaces: readonly MarketplaceId[] };
   /** Pipeline stages whose listings are no longer synchronised. */
   sync: { excludeStages: readonly string[] };
+  /** Weekly watch of the pipeline under stress (F8): what counts as an eroded cushion between two rounds. */
+  portfolioWatch: { priceCushionDropPts: number; costCushionDropPts: number };
   queue: { prefix: string; attempts: number; backoffMs: number; keepCompleted: number; keepFailed: number; concurrency: number };
   alerts: {
     priceDropPct: number; undercutPct: number; bsrWorsenPct: number; offerSurgePct: number; offerSurgeMin: number;
@@ -31,6 +33,14 @@ export const OPS_POLICY: OpsPolicy = {
     syncCron: "17 */6 * * *",
     /** Weekly cross-market Amazon study (Monday morning, before the weekly review). */
     studyCron: "23 7 * * 1",
+    /** Weekly pipeline stress watch (after the study, before the weekly review). */
+    portfolioWatchCron: "41 7 * * 1",
+  },
+  portfolioWatch: {
+    /** Tolerable price cut shrinks by at least 3 points between rounds. */
+    priceCushionDropPts: 0.03,
+    /** Tolerable supplier-cost increase shrinks by at least 5 points. */
+    costCushionDropPts: 0.05,
   },
   study: {
     marketplaces: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES"],

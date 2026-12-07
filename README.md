@@ -172,8 +172,15 @@ Para cribar cientos de productos de golpe, abre **Análisis masivo** (`/analisis
 
 Jarvis también lo hace desde el chat: «¿qué productos del pipeline aguantan una guerra de precios?».
 
+**Vigilancia semanal (Fase 8):** cada lunes a las 07:41 (Madrid) el pipeline completo vuelve a pasar por el análisis masivo y
+se compara con la semana anterior. Te avisa si un finalista deja de serlo, si su colchón de precio o de coste se estrecha, si
+rompe un escenario que antes aguantaba o si queda a menos de un 8 % de bajada de precio de romper margen o ROI. Lo ves en la
+tarjeta «Vigilancia semanal bajo estrés» de la sala, en **Alertas** y en el briefing diario; también puedes lanzarla con
+«Vigilar cartera ahora».
+
 ```bash
 pnpm ops:portfolio [lote.csv | --pipeline | --round=<id>] [--queue]   # sin archivo: el lote SANDBOX
+pnpm ops:watch [--queue]                                               # vigilancia de la cartera ahora
 pnpm --filter @evolvix/gatekeeper stress                               # barrido de estrés del Gatekeeper
 ```
 

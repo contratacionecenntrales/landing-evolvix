@@ -5,7 +5,7 @@ import { Table, Td, Th } from "@/components/ui/table";
 import { dateTime, int, MARKETPLACE_LABEL, money, pct } from "@/lib/format";
 import { operationsOverview } from "@/lib/ops";
 import { FEE_SOURCE_LABEL, JOB_LABEL, RUN_STATUS_LABEL } from "@/lib/ops-labels";
-import { BriefingNowForm, SyncNowForm } from "./forms";
+import { BriefingNowForm, SyncNowForm, WatchNowForm } from "./forms";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,9 @@ function runSummary(kind: string, stats: unknown): string {
   if (kind === "MARKET_STUDY" && typeof s.products === "number") {
     const st = Array.isArray(s.studies) ? (s.studies as Array<{ viable: number }>) : [];
     return `${s.products} productos × 6 marketplaces de Amazon · ${s.apiCalls ?? 0} llamadas · ${st.reduce((a, x) => a + x.viable, 0)} mercados viables`;
+  }
+  if (kind === "PORTFOLIO_WATCH" && typeof s.products === "number") {
+    return `${s.products} productos · finalistas ${s.previousFinalists ?? "—"} → ${s.finalists ?? 0} · +${s.alertsCreated ?? 0} alertas, ${s.alertsResolved ?? 0} resueltas`;
   }
   if (kind === "DAILY_BRIEFING" && typeof s.alerts === "number") return `${s.opportunities ?? 0} oportunidades · ${s.alerts} alertas de mercado`;
   return "—";
@@ -39,7 +42,7 @@ export default async function OperationsPage() {
             marketplace, re-evalúa con las tarifas reales y genera alertas.
           </p>
         </div>
-        <div className="flex flex-wrap items-start gap-2"><SyncNowForm /><BriefingNowForm /></div>
+        <div className="flex flex-wrap items-start gap-2"><SyncNowForm /><BriefingNowForm /><WatchNowForm /></div>
       </header>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -68,6 +71,7 @@ export default async function OperationsPage() {
             <div className="flex justify-between"><span className="text-ink-2">Briefing diario</span><span className="tabular">{o.policy.schedule.briefingCron} ({o.policy.schedule.timezone})</span></div>
             <div className="flex justify-between"><span className="text-ink-2">Sincronización</span><span className="tabular">{o.policy.schedule.syncCron} ({o.policy.schedule.timezone})</span></div>
             <div className="flex justify-between"><span className="text-ink-2">Estudio de mercado Amazon</span><span className="tabular">{o.policy.schedule.studyCron} ({o.policy.schedule.timezone})</span></div>
+            <div className="flex justify-between"><span className="text-ink-2">Vigilancia de cartera</span><span className="tabular">{o.policy.schedule.portfolioWatchCron} ({o.policy.schedule.timezone})</span></div>
             {o.queueInfo ? (
               <>
                 <div className="text-xs text-ink-2">

@@ -1,9 +1,9 @@
 "use client";
 
 import { startTransition, useActionState } from "react";
-import { CalendarClock, Check, CheckCheck, RefreshCw } from "lucide-react";
+import { CalendarClock, Check, CheckCheck, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { alertAction, briefingNowAction, syncNowAction, type OpsState } from "./actions";
+import { alertAction, briefingNowAction, syncNowAction, watchNowAction, type OpsState } from "./actions";
 
 function Status({ state }: { state: OpsState }) {
   if (state?.error) return <p role="alert" className="text-xs text-critical">{state.error}</p>;
@@ -27,6 +27,16 @@ export function BriefingNowForm() {
   return (
     <form className="flex flex-col gap-1" onSubmit={(e) => { e.preventDefault(); startTransition(() => action()); }}>
       <Button type="submit" size="sm" variant="outline" disabled={pending}><CalendarClock aria-hidden className="size-3.5" />{pending ? "Generando…" : "Generar briefing ahora"}</Button>
+      <Status state={state} />
+    </form>
+  );
+}
+
+export function WatchNowForm({ variant = "outline" }: { variant?: "outline" | "default" }) {
+  const [state, action, pending] = useActionState<OpsState>(watchNowAction, undefined);
+  return (
+    <form className="flex flex-col gap-1" data-testid="watch-now" onSubmit={(e) => { e.preventDefault(); startTransition(() => action()); }}>
+      <Button type="submit" size="sm" variant={variant} disabled={pending}><ShieldAlert aria-hidden className="size-3.5" />{pending ? "Vigilando…" : "Vigilar cartera ahora"}</Button>
       <Status state={state} />
     </form>
   );

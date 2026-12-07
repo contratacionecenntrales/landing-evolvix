@@ -253,6 +253,15 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await Promise.all([page.waitForURL(/evaluaciones\//, { timeout: 60000 }), page.getByTestId("promote").first().click()]);
   console.log("promoted finalist →", new URL(page.url()).pathname);
 
+  // Phase 8: weekly stress watch of the pipeline (run now from the bulk-analysis room)
+  await page.goto(BASE + "/analisis-masivo");
+  await page.locator('[data-testid="watch-now"] button').click();
+  await page.locator('[data-testid="watch-now"] [role="status"]').waitFor({ timeout: 60000 });
+  console.log("watch:", await page.locator('[data-testid="watch-now"] [role="status"]').innerText());
+  await page.reload();
+  console.log("watch panel:", (await page.getByTestId("watch-last").innerText()).replace(/\s+/g, " ").slice(0, 140), "| alerts", await page.getByTestId("watch-alert").count());
+  await page.getByTestId("watch-card").screenshot({ path: OUT + "22-vigilancia.png" });
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

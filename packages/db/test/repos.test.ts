@@ -372,4 +372,28 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     const knocked = await rt.start({ name: `Fan ${tag}`, source: "CSV", trigger: "test", candidates: [{ ...NECK_FAN, id: `${tag}-fan` }] });
     expect((await rt.repo.view(knocked.runId))!.result!.entries[0]!.eliminatedIn).toBe("HARD_FILTER");
   });
+
+  it("F8: vigilancia semanal del pipeline bajo estrés (ronda del pipeline, comparación con la anterior, alertas propias)", async () => {
+    const at = new Date("2026-12-07T07:41:00.000Z");
+    const rt = createOpsRuntime({ db: db!, env: {}, clock: () => at });
+    const w1 = await rt.ops.portfolioWatch("test");
+    expect(w1.status).toBe("SUCCEEDED");
+    expect(w1.portfolioRunId).not.toBeNull();
+    const run1 = await db!.portfolioRun.findUnique({ where: { id: w1.portfolioRunId! }, select: { trigger: true, source: true, candidates: true } });
+    expect(run1).toMatchObject({ trigger: "watch:test", source: "PIPELINE" });
+    // in a pipeline round the candidate id is the product id
+    const ids = (run1!.candidates as Array<{ id: string }>).map((c) => c.id);
+    expect(await db!.product.count({ where: { id: { in: ids } } })).toBe(ids.length);
+
+    // same pipeline a moment later: compared with round 1, no event alert (only states can repeat)
+    const w2 = await rt.ops.portfolioWatch("test");
+    expect(w2.previousRunId).toBe(w1.portfolioRunId);
+    expect(w2.alerts.every((a) => a.kind === "CUSHION_THIN")).toBe(true);
+    expect(w2.alertsCreated).toBe(0);
+    const runs = await db!.opsRun.findMany({ where: { id: { in: [w1.runId, w2.runId] } }, select: { kind: true, status: true } });
+    expect(runs.map((r) => `${r.kind}:${r.status}`)).toEqual(["PORTFOLIO_WATCH:SUCCEEDED", "PORTFOLIO_WATCH:SUCCEEDED"]);
+    // its stateful alerts point at the round that found them
+    const thin = await db!.alert.findFirst({ where: { kind: "CUSHION_THIN", opsRunId: w2.runId } });
+    if (thin) expect((thin.data as { portfolioRunId: string }).portfolioRunId).toBe(w2.portfolioRunId);
+  });
 });

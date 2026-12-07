@@ -9,7 +9,7 @@ export type OpsState = { ok?: boolean; message?: string; error?: string } | unde
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function refresh() {
-  for (const p of ["/operaciones", "/alertas", "/jarvis", "/"]) revalidatePath(p);
+  for (const p of ["/operaciones", "/alertas", "/jarvis", "/analisis-masivo", "/"]) revalidatePath(p);
 }
 
 /** Sync the marketplaces now: inline without Redis, queued for the worker with REDIS_URL. */
@@ -39,6 +39,23 @@ export async function briefingNowAction(_: OpsState): Promise<OpsState> {
       : { ok: true, message: `Briefing generado con ${r.result.openAlerts} alertas de mercado abiertas · ${r.result.notified}.` };
   } catch (e) {
     return { error: `No se pudo generar el briefing: ${msg(e)}` };
+  }
+}
+
+/** F8: the weekly stress watch of the pipeline, now (inline without Redis, queued for the worker with REDIS_URL). */
+export async function watchNowAction(_: OpsState): Promise<OpsState> {
+  try {
+    const r = await (await getQueue()).enqueue("portfolio-watch", { trigger: "manual:CEO" });
+    refresh();
+    if (r.mode === "queued") return { ok: true, message: `Vigilancia encolada (#${r.jobId}). El worker la ejecutará en segundos.` };
+    const s = r.result;
+    if (!s.portfolioRunId) return { ok: true, message: "No hay productos evaluados en el pipeline." };
+    return {
+      ok: true,
+      message: `Vigilancia de ${s.products} productos: finalistas ${s.previousFinalists ?? "—"} → ${s.finalists}, ${s.alertsCreated} alertas nuevas, ${s.alertsResolved} resueltas.`,
+    };
+  } catch (e) {
+    return { error: `No se pudo vigilar la cartera: ${msg(e)}` };
   }
 }
 

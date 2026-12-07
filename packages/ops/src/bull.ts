@@ -43,6 +43,7 @@ export class BullQueue implements JobQueue {
       { id: "daily-briefing", pattern: s.briefingCron, name: "daily-briefing", data: { trigger: "schedule" } },
       { id: "marketplace-sync", pattern: s.syncCron, name: "marketplace-sync", data: { trigger: "schedule" } },
       { id: "market-study", pattern: s.studyCron, name: "market-study", data: { trigger: "schedule" } },
+      { id: "portfolio-watch", pattern: s.portfolioWatchCron, name: "portfolio-watch", data: { trigger: "schedule" } },
     ];
     for (const d of defs) {
       await this.queue.upsertJobScheduler(d.id, { pattern: d.pattern, tz: s.timezone }, {

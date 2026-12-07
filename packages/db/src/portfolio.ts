@@ -94,6 +94,13 @@ export class PortfolioRepo {
     return this.db.portfolioRun.findUnique({ where: { id }, select: { id: true, name: true, source: true, fileName: true } });
   }
 
+  /** Latest successful pipeline round (the reference the weekly watch compares against). */
+  latestPipelineRun() {
+    return this.db.portfolioRun.findFirst({
+      where: { source: "PIPELINE", status: "SUCCEEDED" }, orderBy: { createdAt: "desc" }, select: { id: true, result: true },
+    });
+  }
+
   /** Latest evaluation input of every product still in play (not archived): the pipeline as a batch. */
   async pipelineCandidates(): Promise<Array<{ productId: string; input: CandidateInput }>> {
     const products = await this.db.product.findMany({

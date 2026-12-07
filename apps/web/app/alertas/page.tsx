@@ -23,6 +23,10 @@ function AlertItem({ a }: { a: AlertRow }) {
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-2">
             <Badge>{ALERT_KIND_LABEL[a.kind] ?? a.kind}</Badge>
             {a.marketplace ? <span>{MARKETPLACE_LABEL[a.marketplace]}</span> : null}
+            {typeof (a.data as { portfolioRunId?: unknown } | null)?.portfolioRunId === "string" ? (
+              <Link className="hover:underline" data-testid="alert-portfolio-link"
+                href={`/analisis-masivo?run=${(a.data as { portfolioRunId: string }).portfolioRunId}&c=${encodeURIComponent(a.productId)}`}>análisis bajo estrés</Link>
+            ) : null}
             {a.product.evaluations[0]
               ? <Link className="hover:underline" href={`/evaluaciones/${a.product.evaluations[0].id}`}>{a.product.name}</Link>
               : <span>{a.product.name}</span>}
@@ -54,7 +58,8 @@ export default async function AlertsPage() {
           <h1 className="text-xl font-semibold">Alertas</h1>
           <p className="text-sm text-ink-2">
             Generadas por la sincronización con Amazon, TikTok Shop y Walmart: precio, Buy Box, Amazon Retail, BSR, vendedores, tarifas y
-            márgenes re-evaluados con las tarifas reales. {active.length} activas{critical ? `, ${critical} críticas` : ""}.
+            márgenes re-evaluados con las tarifas reales; y por la vigilancia semanal de la cartera bajo estrés (finalistas, colchones y
+            escenarios). {active.length} activas{critical ? `, ${critical} críticas` : ""}.
           </p>
         </div>
         <SyncNowForm />

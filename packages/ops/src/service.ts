@@ -1,4 +1,4 @@
-import { DEFAULT_POLICY, type GatekeeperPolicy } from "@evolvix/gatekeeper";
+import { DEFAULT_POLICY, type GatekeeperPolicy, type PortfolioResult } from "@evolvix/gatekeeper";
 import { buildBriefing, JARVIS_POLICY, type JarvisData, type JarvisPolicy } from "@evolvix/jarvis";
 import type { FeeQuote, ListingSync, MarketplaceGateway } from "@evolvix/marketplaces";
 import {
@@ -7,6 +7,7 @@ import {
 } from "./alerts.js";
 import type { Notification, Notifier } from "./notifier.js";
 import { OPS_POLICY, type OpsPolicy } from "./policy.js";
+import { PORTFOLIO_ALERT_KINDS, portfolioAlerts } from "./portfolio-watch.js";
 import { refreshEvaluation } from "./refresh.js";
 import type { OpsStore } from "./store.js";
 import { buildMarketStudy } from "./study.js";
@@ -21,6 +22,36 @@ export interface OpsDeps {
   policy?: OpsPolicy;
   gatekeeper?: GatekeeperPolicy;
   jarvisPolicy?: JarvisPolicy;
+  /** F8: the bulk analysis of the pipeline (implemented over Postgres by @evolvix/db). */
+  portfolio?: PortfolioWatchPort;
+}
+
+/** A new round of the whole pipeline through the bulk analysis, with the previous pipeline round to compare. */
+export interface PortfolioWatchPort {
+  /** null when no product of the pipeline has an evaluation yet. */
+  pipelineRound(trigger: string): Promise<{
+    portfolioRunId: string;
+    previousRunId: string | null;
+    result: PortfolioResult;
+    previous: PortfolioResult | null;
+    /** Covered products (in a pipeline round the candidate id is the product id). */
+    productIds: string[];
+  } | null>;
+}
+
+export interface PortfolioWatchSummary {
+  runId: string;
+  status: "SUCCEEDED" | "FAILED";
+  portfolioRunId: string | null;
+  previousRunId: string | null;
+  products: number;
+  finalists: number;
+  previousFinalists: number | null;
+  alerts: Array<{ kind: string; severity: string; productId: string; title: string }>;
+  alertsCreated: number;
+  alertsUpdated: number;
+  alertsResolved: number;
+  notified: string;
 }
 
 export interface SyncPayload { productIds?: string[]; trigger: string }
@@ -132,7 +163,8 @@ export class OpsService {
       detected.push(...evaluationStateAlerts(current, this.deps.gatekeeper ?? DEFAULT_POLICY));
     }
 
-    const open = await store.openAlerts();
+    // the stress watch owns its own alerts: a sync never closes them
+    const open = (await store.openAlerts()).filter((o) => !(PORTFOLIO_ALERT_KINDS as readonly string[]).includes(o.kind));
     const scope = { productIds, listingIds: syncs.filter((s) => s.observation || !s.errors.length).map((s) => s.listing.listingId) };
     const { upsert, resolve } = reconcileAlerts(open, detected, scope);
     const created: DetectedAlert[] = [];
@@ -181,6 +213,48 @@ export class OpsService {
         summary.studies.push({ productId: t.productId, studyId: saved.id, asin: t.asin, listed: study.summary.listed, viable: study.summary.viable, best: study.summary.best?.marketplace ?? null });
       }
       if (summary.errors.length) summary.status = summary.studies.some((s) => s.listed > 0) ? "PARTIAL" : "FAILED";
+      await store.finishRun(run.id, summary.status, clock(), { ...summary });
+      return summary;
+    } catch (e) {
+      await store.finishRun(run.id, "FAILED", clock(), {}, errMsg(e));
+      throw e;
+    }
+  }
+
+  /**
+   * Weekly stress watch (F8): the pipeline through the bulk analysis again (today's date and policy),
+   * compared with the previous pipeline round → alerts (finalist lost, eroded cushion, newly broken
+   * scenarios, thin cushion). Stateful alerts of this job close when the condition is gone; the
+   * marketplace alerts are out of its scope and never touched. It moves no product.
+   */
+  async portfolioWatch(trigger: string): Promise<PortfolioWatchSummary> {
+    const { store, clock } = this.deps;
+    if (!this.deps.portfolio) throw new Error("La vigilancia de cartera necesita el análisis masivo (PortfolioWatchPort).");
+    const run = await store.startRun("PORTFOLIO_WATCH", trigger, clock());
+    try {
+      const round = await this.deps.portfolio.pipelineRound(trigger);
+      const summary: PortfolioWatchSummary = {
+        runId: run.id, status: "SUCCEEDED", portfolioRunId: round?.portfolioRunId ?? null, previousRunId: round?.previousRunId ?? null,
+        products: round?.productIds.length ?? 0, finalists: round?.result.stats.finalists ?? 0,
+        previousFinalists: round?.previous?.stats.finalists ?? null, alerts: [], alertsCreated: 0, alertsUpdated: 0, alertsResolved: 0, notified: "",
+      };
+      if (round) {
+        const detected = portfolioAlerts(round.previous, round.result, { portfolioRunId: round.portfolioRunId, productIds: round.productIds }, this.policy);
+        const open = (await store.openAlerts()).filter((a) => (PORTFOLIO_ALERT_KINDS as readonly string[]).includes(a.kind));
+        const { upsert, resolve } = reconcileAlerts(open, detected, { productIds: round.productIds, listingIds: [] });
+        const created: DetectedAlert[] = [];
+        for (const a of upsert) {
+          const r = await store.upsertAlert(a, clock(), run.id);
+          if (r.created) { summary.alertsCreated++; created.push(a); } else summary.alertsUpdated++;
+        }
+        summary.alertsResolved = await store.resolveAlerts(resolve, clock(), `condición no detectada en la vigilancia de cartera ${run.id}`);
+        summary.alerts = upsert.map((a) => ({ kind: a.kind, severity: a.severity, productId: a.productId, title: a.title }));
+        const notifiable = created
+          .filter((a) => this.policy.alerts.notify.includes(a.severity))
+          .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
+        const n = await this.deps.notifier.notify(notifiable.map((a): Notification => ({ severity: a.severity, title: a.title, body: a.body, path: "/alertas" })));
+        summary.notified = n.detail;
+      }
       await store.finishRun(run.id, summary.status, clock(), { ...summary });
       return summary;
     } catch (e) {

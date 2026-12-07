@@ -53,6 +53,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Inteligencia (F6 ✅) | `@evolvix/intelligence`: conectores modulares (`src/connectors/`: Apify, Bright Data, Meta Graph `ads_archive`, SP-API `searchCatalogItems`), 4 Scouts, Head of Market Intelligence, Head of Product & Supply Chain, Head of Growth & Launch, `buildSourcingBoard`/`factoryLeads` (Pantalla 3), revisión de Jarvis, `SwarmEngine` (concurrente, eventos persistidos) |
 | Tiempo real (F6 ✅) | SSE `GET /api/swarm/stream` (sondeo de `SwarmEvent` por id: funciona igual con el motor en la web o en el worker) |
 | Análisis masivo (F7 ✅) | `@evolvix/gatekeeper` `evaluatePortfolio` (puro: 7 escenarios de estrés, puntos de ruptura, embudo de 4 rondas, ranking) · carga CSV `@evolvix/connectors` `parseBulkCandidates` · `PortfolioRun` + cola `portfolio` (BullMQ) o en línea · herramienta de Jarvis `stress_portfolio` · sala `/analisis-masivo` |
+| Vigilancia (F8 ✅) | `@evolvix/ops` `portfolioAlerts` (puro) + trabajo `portfolio-watch` (cola `ops`, lunes 07:41 Madrid): el pipeline vuelve a pasar por `evaluatePortfolio`, se compara con la ronda anterior y genera alertas propias |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -66,7 +67,7 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── .env.example
 ├── apps/
-│   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing, ops:study, ops:swarm, ops:portfolio)
+│   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing, ops:study, ops:swarm, ops:portfolio, ops:watch)
 │   └── web/                      # F2-F5 ✅ Next.js 15 (App Router) — Command Center, Panel, Nichos, Evaluaciones, Agentes, Alertas, Operaciones
 │       ├── app/                  #   /  ·  /nichos  ·  /nichos/[id]  ·  /evaluaciones/[id](/json)
 │       │   │                     #   /productos (imágenes + estudio 6 Amazon)  ·  /productos/[id] (galería, tabla, ASIN)
@@ -125,6 +126,7 @@ evolvix/
 │   │   ├── src/matrix.ts         #   Market Matrix (Pantalla 5): Amazon ×6 + Walmart + TikTok con la procedencia de cada cifra
 │   │   ├── src/service.ts        #   OpsService: syncMarketplaces, dailyBriefing
 │   │   ├── src/queue.ts · bull.ts#   JobQueue: InlineQueue / BullQueue + startWorker + job schedulers
+│   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
 │   │   └── src/store.ts          #   OpsStore (puerto) · memory-store.ts (tests)
 │   ├── agents/                   # F3 ✅ Núcleo multi-agente
@@ -184,10 +186,10 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
-│                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote)
+│                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
 ```
 
 ## 5. Convenciones
@@ -272,6 +274,7 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   desde el chat en `output.missions`.
 - **F7** `PortfolioRun` (análisis masivo: nombre, origen CSV/PIPELINE/ROUND, archivo, estado, versiones de política, `inputHash`,
   candidatos de entrada, errores de carga por fila, resultado completo de `evaluatePortfolio`, `previousRunId` = ronda anterior)
+- **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
 
@@ -297,6 +300,7 @@ pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + si
 pnpm swarm:demo ["Investiga el nicho de accesorios para mascotas en USA y Europa"] [--json] [--fast]   # enjambre en memoria
 pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en línea, o encolada para el worker)
 pnpm ops:portfolio [lote.csv | --pipeline | --round=<id>] [--queue]   # análisis masivo (sin archivo: el lote SANDBOX)
+pnpm ops:watch [--queue]   # vigilancia de la cartera bajo estrés ahora (ronda del pipeline frente a la anterior → alertas)
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
 npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote SANDBOX de candidatos
 # Tests de integración: TEST_DATABASE_URL=… TEST_REDIS_URL=… pnpm test (se omiten si faltan)
@@ -419,6 +423,24 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 374 tests (113 gatekeeper · 57 connectors · 20 marketplaces · 41 intelligence · 58 agents · 41 jarvis · 19 ops ·
     14 integración Postgres/Redis · 11 web) + smoke E2E (lote SANDBOX → 60 candidatos, 17 finalistas, 3 filas rotas, nueva ronda,
     promoción de un finalista).
+
+- [ ] **Fase 8 — Vigilancia semanal de la cartera bajo estrés** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+  - Trabajo `portfolio-watch` (cola `ops`, programado los lunes 07:41 Europe/Madrid, después del estudio de mercado): todo el
+    pipeline vuelve a pasar por `evaluatePortfolio` (fecha y política de hoy) y se compara con la última ronda del pipeline.
+  - Alertas propias (`portfolioAlerts`, puro; umbrales en `OPS_POLICY.portfolioWatch`):
+    - `FINALIST_LOST` (evento; CRITICAL si cae por knockout, WARNING si cae en calidad, estrés o colchón);
+    - `NEW_FINALIST` (evento, INFO);
+    - `CUSHION_ERODED` (evento): la caída de precio soportable baja ≥ 3 pp o la subida de coste soportable ≥ 5 pp;
+    - `SCENARIO_BROKEN` (evento): rompe un escenario que la ronda anterior aguantaba;
+    - `CUSHION_THIN` (estado, se cierra sola): sin knockouts pero a menos del 8 % de bajada de precio de romper margen o ROI.
+  - Avisos por el webhook (LIVE) como el resto; el briefing diario las incluye porque son alertas abiertas.
+  - **Error corregido**: la sincronización de marketplaces habría cerrado las alertas de estado de la vigilancia de los mismos
+    productos; ahora cada trabajo solo reconcilia sus propias alertas.
+  - UI: tarjeta «Vigilancia semanal bajo estrés» en `/analisis-masivo` (programación, última ejecución, alertas activas con enlace
+    al candidato en su ronda, «Vigilar cartera ahora»), enlace «análisis bajo estrés» en `/alertas`, programación y resumen en
+    `/operaciones`. `pnpm ops:watch` en la terminal.
+  - 380 tests (113 gatekeeper · 57 connectors · 20 marketplaces · 41 intelligence · 58 agents · 41 jarvis · 24 ops ·
+    15 integración Postgres/Redis · 11 web) + smoke E2E (vigilancia desde la sala).
 
 ## 10. Decisiones y deuda conocida
 
@@ -596,6 +618,16 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     análisis es una ronda nueva).
   - Una ronda nueva re-evalúa los mismos candidatos con la fecha y la política de hoy (o el pipeline actual si el origen era el
     pipeline) y se compara con la anterior.
+- **Vigilancia de cartera (F8)**:
+  - En una ronda del pipeline el id del candidato es el **id del producto** (las rondas se comparan producto a producto y las
+    alertas apuntan al producto). Las rondas del pipeline anteriores a F8 usaban el id del input: la primera comparación con una
+    de ellas no encuentra parejas y no genera alertas de evento.
+  - La primera ronda solo puede dar alertas de estado (no hay con qué comparar).
+  - Un finalista que cae genera solo `FINALIST_LOST` (con las cifras de colchón y robustez), no además erosión ni escenario roto.
+  - Cada trabajo reconcilia solo sus alertas: la sincronización ignora las de la vigilancia y viceversa.
+  - El trabajo evalúa en línea dentro del job (no re-encola en la cola `portfolio`); la ronda queda como `PortfolioRun`
+    (`trigger: watch:<origen>`) y se puede abrir en la sala.
+  - No mueve productos ni crea evaluaciones: informa.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

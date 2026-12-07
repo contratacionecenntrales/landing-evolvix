@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Repeat, Star, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Repeat, ShieldAlert, Star, Upload } from "lucide-react";
+import { OPS_POLICY } from "@evolvix/ops";
 import { PORTFOLIO_POLICY, type MetricId, type PortfolioEntry, type PortfolioResult } from "@evolvix/gatekeeper";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, Td, Th } from "@/components/ui/table";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { dateTime, int, money, pct } from "@/lib/format";
-import { portfolioPage } from "@/lib/portfolio";
+import { portfolioPage, watchPanel } from "@/lib/portfolio";
+import { ALERT_KIND_LABEL, cronLabel, RUN_STATUS_LABEL } from "@/lib/ops-labels";
+import { SeverityIcon } from "@/components/severity";
+import { WatchNowForm } from "../operaciones/forms";
 import { cn } from "@/lib/utils";
 import { newRoundAction, promoteAction } from "./actions";
 import { Launcher } from "./launcher";
@@ -24,7 +28,7 @@ const STATUS: Record<string, string> = { QUEUED: "en cola", RUNNING: "analizando
 
 export default async function BulkAnalysisPage({ searchParams }: { searchParams: Promise<{ run?: string; c?: string }> }) {
   const sp = await searchParams;
-  const { runs, view } = await portfolioPage(sp.run);
+  const [{ runs, view }, watch] = await Promise.all([portfolioPage(sp.run), watchPanel()]);
   const r = view?.result ?? null;
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
@@ -49,6 +53,8 @@ export default async function BulkAnalysisPage({ searchParams }: { searchParams:
         </CardHeader>
         <CardContent><Launcher sandbox={process.env.EVOLVIX_MODE !== "LIVE"} /></CardContent>
       </Card>
+
+      <WatchCard w={watch} />
 
       {runs.length > 0 && (
         <nav className="flex flex-wrap gap-2" aria-label="Análisis">
@@ -86,6 +92,55 @@ export default async function BulkAnalysisPage({ searchParams }: { searchParams:
       )}
       {!view && <Card><CardContent className="p-6 text-sm text-ink-2">Aún no hay análisis: sube un CSV, lanza el lote SANDBOX o analiza todo el pipeline.</CardContent></Card>}
     </div>
+  );
+}
+
+function WatchCard({ w }: { w: Awaited<ReturnType<typeof watchPanel>> }) {
+  const s = w.last?.stats;
+  return (
+    <Card data-testid="watch-card">
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2"><ShieldAlert aria-hidden className="size-4" /> Vigilancia semanal bajo estrés</CardTitle>
+            <CardDescription>
+              {cronLabel(w.cron, w.tz)}, todo el pipeline vuelve a pasar por el análisis masivo y se compara con la ronda anterior. Avisa si un
+              finalista cae, si el colchón de precio baja {Math.round(OPS_POLICY.portfolioWatch.priceCushionDropPts * 100)} puntos o más (o el de fábrica
+              {" "}{Math.round(OPS_POLICY.portfolioWatch.costCushionDropPts * 100)}), si rompe un escenario que aguantaba o si queda a menos
+              de un {pct(PORTFOLIO_POLICY.rounds.minPriceDropCushion, 0)} de romper margen o ROI. No mueve ningún producto.
+            </CardDescription>
+          </div>
+          <WatchNowForm variant="default" />
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3 text-sm">
+        <div className="text-ink-2" data-testid="watch-last">
+          {w.last
+            ? <>Última vigilancia: {dateTime(w.last.startedAt)} ({w.last.trigger === "schedule" ? "programada" : w.last.trigger}) · {RUN_STATUS_LABEL[w.last.status] ?? w.last.status}
+              {s?.products !== undefined && <> · {s.products} productos · finalistas {s.previousFinalists ?? "—"} → {s.finalists ?? 0}</>}
+              {s?.portfolioRunId && <> · <Link className="underline" href={`/analisis-masivo?run=${s.portfolioRunId}`}>ver la ronda</Link></>}
+              {w.last.error && <span className="text-critical"> · {w.last.error}</span>}</>
+            : "Aún no se ha ejecutado: arranca `pnpm worker` para la ejecución programada o vigila ahora."}
+        </div>
+        {w.alerts.length > 0 ? (
+          <ul className="flex flex-col divide-y divide-line" data-testid="watch-alerts">
+            {w.alerts.map((a) => {
+              const runId = (a.data as { portfolioRunId?: string } | null)?.portfolioRunId;
+              return (
+                <li key={a.id} data-testid="watch-alert" data-kind={a.kind} className="flex items-start gap-2 py-2">
+                  <SeverityIcon severity={a.severity} />
+                  <div className="min-w-0">
+                    <div className="font-medium">{runId ? <Link className="hover:underline" href={`/analisis-masivo?run=${runId}&c=${encodeURIComponent(a.productId)}`}>{a.title}</Link> : a.title}</div>
+                    <div className="text-xs text-ink-2">{ALERT_KIND_LABEL[a.kind] ?? a.kind} · {a.stateful ? "se cierra sola si se recupera" : "evento"} · {dateTime(a.lastSeenAt)}</div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : w.last ? <p className="text-ink-2" data-testid="watch-clear">Sin alertas de cartera activas.</p> : null}
+        {w.alerts.length > 0 && <Link className="text-xs underline" href="/alertas">Gestionar en Alertas</Link>}
+      </CardContent>
+    </Card>
   );
 }
 

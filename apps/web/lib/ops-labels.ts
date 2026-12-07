@@ -9,6 +9,11 @@ export const ALERT_KIND_LABEL: Record<string, string> = {
   MARGIN_BELOW_FLOOR: "Margen bajo mínimo",
   MARGIN_EROSION: "Erosión de margen",
   SYNC_FAILED: "Sincronización",
+  FINALIST_LOST: "Pierde finalista",
+  NEW_FINALIST: "Nuevo finalista",
+  CUSHION_ERODED: "Colchón se estrecha",
+  SCENARIO_BROKEN: "Rompe un escenario",
+  CUSHION_THIN: "Colchón mínimo",
 };
 
 export const ALERT_STATUS_LABEL: Record<string, string> = { OPEN: "Nueva", ACKNOWLEDGED: "Vista", RESOLVED: "Resuelta" };
@@ -20,7 +25,7 @@ export const FEE_SOURCE_LABEL: Record<string, string> = {
   WALMART_RATE_CARD: "Tabla Walmart",
 };
 
-export const JOB_LABEL: Record<string, string> = { MARKETPLACE_SYNC: "Sincronización de marketplaces", DAILY_BRIEFING: "Briefing diario", MARKET_STUDY: "Estudio de mercado Amazon" };
+export const JOB_LABEL: Record<string, string> = { MARKETPLACE_SYNC: "Sincronización de marketplaces", DAILY_BRIEFING: "Briefing diario", MARKET_STUDY: "Estudio de mercado Amazon", PORTFOLIO_WATCH: "Vigilancia de cartera bajo estrés" };
 
 export const STUDY_CLASS_LABEL: Record<string, string> = {
   VIABLE: "Viable",
@@ -41,3 +46,11 @@ export const STUDY_CLASS_TONE: Record<string, string> = {
   SIN_DATOS: "text-critical",
 };
 export const RUN_STATUS_LABEL: Record<string, string> = { RUNNING: "En curso", SUCCEEDED: "Correcta", PARTIAL: "Parcial", FAILED: "Fallida" };
+
+const WEEKDAY = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+/** «minute hour * * weekday» crons of the ops policy in words (anything else is shown as is). */
+export function cronLabel(cron: string, tz: string): string {
+  const m = /^(\d+) (\d+) \* \* (\d)$/.exec(cron.trim());
+  if (!m) return `${cron} (${tz})`;
+  return `Cada ${WEEKDAY[Number(m[3]) % 7]} a las ${m[2]!.padStart(2, "0")}:${m[1]!.padStart(2, "0")} (${tz})`;
+}

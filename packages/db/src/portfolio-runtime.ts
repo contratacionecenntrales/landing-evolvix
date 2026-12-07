@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
-import { evaluateCandidate, MARKETPLACE_PROFILES, type CandidateInput } from "@evolvix/gatekeeper";
+import { evaluateCandidate, MARKETPLACE_PROFILES, type CandidateInput, type PortfolioResult } from "@evolvix/gatekeeper";
 import { getPrisma } from "./client.js";
 import { EvaluationsRepo } from "./evaluations.js";
 import { PortfolioRepo, type BulkError, type PortfolioSource } from "./portfolio.js";
@@ -34,7 +34,8 @@ export function createPortfolioRuntime(opts: { db?: PrismaClient; env?: Env; clo
   async function fromPipeline(trigger: string, previousRunId: string | null = null) {
     const items = await repo.pipelineCandidates();
     if (!items.length) throw new Error("No hay productos evaluados en el pipeline.");
-    return start({ name: `Pipeline · ${items.length} productos`, source: "PIPELINE", trigger, candidates: items.map((i) => i.input), previousRunId });
+    // the candidate id is the product id: rounds compare product by product and alerts point at the product
+    return start({ name: `Pipeline · ${items.length} productos`, source: "PIPELINE", trigger, candidates: items.map((i) => ({ ...i.input, id: i.productId })), previousRunId });
   }
 
   /**
@@ -70,7 +71,30 @@ export function createPortfolioRuntime(opts: { db?: PrismaClient; env?: Env; clo
     return { evaluationId: evaluation.id, productId: evaluation.productId, projectId: project.id, verdict: result.verdict, currency: MARKETPLACE_PROFILES[input.primaryMarketplace].currency };
   }
 
+  /**
+   * F8 weekly watch: a new pipeline round evaluated right here (the caller is already a job), compared with
+   * the latest successful pipeline round. null when no product has an evaluation.
+   */
+  async function pipelineRound(trigger: string) {
+    const items = await repo.pipelineCandidates();
+    if (!items.length) return null;
+    const prev = await repo.latestPipelineRun();
+    const { id } = await repo.create({
+      name: `Vigilancia · ${items.length} productos`, source: "PIPELINE", mode, trigger: `watch:${trigger}`,
+      candidates: items.map((i) => ({ ...i.input, id: i.productId })), previousRunId: prev?.id ?? null,
+    });
+    const result = await repo.run(id, clock());
+    if (!result) {
+      const failed = await db.portfolioRun.findUnique({ where: { id }, select: { error: true } });
+      throw new Error(`El análisis masivo del pipeline falló: ${failed?.error ?? id}`);
+    }
+    return {
+      portfolioRunId: id, previousRunId: prev?.id ?? null, result,
+      previous: (prev?.result ?? null) as PortfolioResult | null, productIds: items.map((i) => i.productId),
+    };
+  }
+
   const run = (runId: string) => repo.run(runId, clock());
-  return { db, repo, start, fromPipeline, newRound, promote, run };
+  return { db, repo, start, fromPipeline, newRound, promote, run, pipelineRound };
 }
 export type PortfolioRuntime = ReturnType<typeof createPortfolioRuntime>;

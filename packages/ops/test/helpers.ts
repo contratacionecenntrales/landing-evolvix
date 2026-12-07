@@ -1,12 +1,12 @@
 import { evaluateCandidate, SANDBOX_CANDIDATES } from "@evolvix/gatekeeper";
 import { InMemoryJarvisData } from "@evolvix/jarvis";
 import { createMarketplaceGateway, SANDBOX_LISTINGS, type ListingRef } from "@evolvix/marketplaces";
-import { InAppOnlyNotifier, MemoryOpsStore, OpsService, type Notifier } from "../src/index.js";
+import { InAppOnlyNotifier, MemoryOpsStore, OpsService, type Notifier, type PortfolioWatchPort } from "../src/index.js";
 
 export const DAY1 = new Date("2026-12-05T08:00:00Z");
 export const DAY2 = new Date("2026-12-06T08:00:00Z");
 
-export async function sandboxOps(opts: { notifier?: Notifier } = {}) {
+export async function sandboxOps(opts: { notifier?: Notifier; portfolio?: PortfolioWatchPort } = {}) {
   const listings: ListingRef[] = SANDBOX_LISTINGS.map((l, i) => {
     const c = SANDBOX_CANDIDATES.find((x) => x.id === l.candidateId)!;
     return {
@@ -23,6 +23,7 @@ export async function sandboxOps(opts: { notifier?: Notifier } = {}) {
     store, clock: () => clock.now, data: await InMemoryJarvisData.sandbox(DAY1),
     gateway: () => createMarketplaceGateway({}, { clock: () => clock.now }).gateway,
     notifier: opts.notifier ?? new InAppOnlyNotifier("test"),
+    ...(opts.portfolio ? { portfolio: opts.portfolio } : {}),
   });
   return { ops, store, clock, listings };
 }

@@ -152,6 +152,7 @@ enum OpsJobKind {
   MARKETPLACE_SYNC
   DAILY_BRIEFING
   MARKET_STUDY
+  PORTFOLIO_WATCH
 }
 
 enum OpsRunStatus {
