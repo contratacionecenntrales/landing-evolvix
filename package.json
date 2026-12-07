@@ -28,6 +28,7 @@
     "ops:swarm": "pnpm --filter @evolvix/worker swarm",
     "marketplaces:demo": "pnpm --filter @evolvix/marketplaces demo",
     "ops:portfolio": "pnpm --filter @evolvix/worker portfolio",
-    "ops:watch": "pnpm --filter @evolvix/worker watch"
+    "ops:watch": "pnpm --filter @evolvix/worker watch",
+    "ops:connections": "pnpm --filter @evolvix/worker connections"
   }
 }

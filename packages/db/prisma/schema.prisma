@@ -937,3 +937,23 @@ model PortfolioRun {
 
   @@index([createdAt])
 }
+
+/// F10 · «Probar conexión»: result of a read-only credentials check of an external source (never secrets).
+model ConnectionCheck {
+  id        String   @id @default(cuid())
+  /// Connection key (AMAZON_NA, APIFY, ANTHROPIC…; @evolvix/ops CONNECTIONS).
+  key       String
+  /// true = works · false = failing · null = not checked (missing variables / no automatic check).
+  ok        Boolean?
+  /// EVOLVIX_MODE when the check ran.
+  mode      String
+  detail    String
+  latencyMs Int?
+  /// Sub-checks (e.g. each Apify actor).
+  checks    Json     @default("[]")
+  /// Who asked (manual:CEO, cli).
+  trigger   String
+  checkedAt DateTime @default(now())
+
+  @@index([key, checkedAt])
+}

@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { createAgentRuntime, createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
+import { createAgentRuntime, createConnectionsRuntime, createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
 import { OPS_POLICY } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -482,4 +482,29 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       await q.close();
     }
   }, 30_000);
+
+  it("F10: Conexiones (estado por nombres de variable, comprobación persistida, Helium 10 real, contratos incumplidos)", async () => {
+    const at = new Date("2026-12-08T09:00:00.000Z");
+    const transport = async () => ({ status: 200, headers: {}, body: JSON.stringify({ access_token: "Atza|x", expires_in: 3600 }) });
+    const env = { EVOLVIX_MODE: "SANDBOX", SPAPI_LWA_CLIENT_ID: "id", SPAPI_LWA_CLIENT_SECRET: "secret-xyz", SPAPI_REFRESH_TOKEN_NA: "refresh-xyz" };
+    const rt = createConnectionsRuntime({ db: db!, env, clock: () => at, transport, now: () => 0 });
+    const r = await rt.probe("AMAZON_NA", "manual:CEO");
+    expect(r).toMatchObject({ ok: true, mode: "SANDBOX" });
+    const all = await rt.probeAll("cli");
+    expect(all.find((x) => x.key === "WALMART")).toMatchObject({ ok: null });
+
+    // a swarm source that broke its data contract shows up in the room
+    const mission = await db!.swarmMission.create({ data: { query: "test", niche: "test", keywords: ["pet brush"], markets: ["US"], plan: {}, policyVersion: "p", status: "PARTIAL", createdAt: new Date("2020-01-01T00:00:00Z") } });
+    await db!.swarmTask.create({ data: { missionId: mission.id, agentKey: "SCOUT_TIKTOK", level: 1, status: "FAILED", message: "Contrato de datos incumplido · TikTok Shop (scraper): «precio» solo en 0/12 items", finishedAt: at } });
+
+    const o = await rt.overview();
+    expect(o.mode).toBe("SANDBOX");
+    expect(o.connections.find((c) => c.key === "AMAZON_NA")).toMatchObject({ state: "READY", live: false });
+    expect(o.lastCheck.AMAZON_NA).toMatchObject({ ok: true, mode: "SANDBOX" });
+    expect(o.lastCheck.WALMART).toBeUndefined(); // unconfigured: not checked, nothing stored
+    expect(o.helium10.real).toBeGreaterThan(0); // the «Contenedores silicona» niche of this suite has real uploads
+    expect(o.violations.some((v) => v.missionId === mission.id && v.agentKey === "SCOUT_TIKTOK")).toBe(true);
+    const stored = await db!.connectionCheck.findMany({ where: { checkedAt: at } });
+    expect(JSON.stringify(stored)).not.toMatch(/secret-xyz|refresh-xyz/);
+  });
 });

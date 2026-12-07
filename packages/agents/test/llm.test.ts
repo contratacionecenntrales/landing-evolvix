@@ -91,3 +91,14 @@ describe("context builders", () => {
     expect(q.errors).toEqual([expect.stringMatching(/línea 3/)]);
   });
 });
+
+describe("Conexiones: Claude API check (F10)", () => {
+  it("retrieves the configured model through the SDK's Models API (no prompt is sent)", async () => {
+    const { probeAnthropic } = await import("../src/index.js");
+    const asked: string[] = [];
+    const client = { models: { retrieve: async (id: string) => { asked.push(id); return { id, display_name: "Modelo configurado" }; } } };
+    expect(await probeAnthropic({ EVOLVIX_LLM_MODEL: " configured-model " }, client)).toMatch(/el modelo configurado existe \(Modelo configurado\)/);
+    expect(asked).toEqual(["configured-model"]);
+    await expect(probeAnthropic({}, client)).rejects.toThrow(/Falta EVOLVIX_LLM_MODEL/);
+  });
+});

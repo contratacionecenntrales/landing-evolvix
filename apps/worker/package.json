@@ -11,7 +11,8 @@
     "swarm": "tsx src/cli.ts swarm",
     "typecheck": "tsc --noEmit",
     "portfolio": "tsx src/cli.ts portfolio",
-    "watch": "tsx src/cli.ts watch"
+    "watch": "tsx src/cli.ts watch",
+    "connections": "tsx src/cli.ts connections"
   },
   "dependencies": {
     "@evolvix/connectors": "workspace:*",

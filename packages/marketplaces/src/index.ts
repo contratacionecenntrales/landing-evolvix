@@ -7,7 +7,7 @@ export { SpApiClient, type CatalogItem, type ItemOffersPayload, type FeesEstimat
 export { amazonFeeQuote, amazonImages, amazonObservation } from "./amazon/map.js";
 export { signTikTok, tiktokStringToSign } from "./tiktok/sign.js";
 export { TikTokShopClient, TikTokTokenProvider, TIKTOK_SHOP_API, TIKTOK_AUTH_API, type TikTokCredentials } from "./tiktok/client.js";
-export { settlementSample, tiktokObservation, tiktokSettlementQuote, type SettlementSample } from "./tiktok/map.js";
+export { settlementSample, SettlementFieldsError, tiktokObservation, tiktokSettlementQuote, type SettlementSample } from "./tiktok/map.js";
 export { WalmartClient, WALMART_API, type WalmartCredentials, type WalmartSearchItem } from "./walmart/client.js";
 export { walmartObservation } from "./walmart/map.js";
 export { applyFeeQuotes, rateCardQuote, RATE_CARD_LABEL, type FeeChange } from "./fees.js";

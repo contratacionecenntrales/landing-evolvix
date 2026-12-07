@@ -198,6 +198,16 @@ herramientas.
 Si un worker se cae, el barrido marca como fallidas las ejecuciones que nadie tomó en 30 min o que llevan más de 20 min en
 curso, con el motivo, para que puedas reintentarlas.
 
+## Conexiones con el mercado real (Fase 10 · etapa 1)
+
+La sala **Conexiones** muestra las 11 fuentes de datos por orden de impacto, qué le falta a cada una y la guía para abrirla.
+Las claves van solo en las variables de entorno del servidor: la sala ve sus nombres, nunca sus valores.
+- **Probar conexión** hace una llamada de solo lectura para confirmar que las claves funcionan, también en modo demostración.
+- **Contratos de datos**: antes de puntuar, la primera respuesta real de cada scraper se valida campo a campo. Si el proveedor
+  cambia el nombre del precio, de las ventas o de la comisión, la fuente falla con el campo exacto en vez de colar productos a 0 $.
+
+En la terminal: `pnpm ops:connections --probe`.
+
 ## Uso del Gatekeeper como librería
 
 ```ts

@@ -55,6 +55,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Análisis masivo (F7 ✅) | `@evolvix/gatekeeper` `evaluatePortfolio` (puro: 7 escenarios de estrés, puntos de ruptura, embudo de 4 rondas, ranking) · carga CSV `@evolvix/connectors` `parseBulkCandidates` · `PortfolioRun` + cola `portfolio` (BullMQ) o en línea · herramienta de Jarvis `stress_portfolio` · sala `/analisis-masivo` |
 | Vigilancia (F8 ✅) | `@evolvix/ops` `portfolioAlerts` (puro) + trabajo `portfolio-watch` (cola `ops`, lunes 07:41 Madrid): el pipeline vuelve a pasar por `evaluatePortfolio`, se compara con la ronda anterior y genera alertas propias |
 | Agentes en cola (F9 ✅) | `@evolvix/db` `createAgentRuntime`: la web y Jarvis crean la ejecución `QUEUED` y la cola `agents` (BullMQ, `apps/worker`) la ejecuta; sin Redis, desacoplada en el proceso web. Jarvis delega por el puerto `AgentDispatchPort` y transmite el progreso leyendo la BD |
+| Conexiones (F10·E1 ⏳) | `@evolvix/ops` `CONNECTIONS` + `connectionsOverview` (puro, solo nombres de variables) + `probeConnection` (comprobación de solo lectura) · contratos de datos `@evolvix/intelligence` `checkContract`/`enforceContract` · `SettlementFieldsError` (TikTok) · `ConnectionCheck` · sala `/conexiones` · `pnpm ops:connections [--probe]` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -192,6 +193,7 @@ evolvix/
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
 │                                 #   F9: agent-runtime.ts (enqueue, execute, wait, retry, sweepStale, jarvisDispatch)
+│                                 #   F10: connections-runtime.ts (overview, probe, probeAll)
 ```
 
 ## 5. Convenciones
@@ -276,6 +278,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   desde el chat en `output.missions`.
 - **F7** `PortfolioRun` (análisis masivo: nombre, origen CSV/PIPELINE/ROUND, archivo, estado, versiones de política, `inputHash`,
   candidatos de entrada, errores de carga por fila, resultado completo de `evaluatePortfolio`, `previousRunId` = ronda anterior)
+- **F10** `ConnectionCheck` (comprobación de solo lectura de una fuente: clave, ok/fallo/sin comprobar, modo, detalle, latencia,
+  subcomprobaciones; nunca secretos)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -303,6 +307,7 @@ pnpm swarm:demo ["Investiga el nicho de accesorios para mascotas en USA y Europa
 pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en línea, o encolada para el worker)
 pnpm ops:portfolio [lote.csv | --pipeline | --round=<id>] [--queue]   # análisis masivo (sin archivo: el lote SANDBOX)
 pnpm ops:watch [--queue]   # vigilancia de la cartera bajo estrés ahora (ronda del pipeline frente a la anterior → alertas)
+pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
 npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote SANDBOX de candidatos
 # Tests de integración: TEST_DATABASE_URL=… TEST_REDIS_URL=… pnpm test (se omiten si faltan)
@@ -465,6 +470,36 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 384 tests (113 gatekeeper · 57 connectors · 20 marketplaces · 41 intelligence · 59 agents · 42 jarvis · 24 ops ·
     17 integración Postgres/Redis · 11 web) + smoke E2E con y sin Redis (reintento: «En cola» → «Completada»; Jarvis delega 3
     agentes por la cola).
+
+- [ ] **Fase 10 — Mercado real y bucle de aprendizaje**
+  - **Etapa 1 · Conexiones reales con garantías** (terminada 2026-12-08, **pendiente de confirmación del CEO**)
+    - Registro de las 11 fuentes (`@evolvix/ops` `CONNECTIONS`), por prioridad para encontrar ganadores: Helium 10, SP-API US,
+      API de Claude, Apify, SP-API UE, Meta Ad Library, Bright Data, TikTok Shop, Walmart, Voyage y Slack. Cada una con lo que
+      desbloquea, sus variables y la guía para abrirla. El estado se calcula solo con los **nombres** de las variables.
+    - **Probar conexión** (`probeConnection`): una llamada de solo lectura con las claves configuradas, persistida en `ConnectionCheck`.
+      Funciona también en SANDBOX, para validar las claves antes de pasar a LIVE.
+      - LWA (SP-API) y Walmart: emiten un token.
+      - TikTok Shop: lista las tiendas autorizadas.
+      - Apify: el token y cada actor configurado.
+      - Meta: valida el token.
+      - Claude: Models API del SDK, sin enviar ningún prompt.
+      - Voyage: un embedding, comprobando que devuelve 1024 dimensiones.
+      - Bright Data y Slack no se prueban, con el motivo.
+    - **Contratos de datos** de los scrapers (`checkContract`, política `contracts`):
+      - Cobertura mínima por campo: críticos (id, título, precio, ventas) en el 95 % de los items; importantes (comisión,
+        creadores, MOQ, proveedor) en el 60 %.
+      - Si un lote no la cumple, falla con `DataContractError`, que nombra el campo y su cobertura, en lugar de puntuar productos
+        a 0 $ o sin ventas.
+      - Las grabaciones SANDBOX cumplen los 4 contratos (test).
+    - **Liquidaciones TikTok**: líneas sin `revenue_amount` ni `referral_fee_amount` → `SettlementFieldsError` (se mantiene la tabla
+      publicada y queda el error del paso), nunca una comisión efectiva del 0 %.
+    - Sala `/conexiones`: preparación (x/11), siguiente paso, garantías, contratos incumplidos de los últimos 30 días (tareas del
+      enjambre) y tarjeta por fuente con lo que falta, la última comprobación y la guía. `pnpm ops:connections [--probe]`.
+    - **Error corregido** en un test: las misiones creadas por una prueba desplazaban a otras de las «5 últimas» (fecha fija antigua).
+    - 402 tests (113 gatekeeper · 57 connectors · 23 marketplaces · 46 intelligence · 60 agents · 42 jarvis · 32 ops ·
+      18 integración Postgres/Redis · 11 web) + smoke E2E (sala de Conexiones, «Probar todas»).
+  - **Etapa 2 · Aprender de los lanzamientos** (pendiente): resultados reales frente a lo predicho, calibración determinista de la
+    política y propuesta de una nueva versión que decide el CEO.
 
 ## 10. Decisiones y deuda conocida
 
@@ -659,6 +694,17 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - El trabajo evalúa en línea dentro del job (no re-encola en la cola `portfolio`); la ronda queda como `PortfolioRun`
     (`trigger: watch:<origen>`) y se puede abrir en la sala.
   - No mueve productos ni crea evaluaciones: informa.
+- **Conexiones y contratos (F10)**:
+  - Las claves viven solo en variables de entorno del servidor (gestor de secretos en producción). La sala y el CLI leen sus
+    nombres, nunca sus valores. `ConnectionCheck` no guarda secretos (test).
+  - Una comprobación demuestra credenciales y permisos, no la calidad de los datos: esa la garantiza el contrato con la primera
+    respuesta real. Las fuentes sin configurar no se comprueban ni se guardan.
+  - Contratos = alias del normalizador. Si un actor real nombra distinto un campo, se añade el alias en `normalize.ts` **y** en
+    `contracts.ts`; el test sobre las grabaciones los mantiene alineados.
+  - Lote vacío = respuesta válida (sin resultados), no incumplimiento.
+  - Los incumplimientos se leen de las tareas del enjambre fallidas («Contrato de datos…»); los de la sincronización quedan en sus
+    errores por paso.
+  - Helium 10 cuenta como lista con al menos un informe activo de un nicho real (los nombres con sandbox/demo/e2e/prueba no cuentan).
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

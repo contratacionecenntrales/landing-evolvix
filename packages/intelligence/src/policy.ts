@@ -93,6 +93,8 @@ export interface IntelPolicy {
   };
   compliance: Record<string, string[]>;
   jarvis: { validateMin: number; discardBelow: number };
+  /** F10 data contracts of the scraped sources: share of raw items that must carry each field. */
+  contracts: { minCoverage: { critical: number; important: number } };
   /** Demoability (1-5) for the 12-point form: base + one point per visual hook type seen in the top videos. */
   demoability: { base: number; visualHooks: HookType[] };
   /** Head of Product & Supply Chain: consolidation rules over Sourcing, CFO and Compliance. */
@@ -328,6 +330,11 @@ export const INTEL_POLICY: IntelPolicy = {
     containsChemicals: W("shampoo|spray cleaner|deodorizer|enzyme"),
   },
   jarvis: { validateMin: 0.62, discardBelow: 0.42 },
+  contracts: {
+    // identity, price and sales: virtually every item (a few broken rows are tolerated, never a renamed field)
+    // commission, creators, MOQ, supplier: most items (a renamed field would bias the score towards 0)
+    minCoverage: { critical: 0.95, important: 0.6 },
+  },
   demoability: { base: 2, visualHooks: ["DEMO", "BEFORE_AFTER", "POV"] },
   supply: { marginTolerance: 0.03, maxQuoteLeadTimeDays: 45, minFxBufferPct: 5, vetoOrder: ["GATEKEEPER", "COMPLIANCE", "CFO", "SOURCING"] },
   sourcing: {

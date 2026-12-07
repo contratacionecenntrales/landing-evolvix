@@ -13,3 +13,4 @@ export { SandboxProvider, SANDBOX_MODEL } from "./llm/sandbox.js";
 export { createLlmProvider, LlmNotConfiguredError } from "./llm/factory.js";
 export { SILICONE_REVIEWS, SILICONE_QUOTES, sandboxContext } from "./sandbox/fixtures.js";
 export { draftListing } from "./sandbox/playbooks.js";
+export { probeAnthropic, type ModelsClient } from "./llm/probe.js";

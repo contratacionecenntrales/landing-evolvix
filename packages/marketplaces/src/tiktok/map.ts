@@ -26,14 +26,34 @@ export interface SettlementSample {
   fulfilment: number;
 }
 
+/**
+ * F10 data contract of the Finance statements: the field names (Finance 202309) are verified against the first
+ * real shop. If settled lines exist but none carries the revenue or the referral fee, the names differ: a
+ * silent 0 would make the effective commission 0 % and inflate the margin, so the step fails with the reason
+ * (the gateway records it and keeps the published rate card).
+ */
+export class SettlementFieldsError extends Error {
+  constructor(readonly missing: string[], readonly lines: number) {
+    super(`Contrato de datos incumplido · liquidaciones TikTok Shop: ${lines} línea(s) del producto sin ${missing.join(" ni ")}. ` +
+      "Los nombres de campo de Finance no coinciden con tiktok/map.ts: corrígelos antes de usar tasas efectivas (se mantiene la tabla publicada).");
+    this.name = "SettlementFieldsError";
+  }
+}
+
 /** Aggregate the settled SKU lines of one product across order statements. */
 export function settlementSample(productId: string, statements: TikTokOrderStatement[]): SettlementSample {
   const s: SettlementSample = { orders: 0, units: 0, revenue: 0, referral: 0, transaction: 0, affiliate: 0, fulfilment: 0 };
+  let lineCount = 0;
+  let withRevenue = 0;
+  let withReferral = 0;
   for (const st of statements) {
     const lines = st.sku_statement_transactions.filter((l) => l.product_id === productId);
     if (!lines.length) continue;
     s.orders++;
     for (const l of lines) {
+      lineCount++;
+      if (l.revenue_amount !== undefined && l.revenue_amount !== null) withRevenue++;
+      if (l.referral_fee_amount !== undefined && l.referral_fee_amount !== null) withReferral++;
       s.units += l.quantity ?? 1;
       s.revenue += num(l.revenue_amount);
       s.referral += num(l.referral_fee_amount);
@@ -42,6 +62,8 @@ export function settlementSample(productId: string, statements: TikTokOrderState
       s.fulfilment += num(l.fbt_fulfillment_fee_amount);
     }
   }
+  const missing = [...(lineCount && !withRevenue ? ["revenue_amount"] : []), ...(lineCount && !withReferral ? ["referral_fee_amount"] : [])];
+  if (missing.length) throw new SettlementFieldsError(missing, lineCount);
   return s;
 }
 

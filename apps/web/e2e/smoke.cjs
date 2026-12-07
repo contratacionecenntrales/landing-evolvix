@@ -273,6 +273,15 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("watch panel:", (await page.getByTestId("watch-last").innerText()).replace(/\s+/g, " ").slice(0, 140), "| alerts", await page.getByTestId("watch-alert").count());
   await page.getByTestId("watch-card").screenshot({ path: OUT + "22-vigilancia.png" });
 
+  // Phase 10: Conexiones (status by variable names, read-only checks, data-contract guarantees)
+  await page.goto(BASE + "/conexiones");
+  console.log("connections:", await page.getByTestId("connection").count(), "| ready", await page.getByTestId("readiness").innerText().then((t) => t.replace(/\s+/g, " ")),
+    "| next:", (await page.getByTestId("next-step").innerText()).slice(0, 60));
+  await page.locator('[data-testid="probe-all"] button').click();
+  await page.locator('[data-testid="probe-all"] [role="status"]').waitFor({ timeout: 30000 });
+  console.log("probe all:", await page.locator('[data-testid="probe-all"] [role="status"]').innerText());
+  await page.screenshot({ path: OUT + "24-conexiones.png", fullPage: true });
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

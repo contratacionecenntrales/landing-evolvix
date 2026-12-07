@@ -3,6 +3,7 @@ import {
   type CatalogItem, type Clock, type Sleep, type SpApiRegion, type Transport,
 } from "@evolvix/marketplaces";
 import type { MarketplaceId } from "@evolvix/gatekeeper";
+import { enforceContract } from "./contracts.js";
 import { INTEL_POLICY, type IntelMarket, type IntelPolicy } from "../policy.js";
 import type { CallTrace, ConnectorMode, FactoryOffer, MetaAd, PresenceListing, PresenceMarketplace, TikTokProduct } from "../types.js";
 import { factoryOffer, metaAdFromGraph, metaAdFromScraper, scrapedListing, tiktokProduct } from "./normalize.js";
@@ -114,6 +115,7 @@ export function buildSources(
     async tiktok(keyword, market) {
       const a = actor("TIKTOK", "TikTok Shop");
       const items = await a.client.run(a.actor, apifyInput(a.input, { query: keyword, country: market, maxItems: policy.tiktok.maxItems }));
+      enforceContract("TIKTOK_SHOP", items, policy);
       return items.map((o) => tiktokProduct(o, market, "APIFY")).filter((x): x is TikTokProduct => x !== null);
     },
 
@@ -126,6 +128,7 @@ export function buildSources(
     async metaScraper(keyword, country) {
       const a = actor("META", "Meta Ad Library (scraper)");
       const items = await a.client.run(a.actor, apifyInput(a.input, { query: keyword, country, maxItems: 50 }));
+      enforceContract("META_ADS_SCRAPER", items, policy);
       return items.map((o) => metaAdFromScraper(o, country)).filter((x): x is MetaAd => x !== null);
     },
 
@@ -139,6 +142,7 @@ export function buildSources(
         const a = actor(platform === "ALIBABA" ? "ALIBABA" : "1688", platform === "ALIBABA" ? "Alibaba" : "1688");
         raw = await a.client.run(a.actor, apifyInput(a.input, { query: keyword, country: "CN", maxItems: policy.factory.maxItems }));
       }
+      enforceContract("FACTORY", raw, policy);
       const source = provider === "BRIGHTDATA" ? "BRIGHTDATA" : "APIFY";
       return raw.map((o) => factoryOffer(o, platform, source)).filter((x): x is FactoryOffer => x !== null);
     },
@@ -183,6 +187,7 @@ export function buildSources(
       if (mp === "TIKTOK_US") {
         const a = actor("TIKTOK", "TikTok Shop");
         const items = await a.client.run(a.actor, apifyInput(a.input, { query: keyword, country: "US", maxItems: policy.tiktok.maxItems }));
+        enforceContract("TIKTOK_SHOP", items, policy);
         return items.map((o) => tiktokProduct(o, "US", "APIFY")).filter((x): x is TikTokProduct => x !== null).map((p) => {
           const l: PresenceListing = { id: `TIKTOK_US-${p.id}`, marketplace: "TIKTOK_US", title: p.title, currency: p.currency, price: p.price, dailySales: p.sales7d / 7, source: "APIFY" };
           if (p.imageUrl) l.imageUrl = p.imageUrl;
@@ -191,6 +196,7 @@ export function buildSources(
       }
       const a = actor(mp === "TEMU_US" ? "TEMU" : "ALIEXPRESS", mp === "TEMU_US" ? "Temu" : "AliExpress");
       const items = await a.client.run(a.actor, apifyInput(a.input, { query: keyword, country: "US", maxItems: 20 }));
+      enforceContract("SCRAPED_LISTING", items, policy);
       return items.map((o) => scrapedListing(o, mp)).filter((x): x is PresenceListing => x !== null);
     },
   };

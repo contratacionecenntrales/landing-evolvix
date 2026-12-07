@@ -4,12 +4,13 @@
  * pnpm ops:study [--queue] [productId…] — cross-market Amazon study (6 marketplaces) now.
  * pnpm ops:swarm "orden" [--queue]      — swarm mission over Postgres (inline, or the worker with --queue).
  * pnpm ops:watch [--queue]             — weekly stress watch of the pipeline now (bulk analysis vs the previous round → alerts).
+ * pnpm ops:connections [--probe]       — status of every external source (variable names only) and, with --probe, a read-only check of each.
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
  */
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { parseBulkCandidates } from "@evolvix/connectors";
-import { createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
+import { createConnectionsRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
 import { InlineQueue } from "@evolvix/ops";
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -94,8 +95,21 @@ try {
         for (const a of s.alerts) console.log(`    ${a.severity === "CRITICAL" ? "🔴" : a.severity === "WARNING" ? "🟠" : "🔵"} ${a.title}`);
       }
     }
+  } else if (cmd === "connections") {
+    const conn = createConnectionsRuntime({ db: rt.db });
+    const probes = rest.includes("--probe") ? new Map((await conn.probeAll("cli")).map((p) => [p.key, p])) : null;
+    const o = await conn.overview();
+    console.log(`Conexiones · modo ${o.mode} · ${o.ready}/${o.total} listas${o.next ? ` · siguiente paso: ${o.next.def.name}` : ""}`);
+    for (const c of o.connections) {
+      const icon = c.state === "READY" ? "✓" : c.state === "PARTIAL" ? "◐" : c.state === "MANUAL" ? "✎" : "·";
+      const extra = c.state === "MANUAL" ? `${o.helium10.real} informe(s) reales` : c.missing.length ? `falta ${c.missing.join(", ")}` : c.live ? "datos reales" : "lista (modo demostración)";
+      console.log(`  ${icon} ${String(c.def.priority).padStart(2)}. ${c.def.name.padEnd(40)} ${extra}`);
+      const p = probes?.get(c.key);
+      if (p && p.ok !== null) console.log(`       ${p.ok ? "✓" : "✗"} ${p.detail}`);
+    }
+    for (const v of o.violations) console.log(`  ⚠ ${v.agentKey}: ${v.message}`);
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch [--queue] [productId…]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|connections [--queue|--probe] [productId…]");
     process.exitCode = 1;
   }
 } finally {

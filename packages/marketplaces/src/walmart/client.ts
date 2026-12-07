@@ -37,7 +37,8 @@ export class WalmartClient {
     return d.items ?? [];
   }
 
-  private async token(): Promise<string> {
+  /** Client-credentials token (also the connection check of the Conexiones room). */
+  async token(): Promise<string> {
     const now = this.clock().getTime();
     if (this.cached && now < this.cached.expiresAt) return this.cached.token;
     this.calls++;
