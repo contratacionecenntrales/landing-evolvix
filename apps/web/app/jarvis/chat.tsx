@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Bot, CheckCircle2, Loader2, Send, User, XCircle } from "lucide-react";
 import type { JarvisEvent, DecisionProposal } from "@evolvix/jarvis";
-import type { SupplyBrief } from "@evolvix/intelligence";
+import type { ProductBrief } from "@evolvix/intelligence";
 import { SwarmLive } from "@/components/swarm-live";
 import { Badge } from "@/components/ui/badge";
 import { RecommendationBadge } from "@/components/agent-badges";
@@ -21,7 +21,7 @@ interface AgentView { runId: string; agent: string; parentRunId: string | null; 
 export interface TurnView {
   key: string; message: string; runId: string | null; status: Status; steps: Step[]; draft: string; answer: string;
   proposals: DecisionProposal[]; agents: AgentView[]; error: string | null;
-  briefs?: SupplyBrief[];
+  briefs?: ProductBrief[];
   missions?: Array<{ missionId: string; query: string; mode: string; niche: string; keywords: string[]; markets: string[] }>;
 }
 
@@ -40,6 +40,7 @@ const EXAMPLES = [
   "Buenos días, ¿qué hay hoy?",
   "Investiga el nicho de accesorios para mascotas en USA y Europa",
   "Analiza los contenedores de silicona para USA y Europa, dime si pasa nuestros 12 filtros y prepárame el escandallo",
+  "Prepara el lanzamiento de los contenedores de silicona: listing y campañas PPC",
   "¿Cómo está el pipeline?",
   "Recuerda que el margen mínimo para suplementos es 35 %",
 ];
@@ -63,7 +64,7 @@ function apply(t: TurnView, e: JarvisEvent | { type: "error"; error: string }): 
     case "proposal":
       return { ...t, proposals: [...t.proposals.filter((p) => p.evaluationId !== e.proposal.evaluationId), e.proposal] };
     case "manager.brief":
-      return { ...t, briefs: [...(t.briefs ?? []).filter((b) => b.evaluationId !== e.brief.evaluationId), e.brief] };
+      return { ...t, briefs: [...(t.briefs ?? []).filter((b) => b.evaluationId !== e.brief.evaluationId || b.managerKey !== e.brief.managerKey), e.brief] };
     case "mission.launched": {
       const { type: _t, ...m } = e;
       return { ...t, missions: [...(t.missions ?? []), m] };
@@ -160,7 +161,7 @@ export function JarvisChat({ conversationId, initialTurns, focusOptions, initial
                     <SwarmLive missionId={m.missionId} query={m.query} status="QUEUED" />
                   </div>
                 ))}
-                {(t.briefs ?? []).map((b) => <SupplyBriefCard key={b.evaluationId} brief={b} />)}
+                {(t.briefs ?? []).map((b) => <BriefCard key={`${b.managerKey}:${b.evaluationId}`} brief={b} />)}
                 {t.status === "RUNNING" && t.draft ? <div aria-live="polite" className="text-sm"><RichText text={t.draft} /></div> : null}
                 {t.status === "RUNNING" && !t.draft && t.steps.length === 0 ? <p className="flex items-center gap-2 text-sm text-ink-2"><Loader2 aria-hidden className="size-4 animate-spin" />Jarvis está pensando…</p> : null}
                 {t.answer ? <div className="rounded-lg border border-line bg-surface p-4 text-sm leading-relaxed" data-testid="jarvis-answer"><RichText text={t.answer} /></div> : null}
@@ -243,17 +244,22 @@ function Timeline({ turn }: { turn: TurnView }) {
   );
 }
 
-const SUPPLY_TEXT = { GO: "Adelante", NO_GO: "No seguir", REVIEW: "Revisar con condiciones" } as const;
+const BRIEF_TEXT = {
+  HEAD_PRODUCT_SUPPLY: { GO: "Adelante", NO_GO: "No seguir", REVIEW: "Revisar con condiciones" },
+  HEAD_GROWTH: { GO: "Listo para lanzar", NO_GO: "No lanzar", REVIEW: "Lanzar con condiciones" },
+} as const;
+const MANAGER_TITLE = { HEAD_PRODUCT_SUPPLY: "Head of Product & Supply Chain", HEAD_GROWTH: "Head of Growth & Launch" } as const;
 const SUPPLY_TONE = { GO: "border-good text-good-text", NO_GO: "border-critical text-critical", REVIEW: "border-warning" } as const;
 
-/** Level 2 hand-off: what the Head of Product & Supply Chain gives Jarvis (Sourcing + CFO + Compliance). */
-function SupplyBriefCard({ brief }: { brief: SupplyBrief }) {
-  const points = brief.conflicts.filter((c) => c.effect !== "NOTED");
+/** Level 2 hand-off: what a Manager gives Jarvis (Supply: Sourcing + CFO + Compliance · Growth: Listing + Media Buyer). */
+function BriefCard({ brief }: { brief: ProductBrief }) {
+  const points: Array<{ id: string; title: string; resolution: string; effect: string }> = brief.conflicts.filter((c) => c.effect !== "NOTED");
+  const key = brief.managerKey;
   return (
-    <div className="rounded-lg border border-line p-3 text-xs" data-testid="supply-brief">
+    <div className="rounded-lg border border-line p-3 text-xs" data-testid={key === "HEAD_GROWTH" ? "growth-brief" : "supply-brief"}>
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium">Head of Product &amp; Supply Chain</span>
-        <Badge className={SUPPLY_TONE[brief.recommendation]}>{SUPPLY_TEXT[brief.recommendation]}</Badge>
+        <span className="text-sm font-medium">{MANAGER_TITLE[key]}</span>
+        <Badge className={SUPPLY_TONE[brief.recommendation]}>{BRIEF_TEXT[key][brief.recommendation]}</Badge>
       </div>
       <p className="text-ink-2">{brief.headline}</p>
       {points.length ? (

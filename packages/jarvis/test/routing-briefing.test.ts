@@ -105,6 +105,11 @@ describe("proposeDecision", () => {
     expect(proposeDecision(e("PASS"), [o("REVIEW")]).type).toBe("HOLD");
     expect(proposeDecision(e("PASS"), [o(null, "FAILED")]).rationale).toContain("sin informe: Agente CFO");
     expect(proposeDecision(e("REVIEW"), [o("GO")])).toEqual({ type: "HOLD", rationale: "Gatekeeper REVIEW (78,6/100): Faltan datos de M05" });
+    // Manager briefs: any NO_GO vetoes, APPROVE needs every brief GO, REVIEW points become HOLD reasons
+    const growth = (recommendation: "GO" | "NO_GO" | "REVIEW") => ({ managerKey: "HEAD_GROWTH", recommendation, headline: "h", conflicts: [{ title: "El PPC de lanzamiento pierde dinero por pedido", effect: "CONDITION" }] });
+    expect(proposeDecision(e("PASS"), [o("GO")], [growth("NO_GO")])).toEqual({ type: "REJECT", rationale: "Head of Growth & Launch: El PPC de lanzamiento pierde dinero por pedido" });
+    expect(proposeDecision(e("PASS"), [o("GO")], [{ ...growth("GO"), conflicts: [] }, { managerKey: "HEAD_PRODUCT_SUPPLY", recommendation: "GO", headline: "s" }]).type).toBe("APPROVE");
+    expect(proposeDecision(e("PASS"), [o("GO")], [growth("REVIEW")]).rationale).toBe("Gatekeeper PASS (78,6/100) · Head of Growth & Launch pide resolver: El PPC de lanzamiento pierde dinero por pedido");
   });
 });
 

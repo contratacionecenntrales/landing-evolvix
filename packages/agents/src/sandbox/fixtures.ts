@@ -42,7 +42,7 @@ export const SILICONE_REVIEWS: ReviewInput[] = [
 export const SILICONE_QUOTES: SupplierQuoteInput[] = [
   { supplier: "Ningbo HomeWare Co.", unitCost: 3.1, incoterm: "FOB", moq: 1000, manufacturingDays: 20, notes: "Proveedor actual del candidato; LFGB disponible." },
   { supplier: "Shenzhen SiliTech", unitCost: 2.85, incoterm: "FOB", moq: 3000, manufacturingDays: 28, notes: "Junta de silicona reforzada en tapa; FDA 21 CFR 177.2600." },
-  { supplier: "Xiamen PackPro (DDP)", unitCost: 4.95, incoterm: "DDP", moq: 1500, manufacturingDays: 18, ddpTransitDays: 32, notes: "DDP Amazon US, incluye aranceles." },
+  { supplier: "Xiamen PackPro (DDP)", unitCost: 4.95, incoterm: "DDP", moq: 1500, manufacturingDays: 18, ddpTransitDays: 32, ddpRegion: "US", notes: "DDP Amazon US, incluye aranceles." },
 ];
 
 /** Full SANDBOX context for an agent task on a candidate (silicone containers by default). */

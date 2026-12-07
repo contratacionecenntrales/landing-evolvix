@@ -119,7 +119,7 @@ pnpm worker                                        # BullMQ: trabajos y tareas p
 pnpm ops:study [--queue] [productId…]   # estudio de mercado Amazon ahora
 ```
 
-## War Room V2: enjambre de inteligencia de mercado (Fase 6, etapas 1 y 2)
+## War Room V2: enjambre de inteligencia de mercado (Fase 6, etapas 1 a 3)
 
 El sistema trabaja como una organización de 3 niveles: los **Scouts** investigan en paralelo, el **Head of Market
 Intelligence** cruza, filtra y resuelve contradicciones, y **JARVIS** solo lee su Executive Brief y propone al CEO
@@ -139,6 +139,13 @@ Intelligence** cruza, filtra y resuelve contradicciones, y **JARVIS** solo lee s
   Aprobar · Más datos · Descartar** con las oportunidades del enjambre y los productos evaluados. Pídele a Jarvis
   «Investiga el nicho de…» y desplegará la misión desde el chat; pídele el escandallo, el sourcing o el compliance de un
   producto y el **Head of Product & Supply Chain** consolidará a Sourcing, CFO y Compliance en un único brief.
+- **Head of Growth & Launch:** pídele a Jarvis «prepara el lanzamiento de…» y consolidará Listing y Media Buyer en un brief
+  (listing publicable, keywords cubiertas, colchón bajo el ACOS de equilibrio, afiliados TikTok, presupuesto frente al lote).
+- **Sourcing & Fábricas** (`/sourcing`, Pantalla 3): cotizaciones lado a lado con el landed cost, margen, ROI y plazo que calcula
+  el Gatekeeper en cada marketplace, landed US frente a UE, alertas FDA/CE con los certificados que cita cada proveedor y las
+  fábricas del radar Alibaba/1688.
+- **Laboratorio H10 & Matriz** (`/laboratorio`, Pantalla 5): los exports de Helium 10 del nicho (Xray top 10, Black Box,
+  keywords) y la matriz del producto en Amazon US/UK/DE/FR/IT/ES, Walmart y TikTok Shop, con la procedencia de cada cifra.
 - **SANDBOX:** las mismas fuentes sobre respuestas grabadas, con su latencia real (desactívala con
   `EVOLVIX_SANDBOX_LATENCY=off`). **LIVE:** `APIFY_TOKEN` + actores, `META_ADS_ACCESS_TOKEN`, `BRIGHTDATA_TOKEN`, SP-API y
   Walmart (ver `.env.example`); una fuente sin credenciales falla sola y el resto sigue.

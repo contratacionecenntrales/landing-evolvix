@@ -14,7 +14,7 @@ import { JARVIS_POLICY, type JarvisPolicy } from "./policy.js";
 import { JARVIS_SYSTEM_PROMPT } from "./prompt.js";
 import type { DecisionProposal } from "./proposals.js";
 import { DECISION_LABEL, REC_LABEL } from "./sandbox.js";
-import type { SupplyBrief } from "@evolvix/intelligence";
+import type { ProductBrief } from "@evolvix/intelligence";
 import type { MissionPort } from "./supply.js";
 import { JARVIS_TOOLS, runJarvisTool, type DelegatedReport, type DelegateTask, type Focus, type JarvisToolEnv } from "./tools.js";
 
@@ -52,7 +52,7 @@ export type JarvisEvent =
   | { type: "agent.tool"; runId: string; agent: DepartmentAgent; name: string; ok: boolean }
   | { type: "agent.finished"; runId: string; agent: DepartmentAgent; status: "SUCCEEDED" | "FAILED"; recommendation: string | null; summary: string | null; error: string | null }
   | { type: "proposal"; proposal: DecisionProposal }
-  | { type: "manager.brief"; brief: SupplyBrief }
+  | { type: "manager.brief"; brief: ProductBrief }
   | { type: "mission.launched"; missionId: string; query: string; mode: string; niche: string; keywords: string[]; markets: string[] }
   | { type: "turn.finished"; runId: string; status: "SUCCEEDED" | "FAILED"; answer: string; proposals: DecisionProposal[]; error: string | null };
 
@@ -63,7 +63,7 @@ export interface JarvisTurnResult {
   error: string | null;
   proposals: DecisionProposal[];
   delegated: DelegatedReport[];
-  briefs: SupplyBrief[];
+  briefs: ProductBrief[];
   launched: JarvisToolEnv["launched"];
   memoriesUsed: MemoryHit[];
   toolCalls: Array<{ id: string; name: string; input: unknown; output?: unknown; error?: string }>;
@@ -244,9 +244,9 @@ export class JarvisCore {
       const e = await this.deps.data.evaluation(evaluationId);
       if (!e) continue;
       const proposal = env.proposals.find((p) => p.evaluationId === evaluationId);
-      const brief = env.briefs.find((b) => b.evaluationId === evaluationId);
+      const briefs = env.briefs.filter((b) => b.evaluationId === evaluationId);
       const recs = reports.map((r) => `${AGENT_NAME[r.agent]}: ${r.status === "SUCCEEDED" ? REC_LABEL[r.recommendation ?? "INFO"] : "sin informe"}`).join("; ");
-      const content = `${isoDate(asOf)} · Análisis de ${e.name} (Gatekeeper ${e.result.totalScore}/100, ${e.result.verdict}). ${recs}.${proposal ? ` Propuesta de Jarvis: ${DECISION_LABEL[proposal.type]} — ${proposal.rationale}` : ""}`;
+      const content = `${isoDate(asOf)} · Análisis de ${e.name} (Gatekeeper ${e.result.totalScore}/100, ${e.result.verdict}). ${recs}.${briefs.map((b) => ` ${b.managerKey === "HEAD_GROWTH" ? "Head of Growth" : "Head of Supply"}: ${b.headline}.`).join("")}${proposal ? ` Propuesta de Jarvis: ${DECISION_LABEL[proposal.type]} — ${proposal.rationale}` : ""}`;
       await this.deps.memory.remember({
         kind: "CONVERSATION", content, productId: e.productId, sourceKey: `jarvis-run:${runId}:${evaluationId}`,
         metadata: { runId, evaluationId, focus: focus?.evaluationId ?? null }, createdAt: asOf,

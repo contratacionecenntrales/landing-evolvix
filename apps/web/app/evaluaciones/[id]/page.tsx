@@ -205,7 +205,7 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
         </Card>
       </div>
 
-      <Card>
+      <Card id="agentes">
         <CardHeader>
           <CardTitle>Enviar a un agente</CardTitle>
           <CardDescription>El agente trabaja sobre esta evaluación (candidato, keywords del nicho y los datos que añadas) con herramientas deterministas; cada cifra de su informe cita la llamada que la produjo.</CardDescription>

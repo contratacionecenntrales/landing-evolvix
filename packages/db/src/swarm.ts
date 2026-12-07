@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import {
-  INTEL_POLICY, ORG, type SupplyBrief, type Helium10Data, type IntelligenceReport, type JarvisReview, type ManagerBrief, type MissionPlan,
+  INTEL_POLICY, ORG, type SupplyBrief, type GrowthBrief, type ProductBrief, type Helium10Data, type IntelligenceReport, type JarvisReview, type ManagerBrief, type MissionPlan,
   type MissionRecord, type NewTask, type SwarmEvent, type SwarmStore, type TaskRecord,
 } from "@evolvix/intelligence";
 import type { ImportsRepo } from "./imports.js";
@@ -263,16 +263,19 @@ export class SwarmRepo implements SwarmStore {
     });
   }
 
-  /** Level 2 summaries for the Command Center: Market Intelligence (latest brief) and Product & Supply (Jarvis runs). */
+  /** Level 2 summaries for the Command Center: Market Intelligence (latest brief), Product & Supply and Growth & Launch (Jarvis runs). */
   async managerSummaries() {
     const [mb, runs] = await Promise.all([
       this.db.managerBrief.findFirst({ orderBy: { createdAt: "desc" }, include: { mission: { select: { id: true, query: true, status: true, createdAt: true } } } }),
       this.db.agentRun.findMany({ where: { agent: "JARVIS", status: "SUCCEEDED" }, orderBy: { startedAt: "desc" }, take: 40, select: { id: true, startedAt: true, output: true } }),
     ]);
     const supply: Array<SupplyBrief & { runId: string }> = [];
+    const growth: Array<GrowthBrief & { runId: string }> = [];
     for (const r of runs) {
-      for (const b of ((r.output as { briefs?: SupplyBrief[] } | null)?.briefs ?? [])) {
-        if (!supply.some((x) => x.evaluationId === b.evaluationId)) supply.push({ ...b, runId: r.id });
+      for (const b of ((r.output as { briefs?: ProductBrief[] } | null)?.briefs ?? [])) {
+        // briefs stored before Growth existed carry no other managerKey: they are supply briefs
+        if (b.managerKey === "HEAD_GROWTH") { if (!growth.some((x) => x.evaluationId === b.evaluationId)) growth.push({ ...b, runId: r.id }); }
+        else if (!supply.some((x) => x.evaluationId === b.evaluationId)) supply.push({ ...b, runId: r.id });
       }
     }
     const brief = (mb?.brief ?? null) as ManagerBrief | null;
@@ -283,6 +286,7 @@ export class SwarmRepo implements SwarmStore {
         sources: brief.sources,
       } : null,
       supply: supply.slice(0, 5),
+      growth: growth.slice(0, 5),
     };
   }
 }

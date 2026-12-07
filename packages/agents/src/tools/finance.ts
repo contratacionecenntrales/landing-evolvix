@@ -302,6 +302,8 @@ export const supplierQuotesTool = defineTool({
       const warnings: string[] = [];
       let sourcing: Partial<SourcingInput>;
       if (q.incoterm === "DDP") {
+        const dest = q.ddpRegion ?? profileOf(c.primaryMarketplace).region;
+        if (dest !== profileOf(id).region) return { supplier: q.supplier, error: `Precio DDP con destino ${dest}: no vale para ${profileOf(id).region} (aranceles distintos).` };
         sourcing = { unitCost: q.unitCost, incoterm: "DDP", moq: q.moq, manufacturingDays: q.manufacturingDays, ddpTransitDays: q.ddpTransitDays ?? 0, freight: undefined };
       } else {
         if (!c.sourcing.freight) return { supplier: q.supplier, error: "Cotización FOB/EXW pero el candidato no tiene cotización de flete (es DDP)." };

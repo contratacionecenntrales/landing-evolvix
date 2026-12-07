@@ -23,6 +23,8 @@ export const supplierQuoteSchema = z.object({
   manufacturingDays: z.number().nonnegative(),
   /** Door-to-door days when the quote is DDP. */
   ddpTransitDays: z.number().nonnegative().optional(),
+  /** Region a DDP price delivers to (it includes that region's duties); defaults to the primary marketplace's region. */
+  ddpRegion: z.enum(["US", "EU", "UK"]).optional(),
   notes: z.string().optional(),
 });
 export type SupplierQuoteInput = z.infer<typeof supplierQuoteSchema>;

@@ -13,4 +13,4 @@ export { EventChannel } from "./channel.js";
 export { JARVIS_SYSTEM_PROMPT } from "./prompt.js";
 export { InMemoryJarvisData, SANDBOX_NICHE, type SandboxEntry } from "./sandbox-data.js";
 export * as fmt from "./format.js";
-export { supplyBriefs, isSupplyAnalyst, type MissionPort, type MissionDigest } from "./supply.js";
+export { productBriefs, isSupplyAnalyst, isGrowthAnalyst, managerOf, type MissionPort, type MissionDigest } from "./supply.js";

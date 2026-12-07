@@ -49,8 +49,8 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Agentes (F3 ✅) | `@evolvix/agents` (TS): runtime propio sobre `@anthropic-ai/sdk` (Claude API) + proveedor SANDBOX determinista; el scoring se invoca en proceso, **nunca se re-implementa** |
 | Orquestador (F4 ✅) | `@evolvix/jarvis` (TS): JarvisCore, memoria vectorial pgvector (embeddings Voyage en LIVE / hashing determinista en SANDBOX), streaming NDJSON |
 | Conectores (F5 ✅) | `@evolvix/marketplaces`: SP-API (LWA), TikTok Shop Partner API (firma HMAC), Walmart Marketplace; transporte inyectable (fetch con reintentos / respuestas grabadas en SANDBOX) |
-| Operaciones (F5 ✅) | `@evolvix/ops`: sincronización → tarifas reales → re-evaluación → alertas; briefing programado; BullMQ + Redis (`apps/worker`) o ejecución en línea sin Redis |
-| Inteligencia (F6 🚧) | `@evolvix/intelligence`: conectores modulares (`src/connectors/`: Apify, Bright Data, Meta Graph `ads_archive`, SP-API `searchCatalogItems`), 4 Scouts, Head of Market Intelligence, Head of Product & Supply Chain, revisión de Jarvis, `SwarmEngine` (concurrente, eventos persistidos) |
+| Operaciones (F5 ✅) | `@evolvix/ops`: sincronización → tarifas reales → re-evaluación → alertas; briefing programado; `buildMarketMatrix` (Pantalla 5); BullMQ + Redis (`apps/worker`) o ejecución en línea sin Redis |
+| Inteligencia (F6 🚧) | `@evolvix/intelligence`: conectores modulares (`src/connectors/`: Apify, Bright Data, Meta Graph `ads_archive`, SP-API `searchCatalogItems`), 4 Scouts, Head of Market Intelligence, Head of Product & Supply Chain, Head of Growth & Launch, `buildSourcingBoard`/`factoryLeads` (Pantalla 3), revisión de Jarvis, `SwarmEngine` (concurrente, eventos persistidos) |
 | Tiempo real (F6 🚧) | SSE `GET /api/swarm/stream` (sondeo de `SwarmEvent` por id: funciona igual con el motor en la web o en el worker) |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
@@ -70,6 +70,7 @@ evolvix/
 │       ├── app/                  #   /  ·  /nichos  ·  /nichos/[id]  ·  /evaluaciones/[id](/json)
 │       │   │                     #   /productos (imágenes + estudio 6 Amazon)  ·  /productos/[id] (galería, tabla, ASIN)
 │       │   │                     #   /agentes  ·  /agentes/[id] (informe + consultas + traza)
+│       │   │                     #   F6: /sala-de-juntas · /radar · /sourcing (Pantalla 3) · /laboratorio (Pantalla 5)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
 │       │   │                     #   memoria · F6: Managers, enjambre en vivo, Kanban Aprobar/Más datos/Descartar,
 │       │   │                     #   misiones lanzadas desde el chat, brief del Head of Supply
@@ -95,6 +96,8 @@ evolvix/
 │   │   ├── src/scouts/           #   TikTok & Viral Spy · Meta Ads Spy · Alibaba/1688 Radar · Arbitraje · Hunter (Helium 10)
 │   │   ├── src/managers/         #   Head of Market Intelligence (consolidación, conflictos, ruido)
 │   │   │                         #   · product-supply.ts: Head of Product & Supply Chain (Sourcing + CFO + Compliance)
+│   │   │                         #   · product-growth.ts: Head of Growth & Launch (Listing + Media Buyer)
+│   │   ├── src/sourcing.ts       #   Pantalla 3: cotizaciones × marketplaces con el Gatekeeper, FDA/CE con evidencia, fábricas del radar
 │   │   ├── src/jarvis-review.ts  #   nivel 3: VALIDAR / PEDIR MÁS DATOS / DESCARTAR por oportunidad
 │   │   ├── src/engine.ts         #   SwarmEngine: plan → Promise.allSettled de los scouts → manager → Jarvis
 │   │   ├── src/store.ts          #   SwarmStore (puerto) · memory-store.ts
@@ -117,6 +120,7 @@ evolvix/
 │   │   ├── src/alerts.ts         #   reglas puras (observación, tarifas, evaluación, sync) + reconcile
 │   │   ├── src/refresh.ts        #   re-evaluación con las tarifas frescas (Gatekeeper)
 │   │   ├── src/study.ts          #   estudio de mercado Amazon (puro): plantilla de costes por región, economía por marketplace
+│   │   ├── src/matrix.ts         #   Market Matrix (Pantalla 5): Amazon ×6 + Walmart + TikTok con la procedencia de cada cifra
 │   │   ├── src/service.ts        #   OpsService: syncMarketplaces, dailyBriefing
 │   │   ├── src/queue.ts · bull.ts#   JobQueue: InlineQueue / BullQueue + startWorker + job schedulers
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
@@ -359,7 +363,7 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
     - Cola `swarm` en BullMQ (`pnpm worker`) o ejecución desacoplada en el proceso web; `pnpm ops:swarm` en la terminal.
     - 333 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 23 intelligence · 57 agents · 36 jarvis · 17 ops ·
       13 integración Postgres/Redis · 10 web) + smoke E2E (misión en vivo con ≥ 2 scouts a la vez → Radar → formulario prerrellenado).
-  - **Etapa 2 (terminada 2026-12-06, pendiente de confirmación del CEO):**
+  - **Etapa 2 (terminada 2026-12-06, confirmada por el CEO):**
     - **Head of Product & Supply Chain** (`consolidateProductSupply`, puro): consolida Sourcing, CFO y Compliance de un producto
       en un `SupplyBrief` (GO / REVIEW / NO_GO, vetos, debate registrado, condiciones, cifras conservadoras, hash).
     - Jarvis: herramientas `launch_mission` y `swarm_status`, intenciones MISSION/SWARM, eventos `manager.brief` y
@@ -370,8 +374,18 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
       desplegada desde el chat con sus 7 agentes en directo y tarjeta del brief de supply.
     - 342 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 29 intelligence · 57 agents · 38 jarvis · 17 ops ·
       13 integración Postgres/Redis · 11 web) + smoke E2E (misión desde el chat con ≥ 2 agentes a la vez, brief, Kanban).
-  - Etapa 3: **Pantalla 3** (Sourcing & Factory Intelligence: proveedores lado a lado, landed cost US vs EU con el Gatekeeper,
-    alertas FDA/CE) y **Pantalla 5** (Laboratorio Helium 10 + matriz Amazon US/EU, Walmart, TikTok); Head of Growth & Launch.
+  - **Etapa 3 (terminada 2026-12-07, pendiente de confirmación del CEO):**
+    - **Head of Growth & Launch** (`consolidateGrowthLaunch`, puro): consolida Listing y Media Buyer en un `GrowthBrief`
+      (listo para lanzar / con condiciones / no lanzar; colchón bajo el ACOS de equilibrio, cobertura de keywords, política del
+      listing, colchón para afiliados TikTok, presupuesto frente al lote). Jarvis lo recibe como el de Supply (`via: HEAD_GROWTH`,
+      evento `manager.brief`, tarjeta en el chat y en el resumen de Managers); la regla de propuesta trata igual todos los briefs.
+    - **Pantalla 3** `/sourcing`: cotizaciones lado a lado (la del candidato + las pegadas) costeadas por el Gatekeeper en cada
+      marketplace, resumen conservador por región, landed US frente a UE, requisitos FDA/CE/contacto alimentario con la evidencia
+      que citan los proveedores y fábricas del radar Alibaba/1688 con landed **estimado**.
+    - **Pantalla 5** `/laboratorio`: casillas Helium 10 del nicho, Xray top 10 (concentración del top 3), keywords de
+      Cerebro + Magnet, Black Box y Market Matrix (Amazon ×6, Walmart, TikTok Shop US/UK) con procedencia de cada cifra.
+    - 356 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 40 intelligence · 57 agents · 39 jarvis · 19 ops ·
+      13 integración Postgres/Redis · 11 web) + smoke E2E (brief de Growth desde el chat, Sourcing, Laboratorio).
 
 ## 10. Decisiones y deuda conocida
 
@@ -511,6 +525,25 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
   puntuación. Se muestran las oportunidades de las 4 últimas misiones con brief (la más reciente por clave). Aprobar una
   oportunidad crea/reutiliza el nicho `Radar · <producto>` y enlaza su formulario prerrellenado; cada decisión va a memoria.
   Las decisiones de producto siguen siendo `Decision` (MORE_DATA = HOLD, DISCARD = REJECT).
+- **Head of Growth & Launch (F6·E3)**:
+  - Política `growth`: colchón mínimo de 5 pp bajo el ACOS de equilibrio (por debajo → marcado; ACOS esperado > equilibrio →
+    condición), cobertura de keywords ≥ 60 %, comisión de afiliado ≥ 15 % si el producto vende en TikTok, presupuesto de
+    lanzamiento ≤ 50 % del coste del lote (landed × unidades del envío); vetos GATEKEEPER → LISTING → MEDIA_BUYER.
+  - La clave del Manager es `HEAD_GROWTH` (la del organigrama). Los artefactos de los analistas (borrador de listing, plan PPC)
+    siguen visibles para el CEO aunque Jarvis solo lea el brief.
+  - `ProductBrief = SupplyBrief | GrowthBrief` (discriminado por `managerKey`); los briefs antiguos sin Growth se leen como Supply.
+- **Sourcing (Pantalla 3)**:
+  - Una cotización DDP solo vale para la región a la que entrega (`ddpRegion`, por defecto la del marketplace principal): un DDP
+    US incluye aranceles US y no se aplica a la UE ni a UK. El Agente Sourcing aplica la misma regla.
+  - EXW se costea como FOB pero avisa de los gastos en origen; MOQ > unidades por envío avisa de la caja inmovilizada.
+  - Evidencia de certificados = patrones de la política en las notas de la cotización (`cs:` = sensible a mayúsculas, p. ej.
+    REACH frente a «reach out»). Un requisito queda cubierto si está obtenido o si un proveedor lo cita: **sigue siendo
+    responsabilidad de Compliance verificar el documento**.
+  - El landed de las fábricas del radar es FOB × factor de la política: solo para cribar; la cifra de decisión sale al pegar la
+    cotización (lanzador de agentes de la evaluación).
+- **Market Matrix (Pantalla 5)**: no estima nada. Amazon = estudio a precio de Buy Box; Walmart/TikTok = observación del
+  conector y su tarifa, con la economía de la evaluación **a nuestro precio** (etiquetado). Una columna sin datos dice «Sin
+  medir» y qué falta. Por defecto se muestra el producto con el estudio más completo y su nicho.
 - **Misiones desde el chat**: la intención MISSION («investiga…», «busca productos…») lanza la misión con el mismo motor
   que la Sala de Juntas (`MissionPort` inyectado: cola o proceso web) y **no** delega en agentes; el turno termina al
   desplegarla y el chat la sigue en directo. «¿Cómo va el enjambre?» (SWARM) resume las últimas misiones.
@@ -594,9 +627,9 @@ Corren en paralelo (`Promise.allSettled`): un fallo no detiene a los demás y el
 |---|---|---|
 | 1. Command Center (despacho de Jarvis): chat, resumen de Managers, alertas, estado del enjambre, Kanban de decisiones | `/jarvis` | **2** |
 | 2. Radar Viral & Ad Spy: grid de productos virales y anuncios ganadores, desglose de hooks, «Enviar a validación de 12 puntos» | `/radar` | **1** |
-| 3. Sourcing & Factory Intelligence: proveedores lado a lado, landed cost US vs EU, alertas FDA/CE | `/sourcing` | 3 |
+| 3. Sourcing & Factory Intelligence: proveedores lado a lado, landed cost US vs EU, alertas FDA/CE | `/sourcing` | **3** |
 | 4. Sala de Juntas: organigrama vivo, terminales paralelas por agente, debate del Manager, entrega a Jarvis | `/sala-de-juntas` | **1** |
-| 5. Laboratorio Helium 10 & Market Matrix | `/laboratorio` | 3 |
+| 5. Laboratorio Helium 10 & Market Matrix | `/laboratorio` | **3** |
 
 - **«Enviar a validación de 12 puntos»** abre el formulario de evaluación de un nicho `Radar · <producto>`,
   prerrellenado con lo que el enjambre sabe:

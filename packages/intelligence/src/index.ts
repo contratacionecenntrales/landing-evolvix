@@ -22,3 +22,15 @@ export {
   consolidateProductSupply, SUPPLY_MANAGER_KEY, SUPPLY_ANALYSTS,
   type SupplyAnalyst, type SupplyAnalystReport, type SupplyBrief, type SupplyConflict, type SupplyConflictType, type SupplyGatekeeperView,
 } from "./managers/product-supply.js";
+export {
+  consolidateGrowthLaunch, GROWTH_MANAGER_KEY, GROWTH_ANALYSTS,
+  type GrowthAnalyst, type GrowthAnalystReport, type GrowthBrief, type GrowthConflict, type GrowthConflictType, type GrowthGatekeeperView,
+} from "./managers/product-growth.js";
+import type { SupplyBrief as _SupplyBrief } from "./managers/product-supply.js";
+import type { GrowthBrief as _GrowthBrief } from "./managers/product-growth.js";
+/** A level-2 brief on one evaluated product (Head of Product & Supply Chain or Head of Growth & Launch). */
+export type ProductBrief = _SupplyBrief | _GrowthBrief;
+export {
+  buildSourcingBoard, evidenceCodes, factoryLeads,
+  type QuoteInput, type QuoteCell, type QuoteRow, type RequirementAlert, type SourcingBoard, type FactoryLead,
+} from "./sourcing.js";

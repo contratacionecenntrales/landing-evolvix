@@ -6,7 +6,7 @@
  * Jarvis in the Command Center: a streamed order delegated in parallel, a proposal, the CEO's
  * decision and its recall from memory in a later turn. Then the marketplace sync, alerts, and the
  * product images + cross-market Amazon study (6 marketplaces), linking an ASIN from the UI, the War Room swarm
- * (Sala de Juntas, Radar) and the Command Center (mission from the chat, supply brief, Kanban). Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
+ * (Sala de Juntas, Radar), the Command Center (mission from the chat, supply and growth briefs, Kanban), Sourcing and the H10 Lab. Usage: BASE_URL=http://localhost:3000 node apps/web/e2e/smoke.cjs
  */
 const { chromium } = require("playwright");
 const path = require("node:path");
@@ -222,6 +222,22 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.locator('[data-testid="kanban-opportunity"][data-decided="APPROVE"]', { hasText: cardName }).first().waitFor({ timeout: 15000 });
   console.log("kanban: approved", cardName);
   await page.screenshot({ path: OUT + "18-command-center.png", fullPage: true });
+
+  // Phase 6 · Stage 3: Head of Growth & Launch from the chat, Sourcing & Factory Intelligence, Helium 10 Lab & Market Matrix
+  await page.fill('textarea[name="message"]', "Prepara el lanzamiento de los contenedores de silicona: listing y campañas PPC");
+  await page.click('button:has-text("Enviar")');
+  await page.getByTestId("growth-brief").first().waitFor({ timeout: 30000 });
+  console.log("growth brief:", (await page.getByTestId("growth-brief").first().innerText()).replace(/\s+/g, " ").slice(0, 160));
+  await page.goto(BASE + "/jarvis");
+  console.log("growth manager:", (await page.getByTestId("manager-growth").innerText()).replace(/\s+/g, " ").slice(0, 160));
+  await page.goto(BASE + "/sourcing");
+  console.log("sourcing: quotes side by side", await page.getByTestId("quote-column").count(), "| requirements", await page.getByTestId("requirement").count(),
+    "| FDA/CE families", (await page.getByTestId("compliance-family").allInnerTexts()).join(" · "), "| factories", await page.getByTestId("factory-card").count());
+  await page.screenshot({ path: OUT + "19-sourcing.png", fullPage: true });
+  await page.goto(BASE + "/laboratorio");
+  console.log("lab: active H10 reports", await page.locator('[data-testid="h10-slot"][data-active="1"]').count(), "| keywords", await page.getByTestId("h10-keyword").count(),
+    "| matrix", (await page.getByTestId("matrix-row").evaluateAll((rs) => rs.map((r) => `${r.dataset.marketplace}:${r.dataset.status}`))).join(" "));
+  await page.screenshot({ path: OUT + "20-laboratorio.png", fullPage: true });
 
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");

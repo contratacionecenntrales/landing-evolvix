@@ -82,11 +82,32 @@ describe("JarvisCore · SANDBOX", () => {
     await core.ask({ message: ORDER, conversationId: "c" });
     const conv = memStore.entries.filter((e) => e.kind === "CONVERSATION");
     expect(conv).toHaveLength(1);
-    expect(conv[0]!.content).toMatch(/^2026-12-06 · Análisis de Collapsible Silicone Food Storage Containers \(4-pack\) \(Gatekeeper 78\.64\/100, PASS\)\. Agente Hunter: Revisar; Agente Sourcing: Revisar; Agente CFO: Revisar\. Propuesta de Jarvis: En espera/);
+    expect(conv[0]!.content).toMatch(/^2026-12-06 · Análisis de Collapsible Silicone Food Storage Containers \(4-pack\) \(Gatekeeper 78\.64\/100, PASS\)\. Agente Hunter: Revisar; Agente Sourcing: Revisar; Agente CFO: Revisar\. Head of Supply: Collapsible .+\. Propuesta de Jarvis: En espera/);
 
     const r = await core.ask({ message: "¿Qué dijimos de los contenedores de silicona?", conversationId: "c" });
     expect(r.answer).toContain("**Memoria aplicada**");
     expect(r.answer).toContain("[Conversación] 2026-12-06 · Análisis de Collapsible Silicone");
+  });
+
+  it("Listing and Media Buyer reach Jarvis through the Head of Growth & Launch (one Growth Brief)", async () => {
+    const { core, store, data } = await sandboxJarvis();
+    const events = await collect(core.chat({ message: "Prepara el lanzamiento de los contenedores de silicona: listing y campañas PPC", conversationId: "g" }));
+    const last = events[events.length - 1]!;
+    if (last.type !== "turn.finished") throw new Error("unreachable");
+    const briefs = events.flatMap((e) => (e.type === "manager.brief" ? [e.brief] : []));
+    expect(briefs.map((b) => b.managerKey)).toEqual(["HEAD_GROWTH"]);
+    const g = briefs[0]!;
+    if (g.managerKey !== "HEAD_GROWTH") throw new Error("unreachable");
+    expect(g.productName).toBe(silicone(data).name);
+    expect(g.sources.map((x) => x.agent)).toEqual(["LISTING", "MEDIA_BUYER"]);
+    expect(g.keyFigures.breakEvenAcos).toBeGreaterThan(g.keyFigures.expectedAcos!);
+    expect(g.keyFigures.budgetShareOfInventory).toBeGreaterThan(0);
+    const delegateOut = store.get("run_0001").messages.find((m) => m.toolName === "delegate")!.content as { output: { reports: Array<{ agent: string; via: string | null; findings: unknown[]; artifacts: unknown[] }> } };
+    const viaGrowth = delegateOut.output.reports.filter((r) => r.via === "HEAD_GROWTH");
+    expect(viaGrowth.map((r) => [r.agent, r.findings.length])).toEqual([["LISTING", 0], ["MEDIA_BUYER", 0]]);
+    expect(viaGrowth.every((r) => r.artifacts.length > 0)).toBe(true); // the listing draft and PPC plan stay visible
+    expect(last.answer).toContain("**Head of Growth & Launch**");
+    expect(last.answer).toMatch(/ACOS esperado [\d,]+ % frente a equilibrio [\d,]+ %/);
   });
 
   it("remember: stores the CEO's criterion and is honest about the Gatekeeper policy", async () => {

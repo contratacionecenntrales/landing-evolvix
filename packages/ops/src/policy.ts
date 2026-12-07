@@ -10,6 +10,8 @@ export interface OpsPolicy {
   schedule: { timezone: string; briefingCron: string; syncCron: string; studyCron: string };
   /** Cross-market Amazon study: the marketplaces covered (one ASIN, every Amazon marketplace). */
   study: { marketplaces: readonly MarketplaceId[]; excludeStages: readonly string[] };
+  /** Market Matrix (War Room, screen 5): the columns every product is read against. */
+  matrix: { marketplaces: readonly MarketplaceId[] };
   /** Pipeline stages whose listings are no longer synchronised. */
   sync: { excludeStages: readonly string[] };
   queue: { prefix: string; attempts: number; backoffMs: number; keepCompleted: number; keepFailed: number; concurrency: number };
@@ -35,6 +37,7 @@ export const OPS_POLICY: OpsPolicy = {
     /** Every product gets a study (rejected ones included: markets change); archived ones do not. */
     excludeStages: ["ARCHIVED"],
   },
+  matrix: { marketplaces: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "WALMART_US", "TIKTOK_US", "TIKTOK_UK"] },
   sync: { excludeStages: ["REJECTED", "ARCHIVED"] },
   queue: {
     prefix: "evolvix",

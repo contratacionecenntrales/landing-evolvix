@@ -65,7 +65,7 @@ async function swarmOverview() {
       latestMission: latest ? { id: latest.mission.id, query: latest.mission.plan.query, status: latest.mission.status, events: latest.events } : null,
     };
   } catch (e) {
-    return { managers: { market: null, supply: [] }, board: [], latestMission: null, swarmError: e instanceof Error ? e.message : String(e) };
+    return { managers: { market: null, supply: [], growth: [] }, board: [], latestMission: null, swarmError: e instanceof Error ? e.message : String(e) };
   }
 }
 

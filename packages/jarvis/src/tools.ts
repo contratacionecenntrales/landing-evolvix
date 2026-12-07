@@ -7,8 +7,8 @@ import { matchProducts } from "./intent.js";
 import { MEMORY_KINDS, type JarvisMemory, type MemoryHit } from "./memory.js";
 import type { JarvisPolicy } from "./policy.js";
 import type { DecisionProposal, DelegatedOutcome } from "./proposals.js";
-import type { SupplyBrief } from "@evolvix/intelligence";
-import { isSupplyAnalyst, supplyBriefs, type MissionPort } from "./supply.js";
+import type { ProductBrief } from "@evolvix/intelligence";
+import { managerOf, productBriefs, type MissionPort } from "./supply.js";
 
 export interface Focus { evaluationId: string; productId: string; name: string }
 
@@ -37,8 +37,8 @@ export interface JarvisToolEnv {
   proposals: DecisionProposal[];
   delegated: DelegatedReport[];
   memoriesUsed: MemoryHit[];
-  /** Supply Briefs of the Head of Product & Supply Chain produced in this turn. */
-  briefs: SupplyBrief[];
+  /** Product briefs of the level-2 Managers (Product & Supply, Growth & Launch) produced in this turn. */
+  briefs: ProductBrief[];
   /** Missions launched in this turn. */
   launched: Array<{ missionId: string; query: string; mode: string; niche: string; keywords: string[]; markets: string[] }>;
 }
@@ -163,7 +163,7 @@ export const dailyBriefing = tool({
 
 export const delegate = tool({
   name: "delegate",
-  description: "Delega subtareas EN PARALELO en los agentes departamentales (HUNTER, SOURCING, COMPLIANCE, LISTING, MEDIA_BUYER, CFO) sobre una evaluación. Cada agente trabaja con sus herramientas deterministas y devuelve un informe estructurado con evidencias. Los informes de SOURCING, CFO y COMPLIANCE los consolida el Head of Product & Supply Chain: recibes su Supply Brief (veredicto, vetos, contradicciones, condiciones y cifras conservadoras) en `briefs`. Un agente por tarea; objetivos concretos.",
+  description: "Delega subtareas EN PARALELO en los agentes departamentales (HUNTER, SOURCING, COMPLIANCE, LISTING, MEDIA_BUYER, CFO) sobre una evaluación. Cada agente trabaja con sus herramientas deterministas y devuelve un informe estructurado con evidencias. Los informes de SOURCING, CFO y COMPLIANCE los consolida el Head of Product & Supply Chain (Supply Brief) y los de LISTING y MEDIA_BUYER el Head of Growth & Launch (Growth Brief): recibes sus briefs (veredicto, vetos, contradicciones, condiciones y cifras clave) en `briefs`; HUNTER te informa directamente. Un agente por tarea; objetivos concretos.",
   input: z.object({
     tasks: z.array(z.object({
       agent: departmentAgentSchema,
@@ -180,13 +180,14 @@ export const delegate = tool({
     }
     const reports = await env.delegate(tasks);
     env.delegated.push(...reports);
-    const briefs = await supplyBriefs(reports, env.data, env.asOf, env.gatekeeper);
+    const briefs = await productBriefs(reports, env.data, env.asOf, env.gatekeeper);
     env.briefs.push(...briefs);
     return {
       reports: reports.map((r) => {
         const base = { agent: r.agent, runId: r.runId, evaluationId: r.evaluationId, status: r.status, error: r.error, recommendation: r.recommendation, confidence: r.confidence, summary: r.summary, consultations: r.consultations };
-        // Level 2: the supply analysts' detail reaches Jarvis only through the Head of Product & Supply Chain
-        if (isSupplyAnalyst(r.agent)) return { ...base, via: "HEAD_PRODUCT_SUPPLY" as const, findings: [], metrics: {}, actions: [], artifacts: [] };
+        // Level 2: an analyst's detail reaches Jarvis only through its Manager's brief (artifacts stay listed for the CEO)
+        const via = managerOf(r.agent);
+        if (via) return { ...base, via, findings: [], metrics: {}, actions: [], artifacts: r.report?.artifacts.map((a) => ({ kind: a.kind, title: a.title })) ?? [] };
         return {
           ...base, via: null,
           findings: r.report?.findings.map((f) => ({ title: f.title, severity: f.severity, detail: f.detail })) ?? [],
@@ -234,7 +235,7 @@ export const swarmStatus = tool({
 
 export const proposeDecisionTool = tool({
   name: "propose_decision",
-  description: "Propone al CEO aprobar (APPROVE), rechazar (REJECT) o dejar en espera (HOLD) un producto, con su justificación. Es solo una propuesta: el CEO decide en el Command Center. Regla de referencia: Gatekeeper REJECT, algún agente NO_GO o Supply Brief NO_GO → REJECT; PASS, todos los agentes GO/INFO y Supply Brief GO (si lo hay) → APPROVE; en otro caso HOLD.",
+  description: "Propone al CEO aprobar (APPROVE), rechazar (REJECT) o dejar en espera (HOLD) un producto, con su justificación. Es solo una propuesta: el CEO decide en el Command Center. Regla de referencia: Gatekeeper REJECT, algún agente NO_GO o algún brief de Manager NO_GO → REJECT; PASS, todos los agentes GO/INFO y todos los briefs GO (si los hay) → APPROVE; en otro caso HOLD.",
   input: z.object({
     evaluationId: z.string().min(1),
     type: z.enum(["APPROVE", "REJECT", "HOLD"]),
@@ -248,7 +249,7 @@ export const proposeDecisionTool = tool({
       basis: {
         verdict: e.result.verdict, score: e.result.totalScore,
         agents: env.delegated.filter((d) => d.evaluationId === evaluationId).map((d) => ({ agent: d.agent, runId: d.runId, recommendation: d.recommendation })),
-        ...(env.briefs.find((b) => b.evaluationId === evaluationId) ? { supply: (({ recommendation, headline }) => ({ recommendation, headline }))(env.briefs.find((b) => b.evaluationId === evaluationId)!) } : {}),
+        ...briefBasis(env.briefs, evaluationId),
       },
     };
     const i = env.proposals.findIndex((p) => p.evaluationId === evaluationId);
@@ -256,6 +257,13 @@ export const proposeDecisionTool = tool({
     return { proposed: true, ...proposal, note: "Propuesta registrada para el CEO; no se ha tomado ninguna decisión." };
   },
 });
+
+function briefBasis(briefs: ProductBrief[], evaluationId: string): Pick<DecisionProposal["basis"], "supply" | "growth"> {
+  const pick = (key: string) => { const b = briefs.find((x) => x.evaluationId === evaluationId && x.managerKey === key); return b ? { recommendation: b.recommendation, headline: b.headline } : undefined; };
+  const supply = pick("HEAD_PRODUCT_SUPPLY");
+  const growth = pick("HEAD_GROWTH");
+  return { ...(supply ? { supply } : {}), ...(growth ? { growth } : {}) };
+}
 
 export const JARVIS_TOOLS: Record<string, JarvisTool> = Object.fromEntries(
   [searchMemory, pipelineOverview, findProducts, getEvaluation, delegate, proposeDecisionTool, dailyBriefing, remember, launchMission, swarmStatus].map((t) => [t.name, t as unknown as JarvisTool]),

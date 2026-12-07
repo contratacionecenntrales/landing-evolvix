@@ -106,6 +106,25 @@ export interface IntelPolicy {
     /** Order in which vetoes are reported (all of them count). */
     vetoOrder: Array<"GATEKEEPER" | "COMPLIANCE" | "CFO" | "SOURCING">;
   };
+  /** Sourcing & Factory Intelligence (screen 3): regulatory families and certificate evidence in quote notes. */
+  sourcing: {
+    /** Compliance rule codes grouped into the families the CEO watches (alert chips). */
+    families: Array<{ key: string; label: string; codes: string[] }>;
+    /** Regex patterns (case-insensitive; `cs:` prefix = case-sensitive) that, found in a supplier's quote notes, count as evidence for a rule code. */
+    certificateEvidence: Record<string, string[]>;
+  };
+  /** Head of Growth & Launch: consolidation rules for Listing + Media Buyer. */
+  growth: {
+    /** Break-even ACOS − expected ACOS below this (fraction) → the PPC launch has no room for error. */
+    minAcosHeadroom: number;
+    /** Share of the top keywords that the listing must cover. */
+    minKeywordCoverage: number;
+    /** Affiliate commission TikTok creators expect (bottom of the 15-25 % band, Gatekeeper M05). */
+    minAffiliateCommission: number;
+    /** Launch budget above this share of the batch's inventory cost → CFO must sign it off explicitly. */
+    maxLaunchBudgetShareOfInventory: number;
+    vetoOrder: Array<"GATEKEEPER" | "LISTING" | "MEDIA_BUYER">;
+  };
 }
 
 const W = (s: string) => s.split("|");
@@ -311,4 +330,30 @@ export const INTEL_POLICY: IntelPolicy = {
   jarvis: { validateMin: 0.62, discardBelow: 0.42 },
   demoability: { base: 2, visualHooks: ["DEMO", "BEFORE_AFTER", "POV"] },
   supply: { marginTolerance: 0.03, maxQuoteLeadTimeDays: 45, minFxBufferPct: 5, vetoOrder: ["GATEKEEPER", "COMPLIANCE", "CFO", "SOURCING"] },
+  sourcing: {
+    families: [
+      { key: "FDA", label: "FDA", codes: ["US_FDA_FOOD_CONTACT", "US_FDA_MOCRA", "US_FDA_SUPPLEMENT", "US_FDA_DEVICE"] },
+      { key: "CE", label: "CE / UKCA", codes: ["EU_CE_LVD_EMC", "EU_RED", "EU_TOY_SAFETY", "EU_ROHS_WEEE", "EU_MDR", "UK_UKCA"] },
+      { key: "FOOD_EU", label: "Contacto alimentario UE", codes: ["EU_FCM"] },
+      { key: "CPSC", label: "CPSC / FCC", codes: ["US_CPSIA_CPC", "US_ASTM_F963", "US_FCC", "US_FCC_SDOC"] },
+      { key: "SAFETY", label: "Seguridad general y químicos", codes: ["EU_GPSR", "UK_GPSR", "EU_REACH", "US_PROP65"] },
+    ],
+    certificateEvidence: {
+      US_FDA_FOOD_CONTACT: ["\\bfda\\b", "21 ?cfr"],
+      EU_FCM: ["\\blfgb\\b", "1935/2004", "10/2011"],
+      EU_CE_LVD_EMC: ["\\bce\\b", "\\blvd\\b", "\\bemc\\b"],
+      EU_RED: ["2014/53"],
+      EU_ROHS_WEEE: ["\\brohs\\b"],
+      EU_REACH: ["cs:\\bREACH\\b", "1907/2006"],
+      EU_TOY_SAFETY: ["\\ben ?71\\b"],
+      UK_UKCA: ["\\bukca\\b"],
+      US_FCC: ["\\bfcc\\b"],
+      US_FCC_SDOC: ["\\bfcc\\b"],
+      US_CPSIA_CPC: ["\\bcpc\\b", "\\bcpsia\\b"],
+      US_ASTM_F963: ["f963"],
+      US_PROP65: ["prop ?65"],
+      US_UN38_3: ["un ?38\\.3"],
+    },
+  },
+  growth: { minAcosHeadroom: 0.05, minKeywordCoverage: 0.6, minAffiliateCommission: 0.15, maxLaunchBudgetShareOfInventory: 0.5, vetoOrder: ["GATEKEEPER", "LISTING", "MEDIA_BUYER"] },
 };

@@ -7,6 +7,7 @@ import type { JarvisLlm, JarvisLlmRequest } from "./llm.js";
 import { MEMORY_KIND_LABEL, type MemoryKind } from "./memory.js";
 import { JARVIS_POLICY, type JarvisPolicy } from "./policy.js";
 import { proposeDecision, type DelegatedOutcome } from "./proposals.js";
+import type { GrowthBrief, SupplyBrief } from "@evolvix/intelligence";
 import type { dailyBriefing, delegate, findProducts, getEvaluation, launchMission, pipelineOverview, remember, searchMemory, proposeDecisionTool, swarmStatus } from "./tools.js";
 
 type Out<T extends { run: (...a: never[]) => Promise<unknown> }> = Awaited<ReturnType<T["run"]>>;
@@ -35,6 +36,7 @@ type Step = (s: State) => Call | null;
 export const REC_LABEL: Record<string, string> = { GO: "Adelante", NO_GO: "No seguir", REVIEW: "Revisar", INFO: "Informativo" };
 export const DECISION_LABEL: Record<DecisionType, string> = { APPROVE: "Aprobar", REJECT: "Rechazar", HOLD: "En espera" };
 const SUPPLY_LABEL = { GO: "Adelante", NO_GO: "No seguir", REVIEW: "Revisar con condiciones" } as const;
+const GROWTH_LABEL: Record<GrowthBrief["recommendation"], string> = { GO: "Listo para lanzar", NO_GO: "No lanzar", REVIEW: "Lanzar con condiciones" };
 const MISSION_STATUS: Record<string, string> = { QUEUED: "en cola", RUNNING: "en curso", SUCCEEDED: "completada", PARTIAL: "completada con fuentes ausentes", FAILED: "fallida" };
 
 const TRIGGER = /^\s*(jarvis[,:]?\s*)?(por favor[,]?\s*)?(recuerda|apunta|anota|memoriza|ten en cuenta)(\s+que)?[\s:,]*/i;
@@ -117,8 +119,7 @@ const STEPS: Step[] = [
     if (!["DISCOVERED", "SCREENING", "REVIEW"].includes(e.stage)) return null;
     if (!intents.includes("DECISION") && !agents.includes("HUNTER")) return null;
     const outcomes: DelegatedOutcome[] = d.reports.map((r) => ({ agent: r.agent, runId: r.runId, status: r.status, recommendation: r.recommendation, summary: r.summary }));
-    const brief = d.briefs.find((b) => b.evaluationId === e.summary.evaluationId) ?? null;
-    const p = proposeDecision(e.summary, outcomes, brief);
+    const p = proposeDecision(e.summary, outcomes, d.briefs.filter((b) => b.evaluationId === e.summary.evaluationId));
     return { name: "propose_decision", input: { evaluationId: e.summary.evaluationId, type: p.type, rationale: p.rationale }, note: "Preparo mi propuesta de decisión." };
   },
   (s) => {
@@ -246,16 +247,30 @@ function compose(s: State, policy: JarvisPolicy): string {
   }
   for (const b of d?.briefs ?? []) {
     const conflicts = b.conflicts.filter((c) => c.effect !== "NOTED");
-    const kf = b.keyFigures;
-    const figures = [
-      kf.netMargin !== null ? `margen conservador ${pct(kf.netMargin)}` : null,
-      kf.landedCost !== null && kf.currency ? `landed ${money(kf.landedCost, kf.currency)}` : null,
-      kf.peakCashNeed !== null && kf.currency ? `caja máxima ${money(kf.peakCashNeed, kf.currency)}` : null,
-      kf.leadTimeDays !== null ? `plazo ${kf.leadTimeDays} d` : null,
-      kf.blockingRequirements !== null ? `${kf.blockingRequirements} requisito(s) bloqueante(s)` : null,
-    ].filter(Boolean).join(" · ");
+    let figures: string;
+    let title: string;
+    if (b.managerKey === "HEAD_GROWTH") {
+      const kf = b.keyFigures as GrowthBrief["keyFigures"];
+      title = `**Head of Growth & Launch** — ${GROWTH_LABEL[b.recommendation]}`;
+      figures = [
+        kf.breakEvenAcos !== null && kf.expectedAcos !== null ? `ACOS esperado ${pct(kf.expectedAcos)} frente a equilibrio ${pct(kf.breakEvenAcos)}` : null,
+        kf.keywordCoverage !== null ? `cobertura de keywords ${pct(kf.keywordCoverage)}` : null,
+        kf.launchBudget !== null && kf.currency ? `presupuesto de lanzamiento ${money(kf.launchBudget, kf.currency)}` : null,
+        kf.maxAffiliateCommission !== null ? `afiliados hasta ${pct(kf.maxAffiliateCommission)}` : null,
+      ].filter(Boolean).join(" · ");
+    } else {
+      const kf = b.keyFigures as SupplyBrief["keyFigures"];
+      title = `**Head of Product & Supply Chain** — ${SUPPLY_LABEL[b.recommendation]}`;
+      figures = [
+        kf.netMargin !== null ? `margen conservador ${pct(kf.netMargin)}` : null,
+        kf.landedCost !== null && kf.currency ? `landed ${money(kf.landedCost, kf.currency)}` : null,
+        kf.peakCashNeed !== null && kf.currency ? `caja máxima ${money(kf.peakCashNeed, kf.currency)}` : null,
+        kf.leadTimeDays !== null ? `plazo ${kf.leadTimeDays} d` : null,
+        kf.blockingRequirements !== null ? `${kf.blockingRequirements} requisito(s) bloqueante(s)` : null,
+      ].filter(Boolean).join(" · ");
+    }
     parts.push([
-      `**Head of Product & Supply Chain** — ${SUPPLY_LABEL[b.recommendation]}. ${b.headline}.`,
+      `${title}. ${b.headline}.`,
       ...(figures ? [`- Cifras: ${figures}`] : []),
       ...conflicts.map((c) => `- ⚖ ${c.title}: ${c.resolution}`),
     ].join("\n"));
@@ -315,9 +330,9 @@ function compose(s: State, policy: JarvisPolicy): string {
     ...(b ? b.nextSteps.slice(0, 5).map((n) => ({ owner: n.owner, action: n.title })) : []),
     ...(d ? d.reports.flatMap((r) => r.actions.filter((a) => a.priority === "P1")).slice(0, 5) : []),
   ];
-  const supplyActions = (d?.briefs ?? []).flatMap((b) => b.conditions.filter((c) => c.severity === "ACTION").map((c) => c.text)).slice(0, 5);
-  if (steps.length || supplyActions.length) {
-    parts.push(["**Siguientes pasos**", ...steps.map((a) => `- ${a.owner === "CEO" ? "CEO" : AGENT_NAME[a.owner]}: ${a.action}`), ...supplyActions.map((t) => `- ${t}`)].join("\n"));
+  const managerActions = (d?.briefs ?? []).flatMap((b) => b.conditions.filter((c) => c.severity === "ACTION").map((c) => c.text)).slice(0, 5);
+  if (steps.length || managerActions.length) {
+    parts.push(["**Siguientes pasos**", ...steps.map((a) => `- ${a.owner === "CEO" ? "CEO" : AGENT_NAME[a.owner]}: ${a.action}`), ...managerActions.map((t) => `- ${t}`)].join("\n"));
   }
 
   if (parts.length === 0) {

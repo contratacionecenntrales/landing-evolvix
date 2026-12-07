@@ -7,3 +7,4 @@ export { OpsService, type OpsDeps, type SyncPayload, type SyncSummary, type Brie
 export * from "./study.js";
 export { InlineQueue, jobHandlers, JOB_NAMES, type JobName, type JobQueue, type JobPayloads, type JobResults, type EnqueueResult } from "./queue.js";
 export { MemoryOpsStore } from "./memory-store.js";
+export * from "./matrix.js";
