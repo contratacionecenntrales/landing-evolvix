@@ -399,7 +399,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - 356 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 40 intelligence · 57 agents · 39 jarvis · 19 ops ·
       13 integración Postgres/Redis · 11 web) + smoke E2E (brief de Growth desde el chat, Sourcing, Laboratorio).
 
-- [ ] **Fase 7 — Revisión de dirección y análisis masivo por rondas** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+- [x] **Fase 7 — Revisión de dirección y análisis masivo por rondas** (completada 2026-12-07, confirmada por el CEO)
   - **Auditoría** (barrido de estrés de 672 variantes + test de invariantes del Gatekeeper sobre 216: puntuación en [0,100],
     suma de pesos, regla de veredicto, beneficio monótono en el precio, determinismo). Errores corregidos:
     - Planificador del enjambre: una orden sin nicho ni palabras clave lanzaba una misión vacía → `MissionPlanError`; las palabras
