@@ -472,7 +472,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     agentes por la cola).
 
 - [ ] **Fase 10 — Mercado real y bucle de aprendizaje**
-  - **Etapa 1 · Conexiones reales con garantías** (terminada 2026-12-08, **pendiente de confirmación del CEO**)
+  - **Etapa 1 · Conexiones reales con garantías** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
     - Registro de las 11 fuentes (`@evolvix/ops` `CONNECTIONS`), por prioridad para encontrar ganadores: Helium 10, SP-API US,
       API de Claude, Apify, SP-API UE, Meta Ad Library, Bright Data, TikTok Shop, Walmart, Voyage y Slack. Cada una con lo que
       desbloquea, sus variables y la guía para abrirla. El estado se calcula solo con los **nombres** de las variables.
