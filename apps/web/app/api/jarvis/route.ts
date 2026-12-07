@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { LlmNotConfiguredError } from "@evolvix/agents";
 import { EmbedderNotConfiguredError } from "@evolvix/jarvis";
 import { z } from "zod";
+import { activePolicy } from "@/lib/learning";
 import { CONVERSATION_ID, conversationHistory, getJarvis } from "@/lib/jarvis";
 
 export const runtime = "nodejs";
@@ -25,9 +26,10 @@ export async function POST(req: Request) {
   const { message, focusEvaluationId } = parsed.data;
   const conversationId = parsed.data.conversationId ?? `conv_${randomUUID()}`;
 
+  const policy = await activePolicy();
   let jarvis;
   try {
-    jarvis = getJarvis();
+    jarvis = getJarvis(policy);
   } catch (e) {
     if (e instanceof LlmNotConfiguredError || e instanceof EmbedderNotConfiguredError) return Response.json({ error: e.message }, { status: 503 });
     throw e;

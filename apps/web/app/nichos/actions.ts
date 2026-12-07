@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { activePolicy } from "@/lib/learning";
 import { MARKETPLACES, evaluateCandidate, type MarketplaceId } from "@evolvix/gatekeeper";
 import type { Helium10Report } from "@evolvix/connectors";
 import { buildCandidateFromForm } from "@/lib/candidate-form";
@@ -42,7 +43,7 @@ export async function evaluateAction(projectId: string, _: FormState, fd: FormDa
     projectId, marketplace: view.project.marketplace as MarketplaceId, derived: view.build.signals,
   });
   if (!built.ok) return { errors: built.errors, message: "Revisa los campos marcados.", values };
-  const result = evaluateCandidate(built.candidate, { evaluatedAt: new Date() });
+  const result = evaluateCandidate(built.candidate, { evaluatedAt: new Date(), policy: await activePolicy() });
   const saved = await getRepos().evaluations.save({ input: built.candidate, result, projectId, triggeredBy: "web:manual" });
   revalidatePath("/");
   redirect(`/evaluaciones/${saved.id}`);

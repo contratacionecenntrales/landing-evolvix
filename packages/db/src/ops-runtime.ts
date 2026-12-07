@@ -3,6 +3,7 @@ import { createMarketplaceGateway } from "@evolvix/marketplaces";
 import { createNotifier, InlineQueue, OpsService, type JobQueue } from "@evolvix/ops";
 import { getPrisma } from "./client.js";
 import { createRepos } from "./index.js";
+import { activeGatekeeperPolicy } from "./learning.js";
 import { createPortfolioRuntime } from "./portfolio-runtime.js";
 
 type Env = Record<string, string | undefined>;
@@ -23,7 +24,8 @@ export function createOpsRuntime(opts: {
   const gateway = () => createMarketplaceGateway(env, { clock: opts.marketClock ?? clock }).gateway;
   // F8: the weekly stress watch runs the bulk analysis of the pipeline inside the job (never re-queued)
   const portfolio = createPortfolioRuntime({ db, env, clock, runner: "worker" });
-  const ops = new OpsService({ store: repos.ops, gateway, data: repos.jarvisData, notifier: createNotifier(env), clock, portfolio });
+  const ops = new OpsService({ store: repos.ops, gateway, data: repos.jarvisData, notifier: createNotifier(env), clock, portfolio,
+    gatekeeperPolicy: async () => (await activeGatekeeperPolicy(db)).policy });
 
   /** BullMQ when REDIS_URL is set, inline otherwise. */
   async function queue(): Promise<JobQueue> {

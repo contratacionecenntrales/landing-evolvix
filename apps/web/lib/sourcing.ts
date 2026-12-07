@@ -1,4 +1,4 @@
-import { DEFAULT_POLICY } from "@evolvix/gatekeeper";
+import { activePolicy } from "./learning";
 import { buildSourcingBoard, factoryLeads, type FactoryOffer, type QuoteInput } from "@evolvix/intelligence";
 import { getRepos } from "@/lib/niche";
 
@@ -25,7 +25,7 @@ export async function sourcingView(productId: string | undefined, missionId: str
   let board = null;
   if (selected) {
     const ctx = await repos.jarvisData.agentContext(selected.evaluationId, new Date());
-    if (ctx?.candidate) board = buildSourcingBoard(ctx.candidate, (ctx.quotes ?? []) as QuoteInput[], DEFAULT_POLICY);
+    if (ctx?.candidate) board = buildSourcingBoard(ctx.candidate, (ctx.quotes ?? []) as QuoteInput[], await activePolicy());
   }
   const factory = await repos.swarm.latestReport("FACTORY", missionId);
   const leads = factory ? factoryLeads(factory.report.items as FactoryOffer[]) : [];

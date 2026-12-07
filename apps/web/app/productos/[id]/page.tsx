@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DEFAULT_POLICY } from "@evolvix/gatekeeper";
+import type { GatekeeperPolicy } from "@evolvix/gatekeeper";
+import { activePolicy } from "@/lib/learning";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, Td, Th } from "@/components/ui/table";
@@ -14,16 +15,16 @@ export const dynamic = "force-dynamic";
 type Row = NonNullable<NonNullable<Awaited<ReturnType<typeof productDetail>>>["study"]>["rows"][number];
 
 /** The figures are already in the table: the motive column only says what they do not. */
-function motive(r: Row): string {
+function motive(r: Row, policy: GatekeeperPolicy): string {
   const e = r.economics;
   if (r.classification === "VIABLE" && e) return `ACOS de equilibrio ${pct(e.breakEvenAcos)}`;
-  if (r.classification === "MARGEN_INSUFICIENTE") return `Por debajo del mínimo del Gatekeeper (margen ${pct(DEFAULT_POLICY.unitEconomics.minNetMargin, 0)}, ROI ${pct(DEFAULT_POLICY.unitEconomics.minRoi, 0)})`;
+  if (r.classification === "MARGEN_INSUFICIENTE") return `Por debajo del mínimo del Gatekeeper (margen ${pct(policy.unitEconomics.minNetMargin, 1)}, ROI ${pct(policy.unitEconomics.minRoi, 0)})`;
   return r.reasons.join(" · ");
 }
 
 export default async function ProductPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const d = await productDetail(id);
+  const [d, policy] = await Promise.all([productDetail(id), activePolicy()]);
   if (!d) notFound();
   const { product, study, evaluation } = d;
   const best = study?.summary.best;
@@ -105,9 +106,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                       <Td className="text-right tabular">{r.offerCount ?? "—"}{r.amazonRetail ? <div className="text-xs text-critical">Amazon Retail</div> : null}</Td>
                       <Td className="whitespace-nowrap text-right tabular">{r.fees ? <>{money(r.fees.referralFee, r.currency)}<div className="text-xs text-ink-2">FBA {r.fees.fulfillmentFee !== null ? money(r.fees.fulfillmentFee, r.currency) : "—"}</div></> : "—"}</Td>
                       <Td className="text-right tabular">{e ? <>{money(e.netProfit, r.currency)}<div className="text-xs text-ink-2">{money(e.netProfitUsd, "USD")}</div></> : "—"}</Td>
-                      <Td className={`text-right tabular ${e && e.netMargin < DEFAULT_POLICY.unitEconomics.minNetMargin ? "text-critical" : ""}`}>{e ? pct(e.netMargin) : "—"}</Td>
+                      <Td className={`text-right tabular ${e && e.netMargin < policy.unitEconomics.minNetMargin ? "text-critical" : ""}`}>{e ? pct(e.netMargin) : "—"}</Td>
                       <Td className="text-right tabular">{e ? pct(e.roi, 0) : "—"}</Td>
-                      <Td className="max-w-64 text-xs text-ink-2">{motive(r)}{r.errors.length ? <div className="text-critical">{r.errors.map((x) => `${x.step}: ${x.message}`).join(" · ")}</div> : null}</Td>
+                      <Td className="max-w-64 text-xs text-ink-2">{motive(r, policy)}{r.errors.length ? <div className="text-critical">{r.errors.map((x) => `${x.step}: ${x.message}`).join(" · ")}</div> : null}</Td>
                     </tr>
                   );
                 })}

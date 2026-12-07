@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { comparePortfolios, evaluatePortfolio, type CandidateInput, type PortfolioDelta, type PortfolioResult } from "@evolvix/gatekeeper";
+import { comparePortfolios, evaluatePortfolio, type CandidateInput, type GatekeeperPolicy, type PortfolioDelta, type PortfolioResult } from "@evolvix/gatekeeper";
 
 export type PortfolioSource = "CSV" | "PIPELINE" | "ROUND";
 export interface BulkError { row: number; candidateId: string | null; message: string }
@@ -36,12 +36,12 @@ export class PortfolioRepo {
   }
 
   /** Runs the analysis (pure engine) and stores the result; a failure is stored too, never thrown away. */
-  async run(id: string, now: Date): Promise<PortfolioResult | null> {
+  async run(id: string, now: Date, policy?: GatekeeperPolicy): Promise<PortfolioResult | null> {
     const row = await this.db.portfolioRun.findUnique({ where: { id }, select: { candidates: true, status: true } });
     if (!row) throw new Error(`Análisis desconocido: ${id}`);
     await this.db.portfolioRun.update({ where: { id }, data: { status: "RUNNING", startedAt: now } });
     try {
-      const result = evaluatePortfolio(row.candidates as unknown[], { evaluatedAt: now });
+      const result = evaluatePortfolio(row.candidates as unknown[], { evaluatedAt: now, ...(policy ? { policy } : {}) });
       await this.db.portfolioRun.update({
         where: { id },
         data: {

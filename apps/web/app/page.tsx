@@ -6,25 +6,25 @@ import { Table, Td, Th } from "@/components/ui/table";
 import { VerdictBadge } from "@/components/verdict-badge";
 import { dateTime, MARKETPLACE_LABEL } from "@/lib/format";
 import { getRepos } from "@/lib/niche";
-import { DEFAULT_POLICY } from "@evolvix/gatekeeper";
+import { activePolicy } from "@/lib/learning";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const { evaluations, projects } = getRepos();
-  const [all, niches] = await Promise.all([evaluations.list(200), projects.list()]);
+  const [all, niches, policy] = await Promise.all([evaluations.list(200), projects.list(), activePolicy()]);
 
   // Latest evaluation per product.
   const latest = [...new Map(all.map((e) => [e.product.id, e])).values()];
   const count = (v: string) => latest.filter((e) => e.verdict === v).length;
-  const { passMinScore, reviewMinScore } = DEFAULT_POLICY.verdict;
+  const { passMinScore, reviewMinScore } = policy.verdict;
   const ranked = [...latest].sort((a, b) => Number(b.totalScore) - Number(a.totalScore));
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <header>
         <h1 className="text-xl font-semibold">Panel de evaluación de productos</h1>
-        <p className="text-sm text-ink-2">12-Point Gatekeeper · política {DEFAULT_POLICY.version}</p>
+        <p className="text-sm text-ink-2">12-Point Gatekeeper · política <Link href="/aprendizaje" className="underline">{policy.version}</Link></p>
       </header>
 
       <section className="grid grid-cols-2 gap-4 md:grid-cols-4">

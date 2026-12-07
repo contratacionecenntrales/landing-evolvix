@@ -6,12 +6,12 @@
  * SANDBOX listings plus two recorded marketplace syncs (05-12 baseline, then today) and a briefing,
  * so the Alerts screen starts with real alert history. Skips anything already seeded.
  */
-import { parseHelium10, readSandboxFixture, type Helium10Report } from "@evolvix/connectors";
+import { parseHelium10, readSandboxFixture, readSandboxLaunchFixtures, type Helium10Report } from "@evolvix/connectors";
 import { SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { DEFAULT_POLICY, evaluateCandidate, SANDBOX_CANDIDATES, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { createEmbedder, JarvisMemory, policyMemories } from "@evolvix/jarvis";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
-import { createOpsRuntime, createRepos, createSwarmRuntime, getPrisma } from "./index.js";
+import { createLearningRuntime, createOpsRuntime, createRepos, createSwarmRuntime, getPrisma } from "./index.js";
 
 const NICHE = "Contenedores de silicona plegables (SANDBOX)";
 const PETS_NICHE = "Accesorios para mascotas (demo del enjambre)";
@@ -108,6 +108,16 @@ async function main() {
     const { missionId } = await swarm.launch("Investiga el nicho de accesorios para mascotas en USA y Europa", { projectId: pets.id });
     const r = await swarm.run(missionId);
     console.log(`+ Misión del enjambre ${missionId}: ${r.status} · ${r.brief?.headline ?? ""}`);
+  }
+  // F10·E2: demonstration launches of the SANDBOX batch and a first calibration (the CEO decides in /aprendizaje)
+  if (await db.launchOutcome.count()) {
+    console.log("= Lanzamientos ya registrados");
+  } else {
+    const learning = createLearningRuntime({ db });
+    const fx = readSandboxLaunchFixtures();
+    const l = await learning.loadSandbox(fx.bulk, fx.launches);
+    const cal = await learning.calibrate("seed");
+    console.log(`+ ${l.saved} lanzamientos de demostración · calibración ${cal.status}${cal.result.proposal ? ` → ${cal.result.proposal.version} (${cal.result.proposal.changes.length} cambios)` : ""}`);
   }
   await db.$disconnect();
 }

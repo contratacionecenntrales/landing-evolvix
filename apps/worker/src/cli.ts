@@ -5,12 +5,13 @@
  * pnpm ops:swarm "orden" [--queue]      — swarm mission over Postgres (inline, or the worker with --queue).
  * pnpm ops:watch [--queue]             — weekly stress watch of the pipeline now (bulk analysis vs the previous round → alerts).
  * pnpm ops:connections [--probe]       — status of every external source (variable names only) and, with --probe, a read-only check of each.
+ * pnpm ops:calibrate [resultados.csv | --sandbox] — learning loop: record launch results (optional) and calibrate the Gatekeeper policy (proposal only; the CEO decides in /aprendizaje).
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
  */
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { parseBulkCandidates } from "@evolvix/connectors";
-import { createConnectionsRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
+import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
+import { createConnectionsRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
 import { InlineQueue } from "@evolvix/ops";
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -108,8 +109,28 @@ try {
       if (p && p.ok !== null) console.log(`       ${p.ok ? "✓" : "✗"} ${p.detail}`);
     }
     for (const v of o.violations) console.log(`  ⚠ ${v.agentKey}: ${v.message}`);
+  } else if (cmd === "calibrate") {
+    const learning = createLearningRuntime({ db: rt.db });
+    if (rest.includes("--sandbox")) {
+      const fx = readSandboxLaunchFixtures();
+      console.log(`+ ${(await learning.loadSandbox(fx.bulk, fx.launches)).saved} lanzamientos de demostración`);
+    } else if (productIds[0]) {
+      const file = resolve(process.env.INIT_CWD ?? process.cwd(), productIds[0]);
+      const r = await learning.importCsv(readFileSync(file, "utf8"));
+      console.log(`+ ${r.saved} resultado(s) de ${basename(file)} · ${r.errors.length} fila(s) con errores`);
+      for (const e of r.errors) console.log(`  ✗ fila ${e.row}${e.product ? ` (${e.product})` : ""}: ${e.message}`);
+    }
+    const { runId, status, result: c } = await learning.calibrate("cli");
+    console.log(`Calibración ${runId}: ${status} · ${c.sample.mature}/${c.sample.submitted} lanzamientos maduros (${c.sample.classes.WINNER} ganadores · ${c.sample.classes.MARGINAL} marginales · ${c.sample.classes.LOSER} perdedores) · base ${c.basePolicyVersion}`);
+    console.log(`  AUC de la puntuación ${c.scoreAuc ?? "—"} · sesgo del margen ${c.forecast.netMargin.bias ?? "—"}`);
+    for (const m of c.metrics.filter((x) => x.signal === "INFORMATIVE" || x.signal === "INVERSE")) console.log(`  ${m.signal === "INFORMATIVE" ? "▲" : "▼"} ${m.id} AUC ${m.auc}`);
+    if (c.proposal) {
+      console.log(`  Propuesta ${c.proposal.version}:`);
+      for (const ch of c.proposal.changes) console.log(`    ${ch.path}: ${ch.from} → ${ch.to} · ${ch.reason}`);
+      console.log("  Nada se aplica hasta que el CEO acepte en /aprendizaje.");
+    } else console.log(`  ${c.proposalReason}`);
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|connections [--queue|--probe] [productId…]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|connections|calibrate [--queue|--probe|--sandbox] [productId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

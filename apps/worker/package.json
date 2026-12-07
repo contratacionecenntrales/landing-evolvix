@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "portfolio": "tsx src/cli.ts portfolio",
     "watch": "tsx src/cli.ts watch",
-    "connections": "tsx src/cli.ts connections"
+    "connections": "tsx src/cli.ts connections",
+    "calibrate": "tsx src/cli.ts calibrate"
   },
   "dependencies": {
     "@evolvix/connectors": "workspace:*",

@@ -206,6 +206,7 @@ model Product {
   memories       MemoryEntry[]
   datasets       ProductDataset[]
   alerts         Alert[]
+  launches       LaunchOutcome[]
   marketStudies  MarketStudy[]
   project        ResearchProject?        @relation(fields: [projectId], references: [id])
 
@@ -956,4 +957,84 @@ model ConnectionCheck {
   checkedAt DateTime @default(now())
 
   @@index([key, checkedAt])
+}
+
+/// F10·E2 · Real result of a launched product in one marketplace, against what the Gatekeeper predicted.
+/// One row per (candidate, marketplace); recording newer figures replaces the old ones (updatedAt).
+model LaunchOutcome {
+  id                String    @id @default(cuid())
+  productId         String?
+  /// Evaluation the go decision was based on (latest evaluation on or before the launch date).
+  evaluationId      String?
+  /// Product id in the pipeline (or the candidate id of the SANDBOX batch).
+  candidateId       String
+  name              String
+  marketplace       String
+  launchedAt        DateTime
+  observedDays      Int
+  unitsSold         Float
+  avgSellingPrice   Float
+  netMargin         Float
+  tacos             Float
+  roi               Float?
+  acos              Float?
+  rating            Float?
+  returnRate        Float?
+  landedCostPerUnit Float?
+  discontinued      Boolean   @default(false)
+  /// Snapshot of the CandidateInput the decision used (the calibration re-scores it).
+  input             Json
+  /// Policy version of that evaluation (audit).
+  policyVersion     String?
+  /// MANUAL · CSV · SANDBOX
+  source            String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([candidateId, marketplace])
+  @@index([productId])
+}
+
+/// F10·E2 · One run of the learning loop: the full CalibrationResult, the shadow run over the pipeline and
+/// the CEO's decision. PROPOSED · NO_PROPOSAL · ACCEPTED · REJECTED · SUPERSEDED.
+model CalibrationRun {
+  id                       String    @id @default(cuid())
+  status                   String
+  mode                     String
+  trigger                  String
+  basePolicyVersion        String
+  calibrationPolicyVersion String
+  proposedVersion          String?
+  inputHash                String
+  launches                 Int
+  mature                   Int
+  result                   Json
+  /// Pipeline verdicts that would change under the proposal (shadowEvaluate).
+  shadow                   Json?
+  decisionNote             String?
+  decidedAt                DateTime?
+  createdAt                DateTime  @default(now())
+
+  activations PolicyActivation[]
+
+  @@index([createdAt])
+}
+
+/// F10·E2 · The Gatekeeper policy in force. The latest row wins while its baseVersion equals the code's
+/// DEFAULT_POLICY version (a code bump of the policy invalidates calibrated versions: recalibrate).
+model PolicyActivation {
+  id               String   @id @default(cuid())
+  version          String
+  baseVersion      String
+  /// Full GatekeeperPolicy (reproducibility: evaluations store the version, this stores what it meant).
+  policy           Json
+  calibrationRunId String?
+  note             String
+  activatedAt      DateTime @default(now())
+
+  calibrationRun CalibrationRun? @relation(fields: [calibrationRunId], references: [id], onDelete: SetNull)
+
+  @@index([activatedAt])
 }

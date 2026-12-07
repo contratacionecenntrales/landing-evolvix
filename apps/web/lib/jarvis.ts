@@ -4,17 +4,20 @@ import {
   awaitsDecision, buildBriefing, createEmbedder, createJarvisLlms, DECISION_LABEL, fmt, JarvisCore, JarvisMemory,
   type DecisionType, type JarvisTurnInput,
 } from "@evolvix/jarvis";
+import type { GatekeeperPolicy } from "@evolvix/gatekeeper";
 import { getRepos } from "./niche";
 import { getSwarm, missionPort } from "./swarm";
 import { getAgentDispatch } from "./agents";
 
 /** Jarvis bound to the database (traces, pgvector memory, pipeline) and the configured mode. */
-export function getJarvis() {
+export function getJarvis(gatekeeper?: GatekeeperPolicy) {
   const repos = getRepos();
   const { jarvis, agents } = createJarvisLlms(process.env);
   return new JarvisCore({
     llm: jarvis, agentLlm: agents, store: repos.agentRuns, data: repos.jarvisData, memory: getMemory(),
     clock: monotonicClock(() => new Date()), missions: missionPort(),
+    // F10·E2: the policy in force (code policy or the calibrated version the CEO accepted)
+    ...(gatekeeper ? { gatekeeper } : {}),
     // F9: with Redis the delegated agents run in `pnpm worker` (the turn waits and streams their progress);
     // without it they run in this process, as before.
     agentDispatch: getAgentDispatch().mode === "queued" ? getAgentDispatch().jarvisDispatch : null,

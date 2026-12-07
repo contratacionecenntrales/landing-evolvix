@@ -55,7 +55,8 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Análisis masivo (F7 ✅) | `@evolvix/gatekeeper` `evaluatePortfolio` (puro: 7 escenarios de estrés, puntos de ruptura, embudo de 4 rondas, ranking) · carga CSV `@evolvix/connectors` `parseBulkCandidates` · `PortfolioRun` + cola `portfolio` (BullMQ) o en línea · herramienta de Jarvis `stress_portfolio` · sala `/analisis-masivo` |
 | Vigilancia (F8 ✅) | `@evolvix/ops` `portfolioAlerts` (puro) + trabajo `portfolio-watch` (cola `ops`, lunes 07:41 Madrid): el pipeline vuelve a pasar por `evaluatePortfolio`, se compara con la ronda anterior y genera alertas propias |
 | Agentes en cola (F9 ✅) | `@evolvix/db` `createAgentRuntime`: la web y Jarvis crean la ejecución `QUEUED` y la cola `agents` (BullMQ, `apps/worker`) la ejecuta; sin Redis, desacoplada en el proceso web. Jarvis delega por el puerto `AgentDispatchPort` y transmite el progreso leyendo la BD |
-| Conexiones (F10·E1 ⏳) | `@evolvix/ops` `CONNECTIONS` + `connectionsOverview` (puro, solo nombres de variables) + `probeConnection` (comprobación de solo lectura) · contratos de datos `@evolvix/intelligence` `checkContract`/`enforceContract` · `SettlementFieldsError` (TikTok) · `ConnectionCheck` · sala `/conexiones` · `pnpm ops:connections [--probe]` |
+| Conexiones (F10·E1 ✅) | `@evolvix/ops` `CONNECTIONS` + `connectionsOverview` (puro, solo nombres de variables) + `probeConnection` (comprobación de solo lectura) · contratos de datos `@evolvix/intelligence` `checkContract`/`enforceContract` · `SettlementFieldsError` (TikTok) · `ConnectionCheck` · sala `/conexiones` · `pnpm ops:connections [--probe]` |
+| Aprendizaje (F10·E2 ⏳) | `@evolvix/gatekeeper` `calibratePolicy` (puro: clasificación ganador/marginal/perdedor, AUC por métrica, sesgo de previsión, propuesta de política versionada con contracción y topes, prueba dentro de la muestra) + `shadowEvaluate` · CSV de resultados `@evolvix/connectors` `parseLaunchOutcomes` · `LaunchOutcome`, `CalibrationRun`, `PolicyActivation` · `activeGatekeeperPolicy` (la política en vigor llega a formulario, análisis masivo, sincronización, agentes y Jarvis) · sala `/aprendizaje` · `pnpm ops:calibrate` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -75,6 +76,7 @@ evolvix/
 │       │   │                     #   /productos (imágenes + estudio 6 Amazon)  ·  /productos/[id] (galería, tabla, ASIN)
 │       │   │                     #   /agentes  ·  /agentes/[id] (informe + consultas + traza)
 │       │   │                     #   F6: /sala-de-juntas · /radar · /sourcing (Pantalla 3) · /laboratorio (Pantalla 5)
+│       │   │                     #   F10: /conexiones · /aprendizaje (resultados reales, propuesta, decisión del CEO)
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
 │       │   │                     #   memoria · F6: Managers, enjambre en vivo, Kanban Aprobar/Más datos/Descartar,
@@ -172,6 +174,8 @@ evolvix/
 │   │   │   │   └── fee-schedules/#   tablas versionadas: FBA US, perfiles, rate-cards.ts (Walmart referral+WFS, TikTok)
 │   │   │   ├── compliance/       # reglas deterministas FDA/CPSC/CE/GPSR/REACH…
 │   │   │   ├── metrics/          # m01…m12, una función pura por métrica
+│   │   │   ├── calibration/      # F10·E2: policy.ts (evolvix-calibration-2026.12: resultado, muestra, contracción, topes)
+│   │   │   │                     #   · engine.ts (calibratePolicy, shadowEvaluate, classifyOutcome, auc, normaliseWeights)
 │   │   │   ├── portfolio/        # F7: policy.ts (evolvix-portfolio-2026.12: escenarios, rondas, pesos del ranking)
 │   │   │   │                     #   · engine.ts (applyScenario, breakingPoints, evaluatePortfolio, comparePortfolios)
 │   │   │   └── sandbox/          # candidatos realistas para modo SANDBOX
@@ -184,16 +188,19 @@ evolvix/
 │   │   ├── src/helium10/         #   reports.ts (alias de columnas + dueño), parse.ts
 │   │   │                         #   (detección + validación por fila), signals.ts
 │   │   │                         #   (→ MarketSignals), client.ts (SANDBOX / API)
+│   │   ├── src/bulk/launches.ts  #   F10·E2: CSV de resultados de lanzamientos (alias ES, validación por fila) + fixtures SANDBOX
 │   │   ├── src/bulk/candidates.ts#   F7: CSV masivo (57 columnas, alias ES, fila por candidato × marketplace) ⇄ CandidateInput
+│   │   ├── scripts/build-launch-fixture.ts # genera fixtures/launches/lanzamientos-sandbox.csv (24 lanzamientos del lote SANDBOX)
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
 │                                 #   F9: agent-runtime.ts (enqueue, execute, wait, retry, sweepStale, jarvisDispatch)
 │                                 #   F10: connections-runtime.ts (overview, probe, probeAll)
+│                                 #   F10·E2: learning.ts (activeGatekeeperPolicy, record, importCsv, loadSandbox, calibrate, decide, revert)
 ```
 
 ## 5. Convenciones
@@ -280,6 +287,11 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   candidatos de entrada, errores de carga por fila, resultado completo de `evaluatePortfolio`, `previousRunId` = ronda anterior)
 - **F10** `ConnectionCheck` (comprobación de solo lectura de una fuente: clave, ok/fallo/sin comprobar, modo, detalle, latencia,
   subcomprobaciones; nunca secretos)
+- **F10·E2** `LaunchOutcome` (resultado real de un producto lanzado × marketplace: unidades, precio, margen, TACoS, ROI, ACOS,
+  valoración, devoluciones, coste aterrizado; instantánea del input de la evaluación en la que se basó la decisión; único por
+  candidato × marketplace) · `CalibrationRun` (resultado completo de `calibratePolicy`, sombra sobre el pipeline, estado
+  PROPOSED/NO_PROPOSAL/ACCEPTED/REJECTED/SUPERSEDED y decisión del CEO) · `PolicyActivation` (política del Gatekeeper en vigor,
+  completa, con la versión del código sobre la que se calibró)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -307,8 +319,10 @@ pnpm swarm:demo ["Investiga el nicho de accesorios para mascotas en USA y Europa
 pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en línea, o encolada para el worker)
 pnpm ops:portfolio [lote.csv | --pipeline | --round=<id>] [--queue]   # análisis masivo (sin archivo: el lote SANDBOX)
 pnpm ops:watch [--queue]   # vigilancia de la cartera bajo estrés ahora (ronda del pipeline frente a la anterior → alertas)
+pnpm ops:calibrate [resultados.csv | --sandbox]   # registra resultados (opcional) y calibra: propone, no aplica
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
+npx tsx packages/connectors/scripts/build-launch-fixture.ts   # regenera los lanzamientos SANDBOX
 npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote SANDBOX de candidatos
 # Tests de integración: TEST_DATABASE_URL=… TEST_REDIS_URL=… pnpm test (se omiten si faltan)
 ```
@@ -472,7 +486,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     agentes por la cola).
 
 - [ ] **Fase 10 — Mercado real y bucle de aprendizaje**
-  - **Etapa 1 · Conexiones reales con garantías** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+  - **Etapa 1 · Conexiones reales con garantías** (terminada 2026-12-07, confirmada por el CEO)
     - Registro de las 11 fuentes (`@evolvix/ops` `CONNECTIONS`), por prioridad para encontrar ganadores: Helium 10, SP-API US,
       API de Claude, Apify, SP-API UE, Meta Ad Library, Bright Data, TikTok Shop, Walmart, Voyage y Slack. Cada una con lo que
       desbloquea, sus variables y la guía para abrirla. El estado se calcula solo con los **nombres** de las variables.
@@ -498,8 +512,31 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - **Error corregido** en un test: las misiones creadas por una prueba desplazaban a otras de las «5 últimas» (fecha fija antigua).
     - 402 tests (113 gatekeeper · 57 connectors · 23 marketplaces · 46 intelligence · 60 agents · 42 jarvis · 32 ops ·
       18 integración Postgres/Redis · 11 web) + smoke E2E (sala de Conexiones, «Probar todas»).
-  - **Etapa 2 · Aprender de los lanzamientos** (pendiente): resultados reales frente a lo predicho, calibración determinista de la
-    política y propuesta de una nueva versión que decide el CEO.
+  - **Etapa 2 · Aprender de los lanzamientos** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+    - **Resultados reales** (`LaunchOutcome`): por producto × marketplace, unidades, precio medio, margen neto antes de publicidad,
+      TACoS y, opcionales, ROI, ACOS, valoración, devoluciones, coste aterrizado y discontinuado. Se comparan con la evaluación en la
+      que se basó la decisión (la última antes del lanzamiento). Formulario, CSV (plantilla, alias en español, errores por fila) o CLI.
+    - **Motor de calibración** `calibratePolicy` (puro, política `evolvix-calibration-2026.12`):
+      - Solo cuentan los lanzamientos con ≥ 60 días de ventas. Ganador: ≥ 150 uds/mes, margen tras publicidad ≥ 15 % y valoración
+        ≥ 4. Perdedor: ≤ 50 uds/mes, margen tras publicidad ≤ 5 % o discontinuado. El resto, marginal.
+      - Qué predice: AUC de cada métrica y de la puntuación (ganadores frente a perdedores); «predice» exige AUC ≥ 0,6 **y** una
+        diferencia de medias ≥ 0,05 (las diferencias de milésimas son ruido).
+      - Previsión frente a realidad: sesgo y error medio de margen, ROI, precio, ACOS, devoluciones y coste aterrizado; captura de
+        demanda. Las desviaciones de los datos de entrada salen como recomendaciones, no como cambios de política.
+      - Propone solo con ≥ 12 maduros y ≥ 3 ganadores y 3 perdedores. Cada movimiento se multiplica por λ = n / (n + 30) y tiene tope:
+        pesos ±30 % (suman 100 en pasos de 0,5), knockouts de margen ≤ 5 pp y de ROI ≤ 30 pp, umbral de PASS ±5 (J de Youden).
+      - Los knockouts **solo se endurecen** y **nunca por encima de la previsión de un ganador real**.
+      - Versión propuesta `evolvix-2026.12-cal.<hash>` (determinista); prueba dentro de la muestra (AUC, ganadores con PASS,
+        perdedores que pasarían o se rechazarían) y **sombra** sobre el pipeline (`shadowEvaluate`: qué veredictos cambiarían).
+    - **Decide el CEO** en `/aprendizaje` (Aceptar / Rechazar con nota, a la memoria de Jarvis). Al aceptar, `PolicyActivation` la pone
+      en vigor para las evaluaciones nuevas: formulario, análisis masivo y promoción, re-evaluación por sincronización, estudio de
+      mercado, briefing, agentes y Jarvis. Las guardadas conservan su versión. «Volver a la política del código» en un clic.
+    - SANDBOX: 24 lanzamientos de demostración del lote SANDBOX (`build-launch-fixture.ts`, aritmética fija sobre la previsión):
+      márgenes optimistas en 2-3 pp y mucho más en nichos saturados; la competencia (M02) separa ganadores de perdedores. Propuesta:
+      M02, viral y legal ganan peso, knockout de margen 30 → 30,5 % (limitado por el ganador más justo), ROI 100 → 115 %, PASS 70 → 69.
+    - `pnpm db:seed` carga los lanzamientos y deja una calibración pendiente; `pnpm ops:calibrate [archivo.csv | --sandbox]`.
+    - 415 tests (121 gatekeeper · 61 connectors · 23 marketplaces · 46 intelligence · 60 agents · 42 jarvis · 32 ops ·
+      19 integración Postgres/Redis · 11 web) + smoke E2E (calibrar → propuesta → aceptar → panel con la versión calibrada → volver).
 
 ## 10. Decisiones y deuda conocida
 
@@ -705,6 +742,19 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Los incumplimientos se leen de las tareas del enjambre fallidas («Contrato de datos…»); los de la sincronización quedan en sus
     errores por paso.
   - Helium 10 cuenta como lista con al menos un informe activo de un nicho real (los nombres con sandbox/demo/e2e/prueba no cuentan).
+- **Aprendizaje (F10·E2)**:
+  - La calibración **propone, nunca aplica**. La política en vigor es la última `PolicyActivation` mientras se calibró sobre la versión
+    actual de `DEFAULT_POLICY`; si el código sube la versión de la política, las calibradas dejan de aplicarse (pisarían los valores
+    nuevos) y la sala pide recalibrar. Las versiones calibradas se guardan completas en la BD: es configuración versionada y auditable,
+    no constantes en la lógica.
+  - Cada trabajo lee la política al empezar (`activeGatekeeperPolicy`): una aceptación vale desde el siguiente trabajo o petición.
+  - La comprobación es **dentro de la muestra** (los mismos lanzamientos que generan la propuesta): orienta, no garantiza. La
+    contracción λ y los topes evitan sobreajustar con pocos lanzamientos.
+  - Sesgo de selección: casi todo lo lanzado tuvo PASS o REVIEW, así que el umbral de revisión (55) no se calibra.
+  - Recalibrar una política calibrada vuelve a nombrarla desde la versión raíz del código (un solo sufijo `-cal.`).
+  - El TACoS se registra sobre ingresos sin IVA (misma base que el margen); margen tras publicidad = margen neto − TACoS.
+  - Registrar cifras nuevas del mismo producto y marketplace sustituye a las anteriores (`updatedAt`); la calibración guarda el
+    resultado completo de cada ejecución.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

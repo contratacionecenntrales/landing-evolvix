@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bell, Bot, Cable, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow } from "lucide-react";
+import { Bell, Bot, Cable, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap } from "lucide-react";
 import { alertCounts } from "@/lib/ops";
 import "./globals.css";
 
@@ -23,6 +23,7 @@ const NAV = [
   { href: "/alertas", label: "Alertas", Icon: Bell },
   { href: "/operaciones", label: "Operaciones", Icon: Workflow },
   { href: "/conexiones", label: "Conexiones", Icon: Cable },
+  { href: "/aprendizaje", label: "Aprendizaje", Icon: GraduationCap },
 ];
 
 export const dynamic = "force-dynamic";

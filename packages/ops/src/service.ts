@@ -21,6 +21,8 @@ export interface OpsDeps {
   clock: () => Date;
   policy?: OpsPolicy;
   gatekeeper?: GatekeeperPolicy;
+  /** F10·E2: the policy in force, read at the start of each job (a calibration the CEO accepts applies from the next job). */
+  gatekeeperPolicy?: () => Promise<GatekeeperPolicy>;
   jarvisPolicy?: JarvisPolicy;
   /** F8: the bulk analysis of the pipeline (implemented over Postgres by @evolvix/db). */
   portfolio?: PortfolioWatchPort;
@@ -94,6 +96,10 @@ export class OpsService {
 
   private get policy() { return this.deps.policy ?? OPS_POLICY; }
 
+  private async gk(): Promise<GatekeeperPolicy> {
+    return this.deps.gatekeeperPolicy ? this.deps.gatekeeperPolicy() : (this.deps.gatekeeper ?? DEFAULT_POLICY);
+  }
+
   /**
    * Marketplace sync: observation + fees per listing → snapshots and fee quotes → re-evaluation
    * of each product whose fees changed → alert detection, reconciliation and notification.
@@ -113,6 +119,7 @@ export class OpsService {
 
   private async doSync(runId: string, payload: SyncPayload): Promise<SyncSummary> {
     const { store, clock } = this.deps;
+    const gk = await this.gk();
     const gateway = this.deps.gateway();
     const listings = await store.listingsToSync(payload.productIds);
     const detected: DetectedAlert[] = [];
@@ -152,7 +159,7 @@ export class OpsService {
         evaluationId, productId, productName: latest.productName, primary: latest.input.primaryMarketplace, result,
       });
       const quotes = syncs.filter((s) => s.listing.productId === productId && s.fees).map((s) => s.fees as FeeQuote);
-      const refreshed = refreshEvaluation(latest.input, quotes, clock(), this.deps.gatekeeper);
+      const refreshed = refreshEvaluation(latest.input, quotes, clock(), gk);
       let current = ref(latest.evaluationId, latest.result);
       if (refreshed) {
         const saved = await store.saveEvaluation(productId, refreshed.input, refreshed.result, `sync:${runId}`);
@@ -160,7 +167,7 @@ export class OpsService {
         summary.reevaluated.push({ productId, evaluationId: saved.id, verdict: refreshed.result.verdict, totalScore: refreshed.result.totalScore, changes: refreshed.changes.length });
         detected.push(...evaluationChangeAlerts(ref(latest.evaluationId, latest.result), current, this.policy));
       }
-      detected.push(...evaluationStateAlerts(current, this.deps.gatekeeper ?? DEFAULT_POLICY));
+      detected.push(...evaluationStateAlerts(current, gk));
     }
 
     // the stress watch owns its own alerts: a sync never closes them
@@ -191,6 +198,7 @@ export class OpsService {
    */
   async marketStudy(payload: StudyPayload): Promise<StudySummary> {
     const { store, clock } = this.deps;
+    const gk = await this.gk();
     const run = await store.startRun("MARKET_STUDY", payload.trigger, clock());
     try {
       const gateway = this.deps.gateway();
@@ -203,7 +211,7 @@ export class OpsService {
         const study = buildMarketStudy({
           productId: t.productId, productName: t.productName, asin: t.asin, views,
           candidate: latest?.input ?? null, evaluationId: latest?.evaluationId ?? null, generatedAt: clock(),
-        }, this.policy, this.deps.gatekeeper ?? DEFAULT_POLICY);
+        }, this.policy, gk);
         const saved = await store.saveMarketStudy(run.id, study);
         for (const v of views) {
           summary.apiCalls += v.calls;
@@ -266,13 +274,14 @@ export class OpsService {
   /** Daily briefing: the same pure function Jarvis uses, plus the open marketplace alerts. Stored and pushed. */
   async dailyBriefing(trigger: string): Promise<BriefingSummary> {
     const { store, clock, data } = this.deps;
+    const gk = await this.gk();
     const now = clock();
     const run = await store.startRun("DAILY_BRIEFING", trigger, now);
     try {
       const jp = this.deps.jarvisPolicy ?? JARVIS_POLICY;
       const since = new Date(now.getTime() - jp.briefing.failedRunsWindowHours * 3_600_000);
       const [products, runs, open] = await Promise.all([data.pipeline(), data.recentRuns(since), store.openAlerts()]);
-      const briefing = buildBriefing(products, runs, now, this.deps.gatekeeper ?? DEFAULT_POLICY, jp);
+      const briefing = buildBriefing(products, runs, now, gk, jp);
       const names = new Map(products.map((p) => [p.productId, p.name]));
       const alerts = open
         .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])

@@ -1,6 +1,6 @@
 import "server-only";
+import { activePolicy } from "./learning";
 import { keywordInsightsFromRows } from "@evolvix/agents";
-import { DEFAULT_POLICY } from "@evolvix/gatekeeper";
 import { buildMarketMatrix } from "@evolvix/ops";
 import { getNicheView, getRepos } from "@/lib/niche";
 import { getOps } from "@/lib/ops";
@@ -75,7 +75,7 @@ export async function labView(nicheId: string | undefined, productId: string | u
         marketplace: l.marketplace, externalId: l.externalId, sellingPrice: l.sellingPrice, currency: l.currency, observation: l.observation,
         fee: l.fee ? { sourceLabel: l.fee.sourceLabel, estimated: l.fee.estimated, totalFees: l.fee.totalFees } : null,
       })),
-      gatekeeper: DEFAULT_POLICY,
+      gatekeeper: await activePolicy(),
     });
   }
   return { niches, selectedNiche, lab, products, selectedProduct, matrix };

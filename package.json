@@ -29,6 +29,7 @@
     "marketplaces:demo": "pnpm --filter @evolvix/marketplaces demo",
     "ops:portfolio": "pnpm --filter @evolvix/worker portfolio",
     "ops:watch": "pnpm --filter @evolvix/worker watch",
-    "ops:connections": "pnpm --filter @evolvix/worker connections"
+    "ops:connections": "pnpm --filter @evolvix/worker connections",
+    "ops:calibrate": "pnpm --filter @evolvix/worker calibrate"
   }
 }

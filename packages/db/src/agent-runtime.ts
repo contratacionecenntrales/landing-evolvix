@@ -2,7 +2,6 @@ import type { PrismaClient } from "@prisma/client";
 import {
   AGENT_POLICY, AgentRuntime, createLlmProvider, monotonicClock, type AgentReport, type DepartmentAgent,
 } from "@evolvix/agents";
-import { DEFAULT_POLICY } from "@evolvix/gatekeeper";
 import type { AgentDispatchPort, DelegatedReport, DelegateTask, JarvisEvent } from "@evolvix/jarvis";
 import { OPS_POLICY, type OpsPolicy } from "@evolvix/ops";
 import { AgentRunsRepo, RunNotQueuedError } from "./agent-runs.js";
@@ -10,6 +9,7 @@ import { getPrisma } from "./client.js";
 import { DatasetsRepo } from "./datasets.js";
 import { ImportsRepo } from "./imports.js";
 import { JarvisDataRepo } from "./jarvis-data.js";
+import { activeGatekeeperPolicy } from "./learning.js";
 
 type Env = Record<string, string | undefined>;
 type Progress = Awaited<ReturnType<AgentRunsRepo["progress"]>>[number];
@@ -49,12 +49,13 @@ export function createAgentRuntime(opts: { db?: PrismaClient; env?: Env; clock?:
 
   async function enqueue(req: AgentRunRequest): Promise<{ runId: string; mode: DispatchMode }> {
     const provider = llm();
+    const gatekeeper = (await activeGatekeeperPolicy(db)).policy;
     const ctx = await data.agentContext(req.evaluationId, clock());
     if (!ctx) throw new Error(`Evaluación ${req.evaluationId} no encontrada.`);
     const runId = await repo.queueRun({
       agent: req.agent, parentRunId: req.parentRunId ?? null, task: req.objective,
       input: { objective: req.objective, queued: true },
-      mode: provider.mode, model: provider.model, policyVersion: `${AGENT_POLICY.version}+${DEFAULT_POLICY.version}`,
+      mode: provider.mode, model: provider.model, policyVersion: `${AGENT_POLICY.version}+${gatekeeper.version}`,
       projectId: ctx.projectId ?? null, productId: ctx.productId ?? null, evaluationId: req.evaluationId, startedAt: clock(),
     });
     return { runId, mode: await dispatch(runId) };
@@ -85,7 +86,7 @@ export function createAgentRuntime(opts: { db?: PrismaClient; env?: Env; clock?:
         await repo.failRun(runId, `Evaluación ${row.evaluationId ?? "—"} no encontrada.`, clock());
         return { runId, status: "FAILED" };
       }
-      const runtime = new AgentRuntime({ llm: llm(), store: repo, clock: monotonicClock(clock) });
+      const runtime = new AgentRuntime({ llm: llm(), store: repo, clock: monotonicClock(clock), gatekeeper: (await activeGatekeeperPolicy(db)).policy });
       const parent = row.parentRunId ? { runId: row.parentRunId, depth: 0 } : undefined;
       const r = await runtime.run({ agent: row.agent as DepartmentAgent, objective: row.task, context: ctx }, parent, { runId });
       return { runId, status: r.status };

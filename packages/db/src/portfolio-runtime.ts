@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import { evaluateCandidate, MARKETPLACE_PROFILES, type CandidateInput, type PortfolioResult } from "@evolvix/gatekeeper";
 import { getPrisma } from "./client.js";
 import { EvaluationsRepo } from "./evaluations.js";
+import { activeGatekeeperPolicy } from "./learning.js";
 import { PortfolioRepo, type BulkError, type PortfolioSource } from "./portfolio.js";
 
 type Env = Record<string, string | undefined>;
@@ -18,6 +19,8 @@ export function createPortfolioRuntime(opts: { db?: PrismaClient; env?: Env; clo
   const runner = opts.runner ?? "web";
   const repo = new PortfolioRepo(db);
   const mode = env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX";
+  /** F10·E2: every analysis runs on the Gatekeeper policy in force when it starts. */
+  const policy = async () => (await activeGatekeeperPolicy(db)).policy;
 
   async function start(input: { name: string; source: PortfolioSource; fileName?: string | null; trigger: string; candidates: CandidateInput[]; parseErrors?: BulkError[]; previousRunId?: string | null }) {
     const { id } = await repo.create({ ...input, mode });
@@ -26,7 +29,7 @@ export function createPortfolioRuntime(opts: { db?: PrismaClient; env?: Env; clo
       await enqueuePortfolioRun(env.REDIS_URL, id);
       return { runId: id, mode: "queued" as const };
     }
-    await repo.run(id, clock());
+    await repo.run(id, clock(), await policy());
     return { runId: id, mode: "inline" as const };
   }
 
@@ -64,7 +67,7 @@ export function createPortfolioRuntime(opts: { db?: PrismaClient; env?: Env; clo
     const project = (await db.researchProject.findFirst({ where: { name: title } }))
       ?? (await db.researchProject.create({ data: { name: title, marketplace: input.primaryMarketplace, establishedBrands: [], notes: `Finalistas del análisis masivo ${runId}.` } }));
     const existing = await db.product.findFirst({ where: { projectId: project.id, name: input.product.name }, select: { id: true } });
-    const result = evaluateCandidate(input, { evaluatedAt: clock() });
+    const result = evaluateCandidate(input, { evaluatedAt: clock(), policy: await policy() });
     const evaluation = await new EvaluationsRepo(db).save({
       input, result, projectId: project.id, ...(existing ? { productId: existing.id } : {}), triggeredBy: `portfolio:${runId}`,
     });
@@ -83,7 +86,7 @@ export function createPortfolioRuntime(opts: { db?: PrismaClient; env?: Env; clo
       name: `Vigilancia · ${items.length} productos`, source: "PIPELINE", mode, trigger: `watch:${trigger}`,
       candidates: items.map((i) => ({ ...i.input, id: i.productId })), previousRunId: prev?.id ?? null,
     });
-    const result = await repo.run(id, clock());
+    const result = await repo.run(id, clock(), await policy());
     if (!result) {
       const failed = await db.portfolioRun.findUnique({ where: { id }, select: { error: true } });
       throw new Error(`El análisis masivo del pipeline falló: ${failed?.error ?? id}`);
@@ -94,7 +97,7 @@ export function createPortfolioRuntime(opts: { db?: PrismaClient; env?: Env; clo
     };
   }
 
-  const run = (runId: string) => repo.run(runId, clock());
+  const run = async (runId: string) => repo.run(runId, clock(), await policy());
   return { db, repo, start, fromPipeline, newRound, promote, run, pipelineRound };
 }
 export type PortfolioRuntime = ReturnType<typeof createPortfolioRuntime>;

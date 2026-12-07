@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { parseHelium10, readSandboxFixture, buildSignals } from "@evolvix/connectors";
+import { parseHelium10, readSandboxFixture, readSandboxLaunchFixtures, buildSignals } from "@evolvix/connectors";
 import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { createAgentRuntime, createConnectionsRuntime, createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createLearningRuntime, createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
 import { OPS_POLICY } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -507,4 +507,65 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     const stored = await db!.connectionCheck.findMany({ where: { checkedAt: at } });
     expect(JSON.stringify(stored)).not.toMatch(/secret-xyz|refresh-xyz/);
   });
+
+  it("F10·E2: aprendizaje (lanzamientos reales, calibración con sombra sobre el pipeline, decisión del CEO, política en vigor)", async () => {
+    const at = new Date("2026-12-07T12:00:00.000Z");
+    const rt = createLearningRuntime({ db: db!, env: { EVOLVIX_MODE: "SANDBOX" }, clock: () => at });
+    const before = await db!.policyActivation.findMany({ select: { id: true } });
+    try {
+      const fx = readSandboxLaunchFixtures();
+      expect((await rt.loadSandbox(fx.bulk, fx.launches)).saved).toBe(24);
+
+      // a pipeline product of this suite: the result is tied to the evaluation the decision used
+      const product = await db!.product.findFirst({ where: { projectId, evaluations: { some: {} } }, select: { id: true, name: true, primaryMarketplace: true } });
+      const outcome = { marketplace: product!.primaryMarketplace, launchedAt: "2026-12-07T00:00:00.000Z", observedDays: 30, unitsSold: 150, avgSellingPrice: 19.5, netMargin: 0.28, tacos: 0.12 };
+      const saved = await rt.record({ product: product!.id, outcome, source: "MANUAL" });
+      const row = await db!.launchOutcome.findUnique({ where: { id: saved.id } });
+      expect(row).toMatchObject({ productId: product!.id, candidateId: product!.id, source: "MANUAL" });
+      expect(row!.evaluationId).not.toBeNull();
+      const csv = await rt.importCsv(`product,marketplace,launched_at,observed_days,units_sold,avg_price,net_margin,tacos\n${product!.id},${product!.primaryMarketplace},2026-12-07,31,160,19.5,0.28,0.12\nNo existe,AMAZON_US,2026-12-01,31,10,9,0.1,0.1\n`);
+      expect(csv.saved).toBe(1);
+      expect(csv.errors).toEqual([expect.objectContaining({ row: 3, message: expect.stringMatching(/No hay ningún producto «No existe»/) })]);
+      expect(await db!.launchOutcome.count({ where: { candidateId: product!.id } })).toBe(1); // newer figures replace the old ones
+
+      // the first calibration runs from the code policy and leaves a proposal for the CEO
+      await db!.policyActivation.create({ data: { version: "evolvix-2026.12", baseVersion: "evolvix-2026.12", policy: {}, note: "test: política del código", activatedAt: new Date(at.getTime() - 1000) } });
+      const first = await rt.calibrate("test");
+      const second = await rt.calibrate("test");
+      expect(second.status).toBe("PROPOSED");
+      expect((await db!.calibrationRun.findUnique({ where: { id: first.runId } }))!.status).toBe("SUPERSEDED");
+      const proposal = second.result.proposal!;
+      expect(proposal.version).toMatch(/^evolvix-2026\.12-cal\./);
+      const o = await rt.overview();
+      expect(o.latest!.id).toBe(second.runId);
+      expect(o.latest!.shadow!.total).toBeGreaterThan(0);
+      expect(o.active.source).toBe("BUILTIN");
+
+      // the CEO accepts: the proposal becomes the policy in force; deciding twice is refused
+      expect(await rt.decide(second.runId, "ACCEPT", "test")).toMatchObject({ status: "ACCEPTED", version: proposal.version });
+      await expect(rt.decide(second.runId, "REJECT", "")).rejects.toThrow(/ya no está pendiente/);
+      const active = await activeGatekeeperPolicy(db!);
+      expect(active).toMatchObject({ source: "CALIBRATED", calibrationRunId: second.runId });
+      expect(active.policy.version).toBe(proposal.version);
+      // new evaluations use it (bulk promotion of a finalist evaluates with the policy in force)
+      const pr = createPortfolioRuntime({ db: db!, clock: () => at, runner: "cli" });
+      const { runId } = await pr.start({ name: "test aprendizaje", source: "CSV", trigger: "test", candidates: [SILICONE_CONTAINERS] });
+      const promoted = await pr.promote(runId, SILICONE_CONTAINERS.id);
+      const ev = await db!.gatekeeperEvaluation.findUnique({ where: { id: promoted.evaluationId }, select: { policyVersion: true } });
+      expect(ev!.policyVersion).toBe(proposal.version);
+      expect((await db!.portfolioRun.findUnique({ where: { id: runId }, select: { gatekeeperPolicyVersion: true } }))!.gatekeeperPolicyVersion).toBe(proposal.version);
+
+      // a version calibrated on an older code policy no longer applies
+      await db!.policyActivation.create({ data: { version: "evolvix-2025.01-cal.abcdef12", baseVersion: "evolvix-2025.01", policy: {}, note: "test", activatedAt: new Date(at.getTime() + 1000) } });
+      const stale = await activeGatekeeperPolicy(db!);
+      expect(stale.source).toBe("BUILTIN");
+      expect(stale.stale!.reason).toMatch(/vuelve a calibrar/);
+
+      await createLearningRuntime({ db: db!, clock: () => new Date(at.getTime() + 2000) }).revert("test");
+      expect((await activeGatekeeperPolicy(db!)).policy.version).toBe("evolvix-2026.12");
+    } finally {
+      // leave the policy in force as it was for the rest of the suite (and the next runs)
+      await db!.policyActivation.deleteMany({ where: { id: { notIn: before.map((b) => b.id) } } });
+    }
+  }, 30_000);
 });

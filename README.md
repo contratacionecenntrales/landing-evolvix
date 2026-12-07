@@ -208,6 +208,15 @@ Las claves van solo en las variables de entorno del servidor: la sala ve sus nom
 
 En la terminal: `pnpm ops:connections --probe`.
 
+## Aprender de los lanzamientos (Fase 10 · etapa 2)
+
+La sala **Aprendizaje** compara lo que predijo el Gatekeeper con lo que pasó de verdad en cada producto lanzado. Muestra qué
+métricas separan a los ganadores de los perdedores y cuánto se equivocó la previsión de margen, ROI, precio, ACOS, devoluciones
+y coste. Con eso propone una nueva versión de la política: más peso a lo que predice, knockouts más prudentes si la previsión fue
+optimista, sin rechazar nunca a un ganador real. Incluye qué cambiaría en el pipeline. **Nada se aplica hasta que el CEO acepta.**
+
+En la terminal: `pnpm ops:calibrate [resultados.csv | --sandbox]`.
+
 ## Uso del Gatekeeper como librería
 
 ```ts

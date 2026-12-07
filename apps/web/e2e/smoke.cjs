@@ -282,6 +282,33 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("probe all:", await page.locator('[data-testid="probe-all"] [role="status"]').innerText());
   await page.screenshot({ path: OUT + "24-conexiones.png", fullPage: true });
 
+  // Phase 10 · stage 2: learning loop (calibrate → proposal with backtest and shadow → CEO accepts → policy in force → back to the code policy)
+  await page.goto(BASE + "/aprendizaje");
+  if (await page.getByTestId("load-sandbox").count()) {
+    await page.locator('[data-testid="load-sandbox"] button').first().click();
+    await page.locator('[data-testid="load-sandbox-result"] [role="status"]').first().waitFor({ timeout: 30000 });
+  }
+  await page.locator('[data-testid="calibrate"] button').click();
+  await page.locator('[data-testid="calibrate-result"] [role="status"]').waitFor({ timeout: 60000 });
+  console.log("calibrate:", await page.locator('[data-testid="calibrate-result"] [role="status"]').innerText());
+  await page.reload();
+  console.log("learning: policy", await page.getByTestId("active-version").innerText(), "| status", await page.getByTestId("proposal-status").innerText(),
+    "| changes", await page.getByTestId("change").count(), "| launches", await page.getByTestId("launch-row").count(),
+    "| kpis", (await page.getByTestId("learning-kpis").innerText()).replace(/\s+/g, " ").slice(0, 160));
+  await page.screenshot({ path: OUT + "25-aprendizaje.png", fullPage: true });
+  await page.getByTestId("accept").click();
+  // the page re-renders with the decision (the form goes away): wait for the new status
+  await page.locator('[data-testid="proposal"][data-status="ACCEPTED"]').waitFor({ timeout: 30000 });
+  console.log("accept:", await page.getByTestId("proposal-status").innerText());
+  const inForce = await page.getByTestId("active-version").innerText();
+  if (!/-cal\./.test(inForce)) throw new Error(`accepted policy not in force: ${inForce}`);
+  await page.goto(BASE + "/");
+  console.log("panel policy:", (await page.locator("header p").first().innerText()).slice(0, 80));
+  await page.goto(BASE + "/aprendizaje");
+  await page.locator('[data-testid="revert"] button').click();
+  await page.locator('[data-testid="policy-in-force"]').filter({ hasNotText: "-cal." }).waitFor({ timeout: 30000 });
+  console.log("revert: policy", await page.getByTestId("active-version").innerText());
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });
