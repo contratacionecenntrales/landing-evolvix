@@ -8,6 +8,7 @@ import { metricLabel, metricValue } from "@/lib/agent-format";
 import { dateTime, int } from "@/lib/format";
 import { getRepos } from "@/lib/niche";
 import { RichText } from "@/components/rich-text";
+import { RetryRunButton, RunAutoRefresh } from "./live";
 
 export const dynamic = "force-dynamic";
 
@@ -44,10 +45,13 @@ export default async function AgentRunPage({ params }: { params: Promise<{ id: s
           <p className="text-sm text-ink-2">{run.product?.name ?? "Sin producto"}{run.project ? ` · ${run.project.name}` : ""}</p>
         </div>
         <div className="flex items-center gap-2">
+          {!isJarvis && run.evaluationId && (run.status === "FAILED" || run.status === "SUCCEEDED" || run.status === "CANCELLED") ? <RetryRunButton runId={run.id} /> : null}
           <RunStatusBadge status={run.status} />
           {report ? <RecommendationBadge value={report.recommendation} /> : null}
         </div>
       </header>
+
+      <RunAutoRefresh status={run.status} />
 
       <Card>
         <CardHeader><CardTitle>Tarea</CardTitle></CardHeader>

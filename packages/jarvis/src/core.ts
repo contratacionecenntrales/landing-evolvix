@@ -32,6 +32,17 @@ export interface JarvisDeps {
   gatekeeper?: GatekeeperPolicy;
   /** Swarm port (launch_mission, swarm_status). */
   missions?: MissionPort | null;
+  /**
+   * Agent dispatch port (F9). When set, delegations are queued as runs (children of the turn) and
+   * executed by the job worker; the port waits for them and streams their progress. Without it the
+   * agents run in this process (tests, demo, web without Redis).
+   */
+  agentDispatch?: AgentDispatchPort | null;
+}
+
+/** Queue delegated tasks as child runs of a Jarvis turn and wait for their reports. */
+export interface AgentDispatchPort {
+  dispatch(tasks: DelegateTask[], parentRunId: string, emit: (e: JarvisEvent) => void): Promise<DelegatedReport[]>;
 }
 
 export interface JarvisTurnInput {
@@ -211,6 +222,7 @@ export class JarvisCore {
 
   /** Department agents in parallel, each a child run of the Jarvis run; progress is streamed. */
   private async delegate(tasks: DelegateTask[], parentRunId: string, asOf: Date, emit: (e: JarvisEvent) => void): Promise<DelegatedReport[]> {
+    if (this.deps.agentDispatch) return this.deps.agentDispatch.dispatch(tasks, parentRunId, emit);
     const runtime = new AgentRuntime({
       llm: this.deps.agentLlm, store: this.deps.store, clock: this.deps.clock, policy: this.agentPolicy, gatekeeper: this.gatekeeper,
       onEvent: (e) => {

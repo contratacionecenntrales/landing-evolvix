@@ -127,3 +127,33 @@ export function startPortfolioWorker(redisUrl: string, run: (runId: string) => P
   worker.on("failed", (job, err) => log(`✗ ${job?.name} ${job?.data.runId}: ${err.message}`));
   return worker;
 }
+
+// ─── Agent runs (F9): their own queue, so the web and Jarvis never run agents in the request ──
+export const AGENTS_QUEUE = "agents";
+export const AGENT_JOB = "agent-run";
+
+/** Producer: the run already exists as QUEUED (created by the web or by a Jarvis turn); the worker executes it. */
+export async function enqueueAgentRun(redisUrl: string, runId: string, policy: OpsPolicy = OPS_POLICY): Promise<string> {
+  const queue = new Queue(AGENTS_QUEUE, { connection: redisConnection(redisUrl), prefix: policy.queue.prefix });
+  try {
+    // one attempt: a retried run would repeat LLM calls and could act twice; the CEO relaunches it (button «Reintentar»)
+    const job = await queue.add(AGENT_JOB, { runId }, { jobId: `agent-${runId}`, attempts: 1, removeOnComplete: policy.queue.keepCompleted, removeOnFail: policy.queue.keepFailed });
+    return job.id ?? "";
+  } finally {
+    await queue.close();
+  }
+}
+
+/** Consumer (apps/worker): executes queued agent runs (claim → tool loop → report) over Postgres. */
+export function startAgentWorker(redisUrl: string, run: (runId: string) => Promise<unknown>, policy: OpsPolicy = OPS_POLICY, log: (m: string) => void = console.log): Worker {
+  const worker = new Worker(AGENTS_QUEUE, async (job: Job<{ runId: string }>) => run(job.data.runId),
+    { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: policy.agents.concurrency });
+  worker.on("completed", (job) => log(`✓ ${job.name} ${job.data.runId}`));
+  worker.on("failed", (job, err) => log(`✗ ${job?.name} ${job?.data.runId}: ${err.message}`));
+  return worker;
+}
+
+/** A handle on the agents queue (job counts for the Operations page; tests clean it up). Close it after use. */
+export function agentQueue(redisUrl: string, policy: OpsPolicy = OPS_POLICY): Queue {
+  return new Queue(AGENTS_QUEUE, { connection: redisConnection(redisUrl), prefix: policy.queue.prefix });
+}

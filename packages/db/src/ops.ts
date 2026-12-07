@@ -194,7 +194,7 @@ export class OpsRepo implements OpsStore {
       select: {
         id: true, name: true, category: true, stage: true, primaryMarketplace: true, referenceAsin: true, projectId: true,
         listings: { where: { externalId: { not: null }, marketplace: { in: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES"] } }, select: { marketplace: true, externalId: true } },
-        marketStudies: { orderBy: { generatedAt: "desc" }, take: 1 },
+        marketStudies: { orderBy: [{ generatedAt: "desc" }, { createdAt: "desc" }], take: 1 },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -221,7 +221,7 @@ export class OpsRepo implements OpsStore {
         listings: { where: { externalId: { not: null } }, select: { marketplace: true, externalId: true } } },
     });
     if (!product) return null;
-    const studies = await this.db.marketStudy.findMany({ where: { productId }, orderBy: { generatedAt: "desc" }, take: 10 });
+    const studies = await this.db.marketStudy.findMany({ where: { productId }, orderBy: [{ generatedAt: "desc" }, { createdAt: "desc" }], take: 10 });
     const latest = studies[0];
     const evaluation = await this.db.gatekeeperEvaluation.findFirst({ where: { productId }, orderBy: { evaluatedAt: "desc" }, select: { id: true, verdict: true, totalScore: true } });
     const amazon = product.listings.filter((l) => l.marketplace.startsWith("AMAZON_"))
@@ -276,7 +276,7 @@ export class OpsRepo implements OpsStore {
   }
 
   latestBriefing() {
-    return this.db.briefingRecord.findFirst({ orderBy: { generatedAt: "desc" } });
+    return this.db.briefingRecord.findFirst({ orderBy: [{ generatedAt: "desc" }, { id: "desc" }] });
   }
 
   /** Every synced listing with its latest observation and fee quote. */

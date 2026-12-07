@@ -208,6 +208,25 @@ describe("runtime validation", () => {
   });
 });
 
+describe("queued runs (F9)", () => {
+  it("claims a QUEUED run instead of creating one, and a run is executed at most once", async () => {
+    const store = new MemoryRunStore();
+    const rt = new AgentRuntime({ llm: new SandboxProvider(), store, clock: stepClock() });
+    const ctx = await sandboxContext(AS_OF);
+    const queued = await store.queueRun({
+      agent: "CFO", parentRunId: null, task: objective, input: { objective, queued: true }, mode: "SANDBOX", model: "m", policyVersion: "p",
+      projectId: null, productId: null, evaluationId: null, startedAt: new Date(AS_OF),
+    });
+    expect(store.get(queued).status).toBe("QUEUED");
+    const r = await rt.run({ agent: "CFO", objective, context: ctx }, undefined, { runId: queued });
+    expect(r.runId).toBe(queued);
+    expect(store.runs.size).toBe(1);
+    expect(store.get(queued)).toMatchObject({ status: "SUCCEEDED", mode: "SANDBOX" });
+    expect(store.get(queued).messages.length).toBeGreaterThan(2);
+    await expect(rt.run({ agent: "CFO", objective, context: ctx }, undefined, { runId: queued })).rejects.toThrow(/not QUEUED/);
+  });
+});
+
 describe("tool specs and brief", () => {
   it("every agent exposes object schemas and ends with submit_report", () => {
     const rt = new AgentRuntime({ llm: new SandboxProvider(), store: new MemoryRunStore(), clock: stepClock() });

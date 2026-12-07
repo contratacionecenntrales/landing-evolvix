@@ -184,6 +184,20 @@ pnpm ops:watch [--queue]                                               # vigilan
 pnpm --filter @evolvix/gatekeeper stress                               # barrido de estrés del Gatekeeper
 ```
 
+## Agentes en la cola de trabajos (Fase 9)
+
+Al enviar una evaluación a un agente, la web ya no espera: la ejecución queda **en cola** y abres su página al momento.
+- **Con Redis**, la ejecuta `pnpm worker` (cola `agents`, 3 a la vez).
+- **Sin Redis**, la ejecuta el propio servidor web en segundo plano.
+
+La página se actualiza sola hasta que el informe está listo y tiene **Reintentar** para relanzar la misma tarea.
+
+Cuando Jarvis delega con Redis, sus agentes también van a la cola. El chat sigue mostrando en directo cada agente y sus
+herramientas.
+
+Si un worker se cae, el barrido marca como fallidas las ejecuciones que nadie tomó en 30 min o que llevan más de 20 min en
+curso, con el motivo, para que puedas reintentarlas.
+
 ## Uso del Gatekeeper como librería
 
 ```ts

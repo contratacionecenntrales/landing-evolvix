@@ -58,7 +58,7 @@ export function AgentLauncher({ evaluationId, agents, defaults, hasKeywords }: P
         </div>
       </details>
       {state?.error ? <p role="alert" className="text-sm text-critical">{state.error}</p> : null}
-      <div><Button type="submit" disabled={pending}>{pending ? "El agente está trabajando…" : `Enviar a ${current.name}`}</Button></div>
+      <div><Button type="submit" disabled={pending}>{pending ? "Encolando…" : `Enviar a ${current.name}`}</Button></div>
     </form>
   );
 }

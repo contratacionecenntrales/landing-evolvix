@@ -6,6 +6,7 @@ import {
 } from "@evolvix/jarvis";
 import { getRepos } from "./niche";
 import { getSwarm, missionPort } from "./swarm";
+import { getAgentDispatch } from "./agents";
 
 /** Jarvis bound to the database (traces, pgvector memory, pipeline) and the configured mode. */
 export function getJarvis() {
@@ -14,6 +15,9 @@ export function getJarvis() {
   return new JarvisCore({
     llm: jarvis, agentLlm: agents, store: repos.agentRuns, data: repos.jarvisData, memory: getMemory(),
     clock: monotonicClock(() => new Date()), missions: missionPort(),
+    // F9: with Redis the delegated agents run in `pnpm worker` (the turn waits and streams their progress);
+    // without it they run in this process, as before.
+    agentDispatch: getAgentDispatch().mode === "queued" ? getAgentDispatch().jarvisDispatch : null,
   });
 }
 

@@ -17,6 +17,11 @@ export interface OpsPolicy {
   /** Weekly watch of the pipeline under stress (F8): what counts as an eroded cushion between two rounds. */
   portfolioWatch: { priceCushionDropPts: number; costCushionDropPts: number };
   queue: { prefix: string; attempts: number; backoffMs: number; keepCompleted: number; keepFailed: number; concurrency: number };
+  /** Agent runs in the job queue (F9): worker concurrency, waits and the stale-run sweep. */
+  agents: {
+    concurrency: number; pollMs: number; delegationTimeoutMs: number;
+    staleQueuedMinutes: number; staleRunningMinutes: number; sweepEveryMinutes: number;
+  };
   alerts: {
     priceDropPct: number; undercutPct: number; bsrWorsenPct: number; offerSurgePct: number; offerSurgeMin: number;
     feeIncreaseAbs: number; feeIncreasePct: number; marginErosionPts: number; notify: readonly AlertSeverity[];
@@ -49,6 +54,19 @@ export const OPS_POLICY: OpsPolicy = {
   },
   matrix: { marketplaces: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "WALMART_US", "TIKTOK_US", "TIKTOK_UK"] },
   sync: { excludeStages: ["REJECTED", "ARCHIVED"] },
+  agents: {
+    /** Agent runs the worker executes at once (each is a tool loop; LIVE runs wait on the Claude API). */
+    concurrency: 3,
+    /** How often a waiting Jarvis turn (or the run page) reads the runs' state. */
+    pollMs: 400,
+    /** A Jarvis turn stops waiting for its delegated runs after this long (they keep running; the turn reports them as pending). */
+    delegationTimeoutMs: 5 * 60_000,
+    /** A run still QUEUED after this long has no worker to take it → FAILED with the reason. */
+    staleQueuedMinutes: 30,
+    /** A run RUNNING this long lost its process (restart, crash) → FAILED (maxTurns × LIVE latency stays well below). */
+    staleRunningMinutes: 20,
+    sweepEveryMinutes: 5,
+  },
   queue: {
     prefix: "evolvix",
     attempts: 3,

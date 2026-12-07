@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { AnthropicProvider, MemoryRunStore, SandboxProvider, type BetaMessagesClient } from "@evolvix/agents";
+import { AgentRuntime, AnthropicProvider, MemoryRunStore, SandboxProvider, type BetaMessagesClient } from "@evolvix/agents";
 import { describe, expect, it } from "vitest";
-import { EventChannel, JarvisCore, LiveJarvisLlm, SandboxJarvisLlm, type JarvisEvent } from "../src/index.js";
+import { EventChannel, JarvisCore, LiveJarvisLlm, SandboxJarvisLlm, type AgentDispatchPort, type JarvisEvent } from "../src/index.js";
 import { AS_OF, sandboxJarvis, silicone, stepClock } from "./helpers.js";
 
 const ORDER = "Analiza el nicho de contenedores de silicona para USA y Europa, dime si pasa nuestros 12 filtros y prepárame el escandallo";
@@ -68,6 +68,31 @@ describe("JarvisCore · SANDBOX", () => {
     expect(runs.filter((r) => r.agent !== "JARVIS").map((r) => [r.agent, r.parentRunId, r.status])).toEqual([
       ["HUNTER", "run_0001", "SUCCEEDED"], ["SOURCING", "run_0001", "SUCCEEDED"], ["CFO", "run_0001", "SUCCEEDED"], ["COMPLIANCE", "run_0002", "SUCCEEDED"],
     ]);
+  });
+
+  it("F9: with an agent dispatch port the delegation goes through it (queue) and the proposal is the same", async () => {
+    const inline = await sandboxJarvis();
+    const ref = await inline.core.ask({ message: ORDER, conversationId: "ref" });
+    const { data, store, memory } = await sandboxJarvis();
+    const calls: Array<{ agents: string[]; parentRunId: string }> = [];
+    const agentDispatch: AgentDispatchPort = {
+      async dispatch(tasks, parentRunId, emit) {
+        calls.push({ agents: tasks.map((t) => t.agent), parentRunId });
+        // stands in for the worker: the same runtime, outside the turn
+        const rt = new AgentRuntime({ llm: new SandboxProvider(), store, clock: stepClock() });
+        return Promise.all(tasks.map(async (t) => {
+          const context = (await data.agentContext(t.evaluationId, AS_OF))!;
+          const r = await rt.run({ agent: t.agent, objective: t.objective, context }, { runId: parentRunId, depth: 0 });
+          emit({ type: "agent.finished", runId: r.runId, agent: t.agent, status: r.status, recommendation: r.report?.recommendation ?? null, summary: r.report?.summary ?? null, error: r.error });
+          return { agent: t.agent, runId: r.runId, evaluationId: t.evaluationId, status: r.status, recommendation: r.report?.recommendation ?? null, confidence: r.report?.confidence ?? null, summary: r.report?.summary ?? null, report: r.report, error: r.error, consultations: [] };
+        }));
+      },
+    };
+    const core = new JarvisCore({ llm: new SandboxJarvisLlm(), agentLlm: new SandboxProvider(), store, data, memory, clock: stepClock(), agentDispatch });
+    const r = await core.ask({ message: ORDER, conversationId: "q" });
+    expect(calls).toEqual([{ agents: ["HUNTER", "SOURCING", "CFO"], parentRunId: r.runId }]);
+    expect(r.status).toBe("SUCCEEDED");
+    expect(r.proposals.map((p) => [p.type, p.evaluationId])).toEqual(ref.proposals.map((p) => [p.type, p.evaluationId]));
   });
 
   it("is deterministic: same order, same answer and proposals", async () => {

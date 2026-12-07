@@ -1,6 +1,6 @@
 import type { DepartmentAgent } from "./protocol.js";
 
-export type RunStatus = "RUNNING" | "SUCCEEDED" | "FAILED";
+export type RunStatus = "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
 /** Department agents plus the central orchestrator. */
 export type RunAgentKind = DepartmentAgent | "JARVIS";
 
@@ -28,7 +28,7 @@ export interface RunMessage {
 }
 
 export interface RunFinish {
-  status: Exclude<RunStatus, "RUNNING">;
+  status: Exclude<RunStatus, "RUNNING" | "QUEUED">;
   output?: unknown;
   error?: string;
   tokensIn: number;
@@ -41,6 +41,12 @@ export interface RunStore {
   createRun(run: NewRun): Promise<string>;
   addMessage(runId: string, message: RunMessage): Promise<void>;
   finishRun(runId: string, finish: RunFinish): Promise<void>;
+  /**
+   * Take a run that was queued beforehand (status QUEUED, created by the web or by Jarvis) and mark it
+   * RUNNING with the runtime's own fields. Throws if the run is not QUEUED any more (already taken by
+   * another worker, or swept as stale): a run is executed at most once.
+   */
+  claimRun?(runId: string, run: NewRun): Promise<void>;
 }
 
 export interface StoredRun extends NewRun {
@@ -59,6 +65,17 @@ export class MemoryRunStore implements RunStore {
     const id = `run_${String(++this.seq).padStart(4, "0")}`;
     this.runs.set(id, { ...run, id, status: "RUNNING", messages: [] });
     return id;
+  }
+  /** A QUEUED placeholder (what the web / Jarvis creates before the worker picks the run up). */
+  async queueRun(run: NewRun): Promise<string> {
+    const id = `run_${String(++this.seq).padStart(4, "0")}`;
+    this.runs.set(id, { ...run, id, status: "QUEUED", messages: [] });
+    return id;
+  }
+  async claimRun(runId: string, run: NewRun): Promise<void> {
+    const r = this.get(runId);
+    if (r.status !== "QUEUED") throw new Error(`run ${runId} is ${r.status}, not QUEUED`);
+    this.runs.set(runId, { ...r, ...run, id: runId, status: "RUNNING" });
   }
   async addMessage(runId: string, message: RunMessage): Promise<void> {
     this.get(runId).messages.push(message);

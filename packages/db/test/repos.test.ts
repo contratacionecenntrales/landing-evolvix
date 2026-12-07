@@ -2,9 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { parseHelium10, readSandboxFixture, buildSignals } from "@evolvix/connectors";
 import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
-import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm } from "@evolvix/jarvis";
+import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
+import { createAgentRuntime, createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
+import { OPS_POLICY } from "@evolvix/ops";
+import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
 import { NECK_FAN, SANDBOX_CANDIDATES } from "@evolvix/gatekeeper";
 
@@ -396,4 +398,88 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     const thin = await db!.alert.findFirst({ where: { kind: "CUSHION_THIN", opsRunId: w2.runId } });
     if (thin) expect((thin.data as { portfolioRunId: string }).portfolioRunId).toBe(w2.portfolioRunId);
   });
+
+  it("F9: agentes en la cola (en cola → reclamada una vez → informe; barrido de colgadas; reintento; Jarvis delega por la cola)", async () => {
+    const result = evaluateCandidate(SILICONE_CONTAINERS, { evaluatedAt: "2026-12-07T00:00:00Z" });
+    const saved = await repos.evaluations.save({ input: SILICONE_CONTAINERS, result, projectId });
+    // no Redis: the web runner executes detached in its process; the caller only reads the database
+    const agents = createAgentRuntime({ db: db!, env: {}, runner: "web" });
+    expect(agents.mode).toBe("inline");
+    const { runId, mode } = await agents.enqueue({ agent: "CFO", objective: "Escandallo para Amazon US", evaluationId: saved.id });
+    expect(mode).toBe("inline");
+    const { rows, timedOut } = await agents.wait([runId], { timeoutMs: 20_000, pollMs: 50 });
+    expect(timedOut).toBe(false);
+    expect(rows[0]).toMatchObject({ id: runId, agent: "CFO", status: "SUCCEEDED", evaluationId: saved.id });
+    expect(rows[0]!.messages.length).toBeGreaterThan(2);
+    const row = await db!.agentRun.findUniqueOrThrow({ where: { id: runId } });
+    expect(row).toMatchObject({ mode: "SANDBOX", productId: saved.productId, projectId });
+    expect((row.input as { brief?: string }).brief).toBeTruthy(); // the runtime's own input replaced the placeholder
+    // executed at most once
+    expect(await agents.execute(runId)).toMatchObject({ skipped: true, status: "SUCCEEDED" });
+
+    // two workers race for the same queued run: one executes, the other skips
+    const cli = createAgentRuntime({ db: db!, env: {}, runner: "cli" });
+    const q = await cli.enqueue({ agent: "COMPLIANCE", objective: "Requisitos US y UE", evaluationId: saved.id });
+    expect(q.mode).toBe("created");
+    const race = await Promise.all([cli.execute(q.runId), cli.execute(q.runId)]);
+    expect(race.filter((r) => r.skipped).length).toBe(1);
+    expect(race.find((r) => !r.skipped)!.status).toBe("SUCCEEDED");
+    expect(await db!.agentMessage.count({ where: { runId: q.runId, role: "user" } })).toBe(1);
+
+    // a run nobody took for longer than the policy allows is swept as FAILED, and can be retried
+    const later = new Date(Date.now() + (OPS_POLICY.agents.staleQueuedMinutes + 1) * 60_000);
+    const stale = await cli.enqueue({ agent: "HUNTER", objective: "Competencia del top 10", evaluationId: saved.id });
+    const sweeper = createAgentRuntime({ db: db!, env: {}, runner: "worker", clock: () => later });
+    const swept = await sweeper.sweepStale();
+    expect(swept.queued).toBeGreaterThanOrEqual(1);
+    const failed = await db!.agentRun.findUniqueOrThrow({ where: { id: stale.runId } });
+    expect(failed.status).toBe("FAILED");
+    expect(failed.error).toMatch(/ningún worker/);
+    expect(await cli.execute(stale.runId)).toMatchObject({ skipped: true, status: "FAILED" });
+    const again = await cli.retry(stale.runId);
+    expect(again.runId).not.toBe(stale.runId);
+    expect(await cli.execute(again.runId)).toMatchObject({ status: "SUCCEEDED" });
+    await expect(cli.retry(q.runId.replace(/.$/, "#"))).rejects.toThrow(/no se puede reintentar/);
+
+    // Jarvis delegating through the dispatch port: child runs of the turn, progress streamed from the database
+    let t = 0;
+    const clock = () => new Date(Date.UTC(2026, 11, 7, 9, 0, 0, t++));
+    const memory = new JarvisMemory(new HashingEmbedder(), repos.memory);
+    const core = new JarvisCore({ llm: new SandboxJarvisLlm(), agentLlm: new SandboxProvider(), store: repos.agentRuns, data: repos.jarvisData, memory, clock, agentDispatch: agents.jarvisDispatch });
+    const events: JarvisEvent[] = [];
+    const turn = await core.ask({ message: "¿Pasa nuestros 12 filtros? Prepárame el escandallo", conversationId: `conv_q_${saved.id}`, focusEvaluationId: saved.id }, (e) => events.push(e));
+    expect(turn.status).toBe("SUCCEEDED");
+    expect(turn.delegated.map((d) => [d.agent, d.status])).toEqual([["HUNTER", "SUCCEEDED"], ["SOURCING", "SUCCEEDED"], ["CFO", "SUCCEEDED"]]);
+    expect(turn.delegated.find((d) => d.agent === "HUNTER")!.consultations.map((c) => c.agent)).toEqual(["COMPLIANCE"]);
+    const children = await db!.agentRun.findMany({ where: { parentRunId: turn.runId }, select: { agent: true, status: true } });
+    expect(children.map((c) => c.agent).sort()).toEqual(["CFO", "HUNTER", "SOURCING"]);
+    expect(events.filter((e) => e.type === "agent.started")).toHaveLength(3);
+    expect(events.filter((e) => e.type === "agent.finished")).toHaveLength(3);
+    expect(events.filter((e) => e.type === "agent.tool").length).toBeGreaterThan(5);
+    expect(turn.proposals[0]).toMatchObject({ evaluationId: saved.id });
+  }, 60_000);
+
+  it.skipIf(!process.env.TEST_REDIS_URL)("F9: con Redis la web encola en «agents» y el worker ejecuta la ejecución", async () => {
+    const redis = process.env.TEST_REDIS_URL!;
+    const policy = { ...OPS_POLICY, queue: { ...OPS_POLICY.queue, prefix: `evolvix-test-agents-${process.pid}` } };
+    const result = evaluateCandidate(SILICONE_CONTAINERS, { evaluatedAt: "2026-12-07T00:00:00Z" });
+    const saved = await repos.evaluations.save({ input: SILICONE_CONTAINERS, result, projectId });
+    const web = createAgentRuntime({ db: db!, env: { REDIS_URL: redis }, runner: "web", policy });
+    expect(web.mode).toBe("queued");
+    const { runId, mode } = await web.enqueue({ agent: "LISTING", objective: "Borrador de listing para Amazon US", evaluationId: saved.id });
+    expect(mode).toBe("queued");
+    expect((await db!.agentRun.findUniqueOrThrow({ where: { id: runId } })).status).toBe("QUEUED");
+    const workerSide = createAgentRuntime({ db: db!, env: {}, runner: "worker", policy });
+    const worker = startAgentWorker(redis, (id) => workerSide.execute(id), policy, () => {});
+    try {
+      const { rows, timedOut } = await web.wait([runId], { timeoutMs: 20_000, pollMs: 50 });
+      expect(timedOut).toBe(false);
+      expect(rows[0]!.status).toBe("SUCCEEDED");
+    } finally {
+      await worker.close();
+      const q = agentQueue(redis, policy);
+      await q.obliterate({ force: true });
+      await q.close();
+    }
+  }, 30_000);
 });

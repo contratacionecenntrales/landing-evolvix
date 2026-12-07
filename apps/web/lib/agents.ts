@@ -1,17 +1,17 @@
 import "server-only";
 import {
-  AgentRuntime, createLlmProvider, monotonicClock, parseQuoteLines, parseReviewLines,
+  parseQuoteLines, parseReviewLines,
   SILICONE_QUOTES, SILICONE_REVIEWS, type AgentContext, type DepartmentAgent, type ReviewInput, type SupplierQuoteInput,
 } from "@evolvix/agents";
+import { createAgentRuntime, type AgentRuntimeHandle } from "@evolvix/db";
 import { getRepos } from "./niche";
 
-/** Agent runtime bound to the DB trace store and the configured LLM (LIVE or SANDBOX). */
-export function getRuntime() {
-  return new AgentRuntime({
-    llm: createLlmProvider(process.env),
-    store: getRepos().agentRuns,
-    clock: monotonicClock(() => new Date()),
-  });
+let dispatch: AgentRuntimeHandle | undefined;
+
+/** Agent runs over Postgres (F9): queued for `pnpm worker` (REDIS_URL) or detached in this process. */
+export function getAgentDispatch(): AgentRuntimeHandle {
+  dispatch ??= createAgentRuntime({ runner: "web" });
+  return dispatch;
 }
 
 export const isSandboxProject = (name: string | undefined) => Boolean(name && /sandbox/i.test(name));
@@ -57,9 +57,13 @@ export async function contextFromEvaluation(evaluationId: string, reviewsText: s
   };
 }
 
-export async function runAgentOnEvaluation(agent: DepartmentAgent, objective: string, evaluationId: string, reviewsText: string, quotesText: string) {
+/**
+ * Launcher → queued run. Pasted reviews/quotes are validated and saved first (they become the product's
+ * active datasets, which the worker reads when it rebuilds the context); the run itself never blocks the request.
+ */
+export async function queueAgentOnEvaluation(agent: DepartmentAgent, objective: string, evaluationId: string, reviewsText: string, quotesText: string) {
   const built = await contextFromEvaluation(evaluationId, reviewsText, quotesText, new Date());
   if (!built.ok) return built;
-  const result = await getRuntime().run({ agent, objective, context: built.context });
-  return { ok: true as const, result };
+  const queued = await getAgentDispatch().enqueue({ agent, objective, evaluationId });
+  return { ok: true as const, ...queued };
 }

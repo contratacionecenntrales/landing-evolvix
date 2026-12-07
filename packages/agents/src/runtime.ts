@@ -89,18 +89,30 @@ export class AgentRuntime {
     return specs;
   }
 
-  async run(task: AgentTask, parent?: { runId: string; depth: number }): Promise<AgentRunResult> {
+  /**
+   * Run an agent. With `opts.runId` the run was queued beforehand (QUEUED row): the runtime claims it
+   * instead of creating a new one, so the id the CEO was redirected to is the one that gets the trace.
+   */
+  async run(task: AgentTask, parent?: { runId: string; depth: number }, opts: { runId?: string } = {}): Promise<AgentRunResult> {
     const { llm, store, clock } = this.deps;
     const agent = AGENT_DEFINITIONS[task.agent];
     const depth = parent?.depth ?? 0;
     const ctx = task.context;
-    const runId = await store.createRun({
+    const newRun = {
       agent: agent.kind, parentRunId: parent?.runId ?? null, task: task.objective,
       input: { objective: task.objective, brief: renderBrief(task), context: summarizeContext(ctx) },
       mode: llm.mode, model: llm.model, policyVersion: `${this.policy.version}+${this.gatekeeper.version}`,
       projectId: ctx.projectId ?? null, productId: ctx.productId ?? null, evaluationId: ctx.evaluationId ?? null,
       startedAt: clock(),
-    });
+    };
+    let runId: string;
+    if (opts.runId) {
+      if (!store.claimRun) throw new Error("this run store cannot claim queued runs");
+      await store.claimRun(opts.runId, newRun);
+      runId = opts.runId;
+    } else {
+      runId = await store.createRun(newRun);
+    }
     const emit = (e: RuntimeEvent) => { try { this.deps.onEvent?.(e); } catch { /* observers never break a run */ } };
     emit({ type: "run.started", runId, parentRunId: parent?.runId ?? null, agent: agent.kind, objective: task.objective });
 

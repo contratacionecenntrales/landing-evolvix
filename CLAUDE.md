@@ -54,6 +54,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Tiempo real (F6 ✅) | SSE `GET /api/swarm/stream` (sondeo de `SwarmEvent` por id: funciona igual con el motor en la web o en el worker) |
 | Análisis masivo (F7 ✅) | `@evolvix/gatekeeper` `evaluatePortfolio` (puro: 7 escenarios de estrés, puntos de ruptura, embudo de 4 rondas, ranking) · carga CSV `@evolvix/connectors` `parseBulkCandidates` · `PortfolioRun` + cola `portfolio` (BullMQ) o en línea · herramienta de Jarvis `stress_portfolio` · sala `/analisis-masivo` |
 | Vigilancia (F8 ✅) | `@evolvix/ops` `portfolioAlerts` (puro) + trabajo `portfolio-watch` (cola `ops`, lunes 07:41 Madrid): el pipeline vuelve a pasar por `evaluatePortfolio`, se compara con la ronda anterior y genera alertas propias |
+| Agentes en cola (F9 ⏳) | `@evolvix/db` `createAgentRuntime`: la web y Jarvis crean la ejecución `QUEUED` y la cola `agents` (BullMQ, `apps/worker`) la ejecuta; sin Redis, desacoplada en el proceso web. Jarvis delega por el puerto `AgentDispatchPort` y transmite el progreso leyendo la BD |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -79,7 +80,7 @@ evolvix/
 │       │   │                     #   misiones lanzadas desde el chat, brief del Head of Supply
 │       │   ├── api/jarvis/       #   POST → NDJSON de JarvisEvent (un turno de Jarvis)
 │       │   ├── nichos/actions.ts #   server actions: crear nicho, subir informe, evaluar
-│       │   └── agentes/actions.ts#   enviar una evaluación a un agente (síncrono)
+│       │   └── agentes/actions.ts#   enviar una evaluación a un agente (en cola, F9) · reintentar
 │       ├── lib/agents.ts         #   runtime + AgentRunsRepo, contexto desde la evaluación
 │       ├── lib/jarvis.ts         #   JarvisCore sobre la BD, datos del Command Center, recordDecision
 │       ├── lib/candidate-form.ts #   formulario → CandidateInput (puro, testeado)
@@ -190,6 +191,7 @@ evolvix/
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
+│                                 #   F9: agent-runtime.ts (enqueue, execute, wait, retry, sweepStale, jarvisDispatch)
 ```
 
 ## 5. Convenciones
@@ -442,6 +444,28 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 380 tests (113 gatekeeper · 57 connectors · 20 marketplaces · 41 intelligence · 58 agents · 41 jarvis · 24 ops ·
     15 integración Postgres/Redis · 11 web) + smoke E2E (vigilancia desde la sala).
 
+- [ ] **Fase 9 — Agentes en la cola de trabajos** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+  - El lanzador de la evaluación crea la ejecución en estado `QUEUED` y redirige al instante. La ejecución corre:
+    - en `pnpm worker`, cola propia `agents` (trabajo `agent-run`, `jobId agent-<run>`, concurrencia 3, sin reintentos automáticos);
+    - sin Redis, desacoplada en el proceso web.
+  - Al arrancar, el runtime **reclama** la fila (`claimRun`: `QUEUED → RUNNING` atómico). Una ejecución corre como mucho una vez:
+    un segundo worker, o una fila ya barrida, la omiten.
+  - El contexto se reconstruye desde la evaluación: candidato, keywords del nicho y datasets activos (el lanzador guarda antes las
+    reseñas y cotizaciones pegadas).
+  - `/agentes/[id]` se actualiza sola mientras la ejecución está en cola o en curso (la traza aparece en directo) y tiene
+    «Reintentar» (misma tarea → ejecución nueva). `/analisis-masivo` también se actualiza sola mientras el worker analiza.
+  - **Jarvis**: con Redis delega por `AgentDispatchPort`. Las ejecuciones hijas del turno van a la cola; el turno espera (tope
+    5 min, política) y transmite `agent.started|tool|finished` leyendo la BD. La propuesta y los briefs no cambian. Sin Redis,
+    en proceso como antes.
+  - **Barrido** de ejecuciones colgadas en el worker (al arrancar y cada 5 min): `QUEUED` > 30 min (ningún worker) o `RUNNING` > 20 min
+    (proceso perdido) → `FAILED` con el motivo.
+  - Umbrales en `OPS_POLICY.agents`.
+  - **Error corregido**: el estudio de mercado más reciente se elegía al azar cuando dos estudios tenían la misma fecha (test
+    intermitente) → desempate por fecha de creación.
+  - 384 tests (113 gatekeeper · 57 connectors · 20 marketplaces · 41 intelligence · 59 agents · 42 jarvis · 24 ops ·
+    17 integración Postgres/Redis · 11 web) + smoke E2E con y sin Redis (reintento: «En cola» → «Completada»; Jarvis delega 3
+    agentes por la cola).
+
 ## 10. Decisiones y deuda conocida
 
 - **Tarifas de referencia:** la tabla FBA US y los defaults de referral (TikTok 8 % US / 9 % EU,
@@ -499,7 +523,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   para no perder valores (sobre todo `<select>`) cuando hay errores de validación.
 - `prisma migrate reset` está bloqueado para agentes de IA: los tests de BD usan `migrate deploy`
   sobre `TEST_DATABASE_URL` y acotan sus aserciones a los datos que crean.
-- **Colas**: BullMQ solo para operaciones (sincronización, briefing). Las subidas manuales siguen
+- **Colas**: BullMQ para operaciones, misiones, análisis masivo y (F9) ejecuciones de agentes. Las subidas manuales siguen
   síncronas (< 20 MB). Sin `REDIS_URL` el `InlineQueue` ejecuta el mismo handler en la petición.
 - **Agentes en TypeScript, no Python** (cambio respecto al plan inicial): comparten tipos con el
   Gatekeeper y los conectores y los llaman en proceso — sin endpoint intermedio ni riesgo de
@@ -513,8 +537,15 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   y credenciales (`ANTHROPIC_API_KEY` / `ant auth login`). Fallback de rechazo en servidor activo.
 - **SANDBOX** de agentes: playbook fijo por agente sobre las herramientas reales; el informe se
   compone solo con salidas de herramientas → mismo input, mismo informe.
-- Los runs de agentes son **síncronos** dentro de la server action / turno de Jarvis (SANDBOX < 1 s);
-  moverlos a la cola es deuda abierta si los runs LIVE se alargan.
+- **Ejecuciones de agentes en cola (F9)**:
+  - Se crean `QUEUED`; con Redis las ejecuta `pnpm worker` (cola `agents`) y sin Redis el proceso web, desacopladas.
+    Nunca dentro de la petición.
+  - Sin reintentos automáticos (repetiría llamadas al LLM): «Reintentar» crea una ejecución nueva.
+  - Un turno de Jarvis que agota la espera informa de las ejecuciones pendientes como fallidas para esa propuesta. Siguen
+    corriendo y su informe queda en `/agentes/<id>`.
+  - Las consultas entre agentes (Hunter → Compliance) corren dentro de la ejecución del padre, en el mismo worker.
+  - El barrido no toca los turnos de Jarvis (viven en la petición que los transmite).
+  - `LlmNotConfiguredError` se lanza al encolar (LIVE sin modelo o sin credenciales): el formulario lo muestra y no se crea nada.
 - **Jarvis nunca decide**: `propose_decision` solo registra una propuesta (regla: Gatekeeper REJECT o
   algún NO_GO → REJECT; PASS y todos GO/INFO → APPROVE; si no, HOLD). La decisión la toma el CEO en
   el Command Center y queda en `Decision`, en la etapa del producto y en la memoria (`DECISION`).
@@ -529,7 +560,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   propuesta) sobre las herramientas reales; la respuesta se compone solo con sus salidas y se
   emite en trozos fijos. En LIVE el modelo enruta con las mismas herramientas.
 - **Streaming**: `POST /api/jarvis` devuelve NDJSON; el turno sigue y se persiste aunque el cliente
-  se desconecte. Los agentes delegados corren en el mismo proceso (deuda: llevarlos a BullMQ).
+  se desconecte. Con Redis los agentes delegados corren en el worker (F9); sin Redis, en el mismo proceso.
 - **Historial de conversación**: se reenvían como texto los últimos 6 turnos (pregunta + respuesta);
   las llamadas a herramientas de turnos anteriores no se reenvían (están en la traza).
 - **Datasets de agentes**: las reseñas y cotizaciones pegadas en el lanzador se guardan como

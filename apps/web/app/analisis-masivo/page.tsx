@@ -1,3 +1,4 @@
+import { AutoRefresh } from "@/components/auto-refresh";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Repeat, ShieldAlert, Star, Upload } from "lucide-react";
 import { OPS_POLICY } from "@evolvix/ops";
@@ -83,7 +84,7 @@ export default async function BulkAnalysisPage({ searchParams }: { searchParams:
           </div>
           {view.error && <p role="alert" className="text-sm text-critical">{view.error}</p>}
           {(view.status === "QUEUED" || view.status === "RUNNING") && (
-            <Card><CardContent className="p-6 text-sm text-ink-2">El worker está analizando los {int(view.submitted)} candidatos. Recarga la página en unos segundos.</CardContent></Card>
+            <Card><CardContent className="p-6 text-sm text-ink-2"><AutoRefresh active />El worker está analizando los {int(view.submitted)} candidatos. La página se actualiza sola al terminar.</CardContent></Card>
           )}
           {r && <Result r={r} runId={view.id} focus={sp.c} />}
           {view.delta && <RoundDelta delta={view.delta} />}

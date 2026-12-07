@@ -3,9 +3,9 @@
  * Registers the scheduled jobs (daily briefing, marketplace sync; policy evolvix-ops) and runs every
  * job enqueued by the Command Center or by the schedules. Requires REDIS_URL and DATABASE_URL.
  */
-import { createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
+import { createAgentRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
 import { OPS_POLICY } from "@evolvix/ops";
-import { BullQueue, startPortfolioWorker, startSwarmWorker, startWorker } from "@evolvix/ops/bull";
+import { BullQueue, startAgentWorker, startPortfolioWorker, startSwarmWorker, startWorker } from "@evolvix/ops/bull";
 
 const url = process.env.REDIS_URL;
 if (!url) {
@@ -23,11 +23,21 @@ const swarmWorker = startSwarmWorker(url, (missionId) => swarm.run(missionId));
 // F7: bulk analysis in rounds (its own queue)
 const portfolio = createPortfolioRuntime({ db: rt.db, runner: "worker" });
 const portfolioWorker = startPortfolioWorker(url, (runId) => portfolio.run(runId));
+// F9: agent runs queued by the web launcher and by Jarvis delegations (their own queue) + stale-run sweep
+const agents = createAgentRuntime({ db: rt.db, runner: "worker" });
+const agentWorker = startAgentWorker(url, (runId) => agents.execute(runId));
+async function sweep() {
+  const s = await agents.sweepStale().catch((e: unknown) => { console.error(`barrido de ejecuciones: ${e instanceof Error ? e.message : String(e)}`); return null; });
+  if (s && s.queued + s.running > 0) console.log(`  🧹 ejecuciones colgadas marcadas como fallidas: ${s.queued} en cola · ${s.running} en curso`);
+}
+await sweep();
+const sweepTimer = setInterval(() => void sweep(), OPS_POLICY.agents.sweepEveryMinutes * 60_000);
 
 console.log(`Evolvix worker · ${OPS_POLICY.version} · modo ${process.env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX"}`);
 for (const s of schedules) console.log(`  ⏱  ${s.id.padEnd(17)} ${s.pattern}  (${s.tz})`);
 console.log("  🐝 swarm-mission     cola «swarm» (misiones del enjambre)");
 console.log("  📊 portfolio-run     cola «portfolio» (análisis masivo por rondas)");
+console.log(`  🤖 agent-run         cola «agents» (agentes y delegaciones de Jarvis, ${OPS_POLICY.agents.concurrency} a la vez)`);
 for (const c of rt.connectors()) console.log(`  ⇄  ${c.channel.padEnd(20)} ${c.mode.padEnd(12)} ${c.detail}`);
 
 async function shutdown(signal: string) {
@@ -35,6 +45,8 @@ async function shutdown(signal: string) {
   await worker.close();
   await swarmWorker.close();
   await portfolioWorker.close();
+  clearInterval(sweepTimer);
+  await agentWorker.close();
   await queue.close();
   await rt.db.$disconnect();
   process.exit(0);

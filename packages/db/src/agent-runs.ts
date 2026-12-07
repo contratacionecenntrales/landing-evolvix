@@ -7,6 +7,13 @@ type LaunchedMission = JarvisTurnResult["launched"][number];
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 
+export class RunNotQueuedError extends Error {
+  constructor(readonly runId: string) {
+    super(`La ejecución ${runId} ya no está en cola (la tomó otro worker o se marcó como fallida).`);
+    this.name = "RunNotQueuedError";
+  }
+}
+
 /** Prisma-backed trace store for the agent runtime (AgentRun + AgentMessage). */
 export class AgentRunsRepo implements RunStore {
   constructor(private readonly db: PrismaClient) {}
@@ -21,6 +28,70 @@ export class AgentRunsRepo implements RunStore {
       select: { id: true },
     });
     return r.id;
+  }
+
+  /** F9: a QUEUED placeholder; the worker claims it (claimRun) and the runtime fills the trace. */
+  async queueRun(run: NewRun): Promise<string> {
+    const r = await this.db.agentRun.create({
+      data: {
+        agent: run.agent as AgentKind, parentRunId: run.parentRunId, conversationId: run.conversationId ?? null, productId: run.productId, projectId: run.projectId,
+        evaluationId: run.evaluationId, status: "QUEUED", task: run.task, mode: run.mode, model: run.model,
+        policyVersion: run.policyVersion, input: json(run.input), startedAt: run.startedAt,
+      },
+      select: { id: true },
+    });
+    return r.id;
+  }
+
+  /** QUEUED → RUNNING, atomically: a run is executed at most once (a second claim, or a swept run, throws). */
+  async claimRun(runId: string, run: NewRun): Promise<void> {
+    const { count } = await this.db.agentRun.updateMany({
+      where: { id: runId, status: "QUEUED" },
+      data: {
+        status: "RUNNING", mode: run.mode, model: run.model, policyVersion: run.policyVersion, input: json(run.input),
+        projectId: run.projectId, productId: run.productId, evaluationId: run.evaluationId, startedAt: run.startedAt,
+      },
+    });
+    if (count === 0) throw new RunNotQueuedError(runId);
+  }
+
+  /** Mark a run FAILED unless it already finished (executor errors outside the runtime, stale sweep). */
+  async failRun(runId: string, error: string, at: Date): Promise<boolean> {
+    const { count } = await this.db.agentRun.updateMany({
+      where: { id: runId, status: { in: ["QUEUED", "RUNNING"] } },
+      data: { status: "FAILED", error, finishedAt: at },
+    });
+    return count > 0;
+  }
+
+  /**
+   * Department-agent runs stuck QUEUED (no worker) or RUNNING (process lost) past the thresholds → FAILED.
+   * Jarvis turns are not swept here (they live in the web request that streams them).
+   */
+  async sweepStale(now: Date, t: { staleQueuedMinutes: number; staleRunningMinutes: number }) {
+    const queuedBefore = new Date(now.getTime() - t.staleQueuedMinutes * 60_000);
+    const runningBefore = new Date(now.getTime() - t.staleRunningMinutes * 60_000);
+    const queued = await this.db.agentRun.updateMany({
+      where: { status: "QUEUED", agent: { not: "JARVIS" }, startedAt: { lt: queuedBefore } },
+      data: { status: "FAILED", finishedAt: now, error: `Sin ejecutar: ningún worker la tomó en ${t.staleQueuedMinutes} min (¿está arrancado pnpm worker?). Reintenta la ejecución.` },
+    });
+    const running = await this.db.agentRun.updateMany({
+      where: { status: "RUNNING", agent: { not: "JARVIS" }, startedAt: { lt: runningBefore } },
+      data: { status: "FAILED", finishedAt: now, error: `Interrumpida: sigue en curso tras ${t.staleRunningMinutes} min (el proceso se reinició o se cayó). Reintenta la ejecución.` },
+    });
+    return { queued: queued.count, running: running.count };
+  }
+
+  /** Progress of a set of runs (status, report, consultations and tool calls) for waiting callers. */
+  progress(runIds: string[]) {
+    return this.db.agentRun.findMany({
+      where: { id: { in: runIds } },
+      select: {
+        id: true, agent: true, status: true, task: true, output: true, error: true, evaluationId: true, parentRunId: true,
+        children: { orderBy: { startedAt: "asc" }, select: { id: true, agent: true, output: true } },
+        messages: { where: { role: "tool" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, toolName: true, content: true } },
+      },
+    });
   }
 
   async addMessage(runId: string, m: RunMessage): Promise<void> {
