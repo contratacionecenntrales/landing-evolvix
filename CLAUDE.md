@@ -52,6 +52,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Operaciones (F5 ✅) | `@evolvix/ops`: sincronización → tarifas reales → re-evaluación → alertas; briefing programado; `buildMarketMatrix` (Pantalla 5); BullMQ + Redis (`apps/worker`) o ejecución en línea sin Redis |
 | Inteligencia (F6 ✅) | `@evolvix/intelligence`: conectores modulares (`src/connectors/`: Apify, Bright Data, Meta Graph `ads_archive`, SP-API `searchCatalogItems`), 4 Scouts, Head of Market Intelligence, Head of Product & Supply Chain, Head of Growth & Launch, `buildSourcingBoard`/`factoryLeads` (Pantalla 3), revisión de Jarvis, `SwarmEngine` (concurrente, eventos persistidos) |
 | Tiempo real (F6 ✅) | SSE `GET /api/swarm/stream` (sondeo de `SwarmEvent` por id: funciona igual con el motor en la web o en el worker) |
+| Análisis masivo (F7 ✅) | `@evolvix/gatekeeper` `evaluatePortfolio` (puro: 7 escenarios de estrés, puntos de ruptura, embudo de 4 rondas, ranking) · carga CSV `@evolvix/connectors` `parseBulkCandidates` · `PortfolioRun` + cola `portfolio` (BullMQ) o en línea · herramienta de Jarvis `stress_portfolio` · sala `/analisis-masivo` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -65,12 +66,13 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── .env.example
 ├── apps/
-│   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing, ops:study)
+│   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing, ops:study, ops:swarm, ops:portfolio)
 │   └── web/                      # F2-F5 ✅ Next.js 15 (App Router) — Command Center, Panel, Nichos, Evaluaciones, Agentes, Alertas, Operaciones
 │       ├── app/                  #   /  ·  /nichos  ·  /nichos/[id]  ·  /evaluaciones/[id](/json)
 │       │   │                     #   /productos (imágenes + estudio 6 Amazon)  ·  /productos/[id] (galería, tabla, ASIN)
 │       │   │                     #   /agentes  ·  /agentes/[id] (informe + consultas + traza)
 │       │   │                     #   F6: /sala-de-juntas · /radar · /sourcing (Pantalla 3) · /laboratorio (Pantalla 5)
+│       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
 │       │   │                     #   memoria · F6: Managers, enjambre en vivo, Kanban Aprobar/Más datos/Descartar,
 │       │   │                     #   misiones lanzadas desde el chat, brief del Head of Supply
@@ -166,9 +168,11 @@ evolvix/
 │   │   │   │   └── fee-schedules/#   tablas versionadas: FBA US, perfiles, rate-cards.ts (Walmart referral+WFS, TikTok)
 │   │   │   ├── compliance/       # reglas deterministas FDA/CPSC/CE/GPSR/REACH…
 │   │   │   ├── metrics/          # m01…m12, una función pura por métrica
+│   │   │   ├── portfolio/        # F7: policy.ts (evolvix-portfolio-2026.12: escenarios, rondas, pesos del ranking)
+│   │   │   │                     #   · engine.ts (applyScenario, breakingPoints, evaluatePortfolio, comparePortfolios)
 │   │   │   └── sandbox/          # candidatos realistas para modo SANDBOX
-│   │   ├── test/                 # Vitest (math, size-tier, finance, compliance, metrics, engine)
-│   │   └── scripts/demo.ts       # pnpm demo  (--json para el resultado completo)
+│   │   ├── test/                 # Vitest (math, size-tier, finance, compliance, metrics, engine, invariants, portfolio)
+│   │   └── scripts/              # demo.ts (pnpm demo, --json) · stress.ts (barrido de 672 variantes: invariantes)
 │   ├── connectors/               # F2 ✅ Helium 10
 │   │   ├── src/csv.ts            #   parser RFC 4180 (BOM, comillas, ; , tab)
 │   │   ├── src/values.ts         #   números US/EU ($1,234.56 · 1.234,56 €), %, booleanos
@@ -176,11 +180,14 @@ evolvix/
 │   │   ├── src/helium10/         #   reports.ts (alias de columnas + dueño), parse.ts
 │   │   │                         #   (detección + validación por fila), signals.ts
 │   │   │                         #   (→ MarketSignals), client.ts (SANDBOX / API)
+│   │   ├── src/bulk/candidates.ts#   F7: CSV masivo (57 columnas, alias ES, fila por candidato × marketplace) ⇄ CandidateInput
+│   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
+│                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote)
 ```
 
 ## 5. Convenciones
@@ -263,6 +270,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   propuesta de Jarvis en ese momento, puntuación, nicho `Radar · …` si se aprueba; historial, cuenta la última por clave).
   El `SupplyBrief` del Head of Supply se guarda en la salida del run de Jarvis (`output.briefs`) y las misiones lanzadas
   desde el chat en `output.missions`.
+- **F7** `PortfolioRun` (análisis masivo: nombre, origen CSV/PIPELINE/ROUND, archivo, estado, versiones de política, `inputHash`,
+  candidatos de entrada, errores de carga por fila, resultado completo de `evaluatePortfolio`, `previousRunId` = ronda anterior)
 
 ## 8. Comandos
 
@@ -287,6 +296,9 @@ pnpm ops:study [--queue] [productId…]   # estudio de mercado en los 6 Amazon (
 pnpm worker                # BullMQ (REDIS_URL): trabajos + briefing diario + sincronización cada 6 h
 pnpm swarm:demo ["Investiga el nicho de accesorios para mascotas en USA y Europa"] [--json] [--fast]   # enjambre en memoria
 pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en línea, o encolada para el worker)
+pnpm ops:portfolio [lote.csv | --pipeline | --round=<id>] [--queue]   # análisis masivo (sin archivo: el lote SANDBOX)
+pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
+npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote SANDBOX de candidatos
 # Tests de integración: TEST_DATABASE_URL=… TEST_REDIS_URL=… pnpm test (se omiten si faltan)
 ```
 
@@ -386,6 +398,27 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
       Cerebro + Magnet, Black Box y Market Matrix (Amazon ×6, Walmart, TikTok Shop US/UK) con procedencia de cada cifra.
     - 356 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 40 intelligence · 57 agents · 39 jarvis · 19 ops ·
       13 integración Postgres/Redis · 11 web) + smoke E2E (brief de Growth desde el chat, Sourcing, Laboratorio).
+
+- [ ] **Fase 7 — Revisión de dirección y análisis masivo por rondas** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+  - **Auditoría** (barrido de estrés de 672 variantes + test de invariantes del Gatekeeper sobre 216: puntuación en [0,100],
+    suma de pesos, regla de veredicto, beneficio monótono en el precio, determinismo). Errores corregidos:
+    - Planificador del enjambre: una orden sin nicho ni palabras clave lanzaba una misión vacía → `MissionPlanError`; las palabras
+      de borde («en», «para», «y»…) ya no ensucian el nicho. `swarm:demo` sale con código 1 si la misión falla.
+    - Jarvis: «silicona» y «silicone» contaban dos veces; «drones plegables» casaba con los contenedores plegables. Ahora cada
+      palabra y sus traducciones (glosario ES→EN de la política) cuentan una vez y los modificadores pesan la mitad.
+    - Agente CFO (SANDBOX): la acción de caja ya no recomienda pedir el lote cuando su veredicto es NO_GO.
+  - **Motor de cartera** `evaluatePortfolio` (puro, `evolvix-portfolio-2026.12`): cientos de candidatos por el Gatekeeper real,
+    7 escenarios de estrés (guerra de precios, coste +15 %, flete ×2, arancel US +10 pp, USD +8 %, devoluciones ×1,5, combinado),
+    puntos de ruptura por bisección (caída de precio y subida de coste máximas, precio mínimo viable, subida de precio necesaria),
+    embudo de 4 rondas (filtro duro y duplicados → calidad ≥ 55 → robustez ≥ 60 % → colchón de precio ≥ 8 % y de coste ≥ 15 %),
+    ranking ponderado y comparación ronda a ronda. 60 candidatos ≈ 150 ms.
+  - Carga masiva CSV (plantilla descargable, US/EU, alias en español, errores por fila sin adivinar), `PortfolioRun`, cola
+    `portfolio`, `pnpm ops:portfolio`, herramienta `stress_portfolio` de Jarvis («¿qué productos aguantan una guerra de precios?»)
+    y sala `/analisis-masivo` (KPIs, embudo, ranking, escenarios que más rompen, knockouts, mapa de calor, detalle por candidato,
+    nueva ronda con delta, «Pasar al pipeline» = nicho `Lote · …` + evaluación auditable).
+  - 374 tests (113 gatekeeper · 57 connectors · 20 marketplaces · 41 intelligence · 58 agents · 41 jarvis · 19 ops ·
+    14 integración Postgres/Redis · 11 web) + smoke E2E (lote SANDBOX → 60 candidatos, 17 finalistas, 3 filas rotas, nueva ronda,
+    promoción de un finalista).
 
 ## 10. Decisiones y deuda conocida
 
@@ -547,6 +580,23 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
 - **Misiones desde el chat**: la intención MISSION («investiga…», «busca productos…») lanza la misión con el mismo motor
   que la Sala de Juntas (`MissionPort` inyectado: cola o proceso web) y **no** delega en agentes; el turno termina al
   desplegarla y el chat la sigue en directo. «¿Cómo va el enjambre?» (SWARM) resume las últimas misiones.
+
+- **Análisis masivo (F7)**:
+  - **Informa, no decide**: no crea evaluaciones ni mueve etapas. «Pasar al pipeline» (botón por finalista) crea el nicho
+    `Lote · <análisis>` y una evaluación completa del Gatekeeper (`triggeredBy: portfolio:<run>`); el CEO decide después.
+  - Un escenario es una evaluación completa del Gatekeeper sobre el input alterado; «aguanta» = sin knockouts económicos
+    (margen ≥ 30 % y ROI ≥ 100 %). Robustez = escenarios que aguanta / escenarios. La robustez mediana de los KPI se calcula
+    sobre los que superan la ronda 1 (los eliminados valen 0 por construcción).
+  - Puntos de ruptura en el marketplace principal, por bisección (32 iteraciones) con topes de la política; el precio mínimo
+    viable del ventilador de cuello ($36,19) coincide con el suelo del Agente CFO (validación cruzada).
+  - Duplicados = mismo contenido sin el id (hash): solo pasa el primero.
+  - CSV: una fila por candidato × marketplace; un valor de nivel candidato distinto entre filas es error. Tasas como fracción tal
+    cual o con «%»: **sin heurística** (un arancel de 1,45 = 145 %, Sección 301). La validación final es `candidateSchema`.
+  - Máximo 2000 candidatos por análisis (política). La cola `portfolio` tiene concurrencia 1 y sin reintentos (repetir un
+    análisis es una ronda nueva).
+  - Una ronda nueva re-evalúa los mismos candidatos con la fecha y la política de hoy (o el pipeline actual si el origen era el
+    pipeline) y se compara con la anterior.
+- **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)
 

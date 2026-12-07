@@ -4,9 +4,9 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { createRepos, createOpsRuntime, createSwarmRuntime } from "../src/index.js";
+import { createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
-import { SANDBOX_CANDIDATES } from "@evolvix/gatekeeper";
+import { NECK_FAN, SANDBOX_CANDIDATES } from "@evolvix/gatekeeper";
 
 const url = process.env.TEST_DATABASE_URL;
 const db = url ? new PrismaClient({ datasources: { db: { url } } }) : undefined;
@@ -331,5 +331,45 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     await expect(repos.swarm.decideOpportunity({ missionId, opportunityKey: "no-existe", action: "DISCARD", decidedAt: at })).rejects.toThrow(/no encontrada/);
     const summaries = await repos.swarm.managerSummaries();
     expect(summaries.market).not.toBeNull();
+  });
+
+  it("F7: análisis masivo sobre Postgres (lote, resultado auditable, nueva ronda con delta, promoción de un finalista)", async () => {
+    const at = new Date("2026-12-07T09:00:00.000Z");
+    const rt = createPortfolioRuntime({ db: db!, env: {}, clock: () => at, runner: "cli" });
+    const tag = `t${Date.now()}`;
+    const batch = SANDBOX_CANDIDATES.map((c) => ({ ...c, id: `${tag}-${c.id}` }));
+    const first = await rt.start({ name: `Lote ${tag}`, source: "CSV", fileName: "lote.csv", trigger: "test", candidates: batch, parseErrors: [{ row: 9, candidateId: "x", message: "roto" }] });
+    expect(first.mode).toBe("inline");
+    const v1 = (await rt.repo.view(first.runId))!;
+    expect(v1).toMatchObject({ status: "SUCCEEDED", submitted: batch.length, valid: batch.length, policyVersion: "evolvix-portfolio-2026.12", delta: null });
+    expect(v1.parseErrors).toEqual([{ row: 9, candidateId: "x", message: "roto" }]);
+    expect(v1.result!.entries).toHaveLength(batch.length);
+    expect(v1.finalists).toBe(v1.result!.stats.finalists);
+
+    // round 2: same candidates, compared with round 1 (nothing changed → no moves)
+    const second = await rt.newRound(first.runId, "test");
+    const v2 = (await rt.repo.view(second.runId))!;
+    expect(v2.name).toBe(`Lote ${tag} · ronda 2`);
+    expect(v2.previous!.id).toBe(first.runId);
+    expect(v2.delta!.added).toEqual([]);
+    expect(v2.delta!.removed).toEqual([]);
+    expect(v2.delta!.moved.every((m) => m.delta === 0 && m.scoreDelta === 0 && m.verdict === m.prevVerdict)).toBe(true);
+    expect(v2.result!.inputHash).toBe(v1.result!.inputHash);
+
+    // promote the top finalist: niche «Lote · …», product and an auditable evaluation triggered by the run
+    const top = v1.result!.entries.find((e) => e.finalist)!;
+    const p = await rt.promote(first.runId, top.candidateId);
+    const ev = await db!.gatekeeperEvaluation.findUnique({ where: { id: p.evaluationId }, select: { triggeredBy: true, totalScore: true, inputHash: true } });
+    expect(ev!.triggeredBy).toBe(`portfolio:${first.runId}`);
+    expect(ev!.inputHash).toBe(top.inputHash);
+    expect((await db!.researchProject.findUnique({ where: { id: p.projectId } }))!.name).toBe(`Lote · Lote ${tag}`);
+    // promoting it again reuses the niche and the product
+    const again = await rt.promote(first.runId, top.candidateId);
+    expect([again.projectId, again.productId]).toEqual([p.projectId, p.productId]);
+    await expect(rt.promote(first.runId, `${tag}-no-existe`)).rejects.toThrow(/no encontrado/);
+
+    // a knocked-out candidate is stored with the round that stopped it
+    const knocked = await rt.start({ name: `Fan ${tag}`, source: "CSV", trigger: "test", candidates: [{ ...NECK_FAN, id: `${tag}-fan` }] });
+    expect((await rt.repo.view(knocked.runId))!.result!.entries[0]!.eliminatedIn).toBe("HARD_FILTER");
   });
 });

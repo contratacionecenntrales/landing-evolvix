@@ -98,6 +98,9 @@ importers:
 
   apps/worker:
     dependencies:
+      '@evolvix/connectors':
+        specifier: workspace:*
+        version: link:../../packages/connectors
       '@evolvix/db':
         specifier: workspace:*
         version: link:../../packages/db

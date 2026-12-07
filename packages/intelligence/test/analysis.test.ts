@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ReplayTransport } from "@evolvix/marketplaces";
 import {
-  classifyAngles, classifyFunnel, classifyHook, detectOffers, idf, INTEL_POLICY, ORG, planMission, scoreAd, scoreFactory, scoreTikTok,
+  classifyAngles, classifyFunnel, classifyHook, detectOffers, idf, INTEL_POLICY, MissionPlanError, ORG, planMission, scoreAd, scoreFactory, scoreTikTok,
   screeningMargin, similarity, tokens, unitCostUsd, type FactoryOffer, type MetaAd, type TikTokProduct,
 } from "../src/index.js";
 import { num, rate } from "../src/connectors/trace.js";
@@ -23,6 +23,14 @@ describe("planMission", () => {
     const o = planMission("Investiga gadgets raros", { keywords: ["desk gadgets"], markets: ["ES"] });
     expect(o.keywords).toEqual(["desk gadgets"]);
     expect(o.markets).toEqual(["ES"]);
+  });
+  it("una orden sin nicho no lanza una búsqueda vacía; las palabras de enlace sobrantes se quitan", () => {
+    expect(() => planMission("")).toThrow(MissionPlanError);
+    expect(() => planMission("en USA y Europa")).toThrow(/no dice qué investigar/);
+    expect(planMission("en USA y Europa", { keywords: ["dog bowl"] }).keywords).toEqual(["dog bowl"]);
+    const p = planMission("Investiga accesorios para mascotas solo en UK");
+    expect(p.niche).toBe("accesorios para mascotas");
+    expect(p.markets).toEqual(["UK"]);
   });
   it("sin mercados → US y los 5 de Europa, con nota", () => {
     const p = planMission("Investiga fitness en casa");

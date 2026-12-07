@@ -1,7 +1,7 @@
 export * from "./types.js";
 export { INTEL_POLICY, type IntelPolicy, type IntelMarket, type HookType, type AdAngle, type FunnelType } from "./policy.js";
 export { ORG, MISSION_SCOUTS, agentNode, subordinates, type AgentNode, type AgentRole, type MissionScout } from "./hierarchy.js";
-export { planMission } from "./plan.js";
+export { planMission, MissionPlanError } from "./plan.js";
 export { normalizeText, tokens, idf, similarity, classifyHook, classifyAngles, detectOffers, classifyFunnel, domainOf, complianceAttributes, slug } from "./analysis/text.js";
 export { growth7d, scoreTikTok, hookBreakdown, daysActive, scoreAd, unitCostUsd, scoreFactory } from "./analysis/scoring.js";
 export { buildSources, SourceNotConfiguredError, type IntelSources, type SourceConfig } from "./connectors/sources.js";

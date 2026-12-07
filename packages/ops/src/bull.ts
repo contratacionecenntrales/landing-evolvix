@@ -102,3 +102,27 @@ export function startSwarmWorker(redisUrl: string, run: (missionId: string) => P
   worker.on("failed", (job, err) => log(`✗ ${job?.name} ${job?.data.missionId}: ${err.message}`));
   return worker;
 }
+
+// ─── Bulk analysis (F7): its own queue, so a 2,000-candidate run never delays syncs or missions ──
+export const PORTFOLIO_QUEUE = "portfolio";
+export const PORTFOLIO_JOB = "portfolio-run";
+
+/** Producer: the run already exists with its candidates (created by the web/CLI); the worker evaluates it. */
+export async function enqueuePortfolioRun(redisUrl: string, runId: string, policy: OpsPolicy = OPS_POLICY): Promise<string> {
+  const queue = new Queue(PORTFOLIO_QUEUE, { connection: redisConnection(redisUrl), prefix: policy.queue.prefix });
+  try {
+    // deterministic and idempotent (it overwrites its own result), but one attempt keeps failures visible to the CEO
+    const job = await queue.add(PORTFOLIO_JOB, { runId }, { jobId: `portfolio-${runId}`, attempts: 1, removeOnComplete: policy.queue.keepCompleted, removeOnFail: policy.queue.keepFailed });
+    return job.id ?? "";
+  } finally {
+    await queue.close();
+  }
+}
+
+export function startPortfolioWorker(redisUrl: string, run: (runId: string) => Promise<unknown>, policy: OpsPolicy = OPS_POLICY, log: (m: string) => void = console.log): Worker {
+  const worker = new Worker(PORTFOLIO_QUEUE, async (job: Job<{ runId: string }>) => run(job.data.runId),
+    { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: 1 });
+  worker.on("completed", (job) => log(`✓ ${job.name} ${job.data.runId}`));
+  worker.on("failed", (job, err) => log(`✗ ${job?.name} ${job?.data.runId}: ${err.message}`));
+  return worker;
+}

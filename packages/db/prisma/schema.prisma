@@ -898,3 +898,41 @@ model OpportunityDecision {
   @@index([opportunityKey, decidedAt])
   @@index([missionId])
 }
+
+/// F7 · Bulk analysis in rounds (análisis masivo): many candidates through the 12-Point Gatekeeper, stress
+/// scenarios and breaking points → funnel of 4 rounds → ranking. Informs only: creates no evaluation.
+model PortfolioRun {
+  id                      String    @id @default(cuid())
+  name                    String
+  /// CSV (uploaded file) · PIPELINE (latest evaluation input of every product) · ROUND (re-run of a previous run)
+  source                  String
+  fileName                String?
+  /// QUEUED · RUNNING · SUCCEEDED · FAILED
+  status                  String    @default("QUEUED")
+  mode                    String
+  trigger                 String
+  policyVersion           String?
+  gatekeeperPolicyVersion String?
+  evaluatedAt             DateTime?
+  inputHash               String?
+  submitted               Int       @default(0)
+  valid                   Int       @default(0)
+  finalists               Int       @default(0)
+  /// Row-level errors of the uploaded file (excluded candidates, with row and reason).
+  parseErrors             Json
+  /// The candidate inputs (CandidateInput[]) — kept so a new round can re-run them.
+  candidates              Json
+  /// PortfolioResult: ranked entries, funnel, stats, invalid inputs.
+  result                  Json?
+  /// The run this one is a new round of (comparison: rank moves, verdict changes).
+  previousRunId           String?
+  error                   String?
+  createdAt               DateTime  @default(now())
+  startedAt               DateTime?
+  finishedAt              DateTime?
+
+  previousRun PortfolioRun?  @relation("PortfolioRounds", fields: [previousRunId], references: [id], onDelete: SetNull)
+  nextRuns    PortfolioRun[] @relation("PortfolioRounds")
+
+  @@index([createdAt])
+}

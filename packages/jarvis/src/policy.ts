@@ -5,7 +5,7 @@ import type { DepartmentAgent } from "@evolvix/agents";
  * memory parameters and briefing thresholds live here — never inside the orchestration code —
  * and the version is stored with every Jarvis run.
  */
-export type JarvisIntent = "BRIEFING" | "PIPELINE" | "REMEMBER" | "RECALL" | "DECISION" | "MISSION" | "SWARM";
+export type JarvisIntent = "BRIEFING" | "PIPELINE" | "REMEMBER" | "RECALL" | "DECISION" | "MISSION" | "SWARM" | "PORTFOLIO";
 
 export interface JarvisPolicy {
   version: string;
@@ -49,6 +49,10 @@ export interface JarvisPolicy {
     failedRunsWindowHours: number;
   };
   stopWords: string[];
+  /** Spanish → English product words: the catalogue names come from Amazon in English («silla de oficina» → office chair). */
+  productGlossary: Record<string, string[]>;
+  /** Descriptive words (plegable, recargable…): they help but count half, so an adjective alone never picks a product. */
+  productModifiers: string[];
 }
 
 export const JARVIS_POLICY: JarvisPolicy = {
@@ -78,6 +82,8 @@ export const JARVIS_POLICY: JarvisPolicy = {
       // V2: research orders go to the swarm (scouts → Head of Market Intelligence → Jarvis), not to the department agents
       MISSION: ["investiga", "explora", "rastrea", "despliega", "lanza una mision", "lanza el enjambre", "busca productos", "encuentra productos", "productos ganadores", "productos virales", "research", "scout"],
       SWARM: ["enjambre", "mision", "misiones", "radar", "scouts", "inteligencia de mercado", "managers"],
+      // F7: bulk analysis in rounds over the whole pipeline (stress scenarios, breaking points, ranking)
+      PORTFOLIO: ["ranking", "analisis masivo", "masivo", "estres", "stress", "punto de ruptura", "puntos de ruptura", "que aguanta", "aguantan", "guerra de precios", "compara todos", "compara los productos", "rondas", "mejores productos", "cual es el mejor", "que producto es el mejor"],
     },
     defaultAnalysisAgents: ["HUNTER", "CFO"],
     analysisStems: ["analiza", "evalua", "estudia", "revisa", "valida"],
@@ -103,6 +109,23 @@ export const JARVIS_POLICY: JarvisPolicy = {
     staleEvaluationDays: 30,
     failedRunsWindowHours: 24,
   },
+  productGlossary: {
+    ventilador: ["fan"], cuello: ["neck"], silla: ["chair"], oficina: ["office"], escritorio: ["desk"], malla: ["mesh"],
+    ergonomica: ["ergonomic"], ergonomico: ["ergonomic"], contenedor: ["container", "containers"], contenedores: ["containers"],
+    recipiente: ["container"], recipientes: ["containers"], taper: ["container"], tuppers: ["containers"], plegable: ["collapsible"],
+    plegables: ["collapsible"], silicona: ["silicone"], almacenaje: ["storage"], almacenamiento: ["storage"], comida: ["food"],
+    alimentos: ["food"], gominolas: ["gummies"], gomitas: ["gummies"], magnesio: ["magnesium"], recargable: ["rechargeable"],
+    aspas: ["bladeless"], portatil: ["portable"], mascota: ["pet"], mascotas: ["pet"], perro: ["dog"], perros: ["dog"], gato: ["cat"],
+    gatos: ["cat"], patas: ["paw"], limpiador: ["cleaner"], cepillo: ["brush"], comedero: ["bowl", "feeder"], cuenco: ["bowl"],
+    bebedero: ["fountain"], fuente: ["fountain"], correa: ["leash"], arnes: ["harness"], cama: ["bed"], juguete: ["toy"],
+    juguetes: ["toys"], cocina: ["kitchen"], cuchillo: ["knife"], afilador: ["sharpener"], botella: ["bottle"], lampara: ["lamp"],
+    cargador: ["charger"], inalambrico: ["wireless"], funda: ["case"], soporte: ["holder", "stand"], alfombrilla: ["mat"],
+    esterilla: ["mat"], almohada: ["pillow"], organizador: ["organizer"], bolsa: ["bag"], mochila: ["backpack"], reloj: ["watch"],
+  },
+  productModifiers: [
+    "plegable", "plegables", "recargable", "recargables", "portatil", "portatiles", "ergonomica", "ergonomico", "inalambrico",
+    "inalambrica", "aspas", "collapsible", "rechargeable", "portable", "ergonomic", "wireless", "bladeless", "foldable",
+  ],
   stopWords: [
     "a", "al", "ante", "con", "de", "del", "el", "en", "es", "esta", "este", "esto", "la", "las", "lo", "los", "me", "mi",
     "para", "por", "que", "se", "si", "su", "sus", "un", "una", "unos", "y", "o", "nos", "nuestro", "nuestros", "nuestra",

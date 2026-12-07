@@ -3,8 +3,12 @@
  * pnpm ops:briefing [--queue]           — generate the daily briefing now.
  * pnpm ops:study [--queue] [productId…] — cross-market Amazon study (6 marketplaces) now.
  * pnpm ops:swarm "orden" [--queue]      — swarm mission over Postgres (inline, or the worker with --queue).
+ * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
  */
-import { createOpsRuntime, createSwarmRuntime } from "@evolvix/db";
+import { readFileSync } from "node:fs";
+import { basename, resolve } from "node:path";
+import { parseBulkCandidates } from "@evolvix/connectors";
+import { createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
 import { InlineQueue } from "@evolvix/ops";
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -40,6 +44,34 @@ try {
       console.log(`Misión ${r.missionId}: ${view?.mission.status} · ${view?.brief?.headline ?? view?.mission.error ?? ""}`);
       for (const p of res?.review?.proposals ?? []) console.log(`  ${p.action.padEnd(9)} ${(p.score * 100).toFixed(0).padStart(3)}  ${p.name}`);
     }
+  } else if (cmd === "portfolio") {
+    const pf = createPortfolioRuntime({ db: rt.db, runner: useQueue && process.env.REDIS_URL ? "web" : "cli" });
+    const round = rest.find((a) => a.startsWith("--round="))?.slice("--round=".length);
+    let started;
+    if (round) started = await pf.newRound(round, "cli");
+    else if (rest.includes("--pipeline")) started = await pf.fromPipeline("cli");
+    else {
+      // pnpm runs the script from apps/worker: relative paths are resolved from where the command was typed
+      const file = resolve(process.env.INIT_CWD ?? process.cwd(), productIds[0] ?? "packages/connectors/fixtures/bulk/candidatos-sandbox.csv");
+      const parsed = parseBulkCandidates(readFileSync(file, "utf8"));
+      console.log(`${basename(file)}: ${parsed.candidates.length} candidatos válidos de ${parsed.rows} filas (${parsed.locale}, «${parsed.delimiter}»)`);
+      for (const e of parsed.errors) console.log(`    ✗ fila ${e.row}${e.candidateId ? ` (${e.candidateId})` : ""}: ${e.message}`);
+      started = await pf.start({ name: basename(file).replace(/\.csv$/i, ""), source: "CSV", fileName: basename(file), trigger: "cli", candidates: parsed.candidates, parseErrors: parsed.errors });
+    }
+    if (started.mode === "queued") console.log(`Encolado: análisis ${started.runId} (worker)`);
+    else {
+      const v = await pf.repo.view(started.runId);
+      const r = v?.result;
+      console.log(`Análisis ${started.runId}: ${v?.status}${v?.error ? ` · ${v.error}` : ""}`);
+      if (r) {
+        for (const f of r.funnel) console.log(`  ${f.label.padEnd(48)} ${String(f.entered).padStart(5)} → ${f.passed}`);
+        console.log(`  Veredictos: PASS ${r.stats.verdicts.PASS} · REVIEW ${r.stats.verdicts.REVIEW} · REJECT ${r.stats.verdicts.REJECT} · finalistas ${r.stats.finalists}`);
+        for (const e of r.entries.slice(0, 10)) {
+          console.log(`  ${String(e.rank).padStart(3)}. ${(e.portfolioScore * 100).toFixed(1).padStart(5)}  ${e.finalist ? "★" : " "} ${e.base.verdict.padEnd(6)} ${String(e.base.totalScore).padStart(6)}  robustez ${(e.robustness * 100).toFixed(0).padStart(3)} %  colchón −${(e.breakingPoints.maxPriceDrop * 100).toFixed(1)} %  ${e.name}`);
+        }
+        for (const m of (v.delta?.moved ?? []).filter((x) => x.delta !== 0).slice(0, 10)) console.log(`    ${m.delta > 0 ? "▲" : "▼"} ${Math.abs(m.delta)}  ${m.name} (${m.prevRank} → ${m.rank})`);
+      }
+    }
   } else if (cmd === "study") {
     const r = await queue.enqueue("market-study", { trigger: "cli", ...(productIds.length ? { productIds } : {}) });
     if (r.mode === "queued") console.log(`Encolado: market-study #${r.jobId}`);
@@ -50,7 +82,7 @@ try {
       for (const e of s.errors) console.log(`    ✗ ${e.marketplace} ${e.step}: ${e.message}`);
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study [--queue] [productId…]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio [--queue] [productId…]");
     process.exitCode = 1;
   }
 } finally {

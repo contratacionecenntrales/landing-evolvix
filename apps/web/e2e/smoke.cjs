@@ -239,6 +239,20 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
     "| matrix", (await page.getByTestId("matrix-row").evaluateAll((rs) => rs.map((r) => `${r.dataset.marketplace}:${r.dataset.status}`))).join(" "));
   await page.screenshot({ path: OUT + "20-laboratorio.png", fullPage: true });
 
+  // Phase 7: bulk analysis by rounds (SANDBOX batch → funnel → stress → ranking → new round → promote a finalist)
+  await page.goto(BASE + "/analisis-masivo");
+  await Promise.all([page.waitForURL(/run=/, { timeout: 60000 }), page.click('[data-testid="batch-sandbox"]')]);
+  await page.locator('[data-testid="ranking-row"]').first().waitFor({ timeout: 60000 });
+  console.log("bulk: ranked", await page.getByTestId("ranking-row").count(), "| finalists", await page.locator('[data-testid="ranking-row"][data-finalist="true"]').count(),
+    "| funnel", (await page.getByTestId("funnel-round").evaluateAll((els) => els.map((e) => `${e.dataset.round}:${e.dataset.passed}`))).join(" "),
+    "| parse errors", await page.getByTestId("parse-error").count(), "| scenarios", await page.getByTestId("scenario-break").count());
+  await page.screenshot({ path: OUT + "21-analisis-masivo.png", fullPage: true });
+  await page.click('[data-testid="batch-new-round"]');
+  await page.getByTestId("batch-delta").waitFor({ timeout: 60000 });
+  console.log("bulk round 2:", (await page.getByTestId("batch-delta").innerText()).replace(/\s+/g, " ").slice(0, 120));
+  await Promise.all([page.waitForURL(/evaluaciones\//, { timeout: 60000 }), page.getByTestId("promote").first().click()]);
+  console.log("promoted finalist →", new URL(page.url()).pathname);
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

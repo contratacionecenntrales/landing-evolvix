@@ -8,6 +8,7 @@ import { ImportsRepo } from "./imports.js";
 import { ProjectsRepo } from "./projects.js";
 import { OpsRepo } from "./ops.js";
 import { SwarmRepo } from "./swarm.js";
+import { PortfolioRepo } from "./portfolio.js";
 import { EvaluationsRepo as Evals } from "./evaluations.js";
 
 export { getPrisma, PrismaClient } from "./client.js";
@@ -21,6 +22,7 @@ export { JarvisDataRepo } from "./jarvis-data.js";
 export { MemoryRepo } from "./memory.js";
 export { OpsRepo } from "./ops.js";
 export { SwarmRepo } from "./swarm.js";
+export { PortfolioRepo, type PortfolioSource, type CreatePortfolioRun, type BulkError } from "./portfolio.js";
 export type { Marketplace, Verdict, PipelineStage, DataSource, AgentKind, AlertStatus, AlertSeverity } from "@prisma/client";
 
 /** Repositories bound to one Prisma client (dependency injection point). */
@@ -30,9 +32,10 @@ export function createRepos(db = getPrisma()) {
   const evaluations = new Evals(db);
   return {
     projects: new ProjectsRepo(db), imports, evaluations, agentRuns: new AgentRunsRepo(db), ops: new OpsRepo(db, evaluations),
-    datasets, decisions: new DecisionsRepo(db), swarm: new SwarmRepo(db, imports), memory: new MemoryRepo(db), jarvisData: new JarvisDataRepo(db, imports, datasets),
+    datasets, decisions: new DecisionsRepo(db), swarm: new SwarmRepo(db, imports), portfolio: new PortfolioRepo(db), memory: new MemoryRepo(db), jarvisData: new JarvisDataRepo(db, imports, datasets),
   };
 }
 export type Repos = ReturnType<typeof createRepos>;
 export { createOpsRuntime, type OpsRuntime } from "./ops-runtime.js";
 export { createSwarmRuntime, type SwarmRuntime } from "./swarm-runtime.js";
+export { createPortfolioRuntime, type PortfolioRuntime } from "./portfolio-runtime.js";

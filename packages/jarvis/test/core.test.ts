@@ -132,6 +132,18 @@ describe("JarvisCore · SANDBOX", () => {
     expect(u.answer).toContain("No identifico el producto");
   });
 
+  it("bulk analysis: the whole pipeline through 4 rounds and the stress scenarios, ranked; nothing moves", async () => {
+    const { core } = await sandboxJarvis();
+    const r = await core.ask({ message: "¿Qué productos aguantan una guerra de precios? Dame el ranking", conversationId: "c" });
+    expect(r.answer).toContain("**Análisis masivo del pipeline** — 4 producto(s) por 4 rondas y 7 escenarios de estrés: **2 finalista(s)**.");
+    expect(r.answer).toContain("- Ronda 1 · Filtro duro (knockouts del Gatekeeper): 4 → 2");
+    // the neck fan needs ≥ $36.19 — the same floor the CFO computes with its price-sensitivity tool
+    expect(r.answer).toMatch(/Bladeless Rechargeable Neck Fan.*necesita precio ≥ 36,19 USD/);
+    expect(r.answer).not.toContain("No identifico el producto");
+    expect(r.delegated).toEqual([]);
+    expect(r.proposals).toEqual([]);
+  });
+
   it("the briefing includes the active market alerts of the sync jobs, most severe first", async () => {
     const { core, data } = await sandboxJarvis();
     const gummies = data.products.find((p) => p.name.startsWith("Magnesium"))!;
@@ -244,7 +256,7 @@ describe("JarvisCore · LIVE adapter (scripted client)", () => {
     expect(p.model).toBe("test-model");
     expect(p.thinking).toEqual({ type: "adaptive" });
     expect((p.system as Array<{ cache_control?: unknown }>)[0]!.cache_control).toEqual({ type: "ephemeral" });
-    expect(p.tools!.map((t) => (t as { name: string }).name).sort()).toEqual(["daily_briefing", "delegate", "find_products", "get_evaluation", "launch_mission", "pipeline_overview", "propose_decision", "remember", "search_memory", "swarm_status"]);
+    expect(p.tools!.map((t) => (t as { name: string }).name).sort()).toEqual(["daily_briefing", "delegate", "find_products", "get_evaluation", "launch_mission", "pipeline_overview", "propose_decision", "remember", "search_memory", "stress_portfolio", "swarm_status"]);
     expect(p.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
     expect(p.messages[2]!.content as string).toContain("Producto en foco: ninguno.");
 

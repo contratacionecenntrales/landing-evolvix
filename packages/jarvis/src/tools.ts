@@ -1,5 +1,5 @@
 import { departmentAgentSchema, type AgentReport, type DepartmentAgent } from "@evolvix/agents";
-import type { GatekeeperPolicy } from "@evolvix/gatekeeper";
+import { evaluatePortfolio, PORTFOLIO_POLICY, type CandidateInput, type GatekeeperPolicy } from "@evolvix/gatekeeper";
 import { z } from "zod";
 import { buildBriefing, STAGE_LABEL } from "./briefing.js";
 import { summarizeEvaluation, type JarvisData, type PipelineStage } from "./data.js";
@@ -233,6 +233,39 @@ export const swarmStatus = tool({
   },
 });
 
+export const stressPortfolio = tool({
+  name: "stress_portfolio",
+  description: "Análisis masivo del pipeline por rondas: pasa la última evaluación de cada producto (no archivado) por el 12-Point Gatekeeper, 7 escenarios adversos (guerra de precios, fábrica +15 %, flete ×2, arancel US, dólar fuerte, devoluciones, combinado) y sus puntos de ruptura (cuánto puede bajar el precio o subir la fábrica antes de un knockout). Devuelve el embudo de 4 rondas, el ranking y qué escenario rompe más productos. Solo informa: no crea evaluaciones ni mueve etapas.",
+  input: z.object({ limit: z.number().int().min(1).max(20).optional() }),
+  async run({ limit }, env) {
+    const products = (await env.data.pipeline()).filter((p) => p.latest && p.stage !== "ARCHIVED");
+    const inputs: CandidateInput[] = [];
+    const productOf = new Map<string, { productId: string; name: string; stage: PipelineStage }>();
+    for (const p of products) {
+      const ctx = await env.data.agentContext(p.latest!.evaluationId, env.asOf);
+      if (!ctx?.candidate) continue;
+      inputs.push(ctx.candidate);
+      productOf.set(ctx.candidate.id, { productId: p.productId, name: p.name, stage: p.stage });
+    }
+    if (!inputs.length) throw new JarvisToolError("No hay productos evaluados en el pipeline para el análisis masivo.");
+    const r = evaluatePortfolio(inputs, { evaluatedAt: env.asOf, policy: env.gatekeeper });
+    return {
+      policyVersion: r.policyVersion, products: r.stats.valid, finalists: r.stats.finalists,
+      funnel: r.funnel.map((f) => ({ round: f.round, label: f.label, entered: f.entered, passed: f.passed })),
+      scenarioBreaks: r.stats.scenarioBreaks.filter((x) => x.count > 0),
+      ranking: r.entries.slice(0, limit ?? 10).map((e) => ({
+        rank: e.rank, productId: productOf.get(e.candidateId)?.productId ?? null, name: productOf.get(e.candidateId)?.name ?? e.name,
+        stage: productOf.get(e.candidateId)?.stage ?? null, finalist: e.finalist, eliminatedIn: e.eliminatedIn,
+        reason: e.rounds.find((x) => !x.passed)?.reason ?? null, verdict: e.base.verdict, score: e.base.totalScore, portfolioScore: e.portfolioScore,
+        robustness: e.robustness, netMargin: e.base.netMargin, currency: e.currency, maxPriceDrop: e.breakingPoints.maxPriceDrop,
+        maxCostIncrease: e.breakingPoints.maxCostIncrease, minViablePrice: e.breakingPoints.minViablePrice, priceRiseNeeded: e.breakingPoints.priceRiseNeeded,
+        brokenBy: e.scenarios.filter((x) => !x.passesEconomics).map((x) => x.label),
+      })),
+      thresholds: PORTFOLIO_POLICY.rounds,
+    };
+  },
+});
+
 export const proposeDecisionTool = tool({
   name: "propose_decision",
   description: "Propone al CEO aprobar (APPROVE), rechazar (REJECT) o dejar en espera (HOLD) un producto, con su justificación. Es solo una propuesta: el CEO decide en el Command Center. Regla de referencia: Gatekeeper REJECT, algún agente NO_GO o algún brief de Manager NO_GO → REJECT; PASS, todos los agentes GO/INFO y todos los briefs GO (si los hay) → APPROVE; en otro caso HOLD.",
@@ -266,7 +299,7 @@ function briefBasis(briefs: ProductBrief[], evaluationId: string): Pick<Decision
 }
 
 export const JARVIS_TOOLS: Record<string, JarvisTool> = Object.fromEntries(
-  [searchMemory, pipelineOverview, findProducts, getEvaluation, delegate, proposeDecisionTool, dailyBriefing, remember, launchMission, swarmStatus].map((t) => [t.name, t as unknown as JarvisTool]),
+  [searchMemory, pipelineOverview, findProducts, getEvaluation, delegate, proposeDecisionTool, dailyBriefing, remember, launchMission, swarmStatus, stressPortfolio].map((t) => [t.name, t as unknown as JarvisTool]),
 );
 export const JARVIS_TOOL_NAMES = Object.keys(JARVIS_TOOLS);
 

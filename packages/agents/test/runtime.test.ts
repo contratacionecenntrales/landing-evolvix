@@ -72,6 +72,14 @@ describe("SANDBOX: the six departmental agents", () => {
     expect(result.report!.metrics.peakCashNeed).toBe(10904.36);
   });
 
+  it("CFO never asks the CEO to fund a batch it advises against", async () => {
+    const rt = new AgentRuntime({ llm: new SandboxProvider(), store: new MemoryRunStore(), clock: stepClock() });
+    const ctx = await sandboxContext(AS_OF);
+    const r = await rt.run({ agent: "CFO", objective, context: { ...ctx, candidate: { ...ctx.candidate!, markets: ctx.candidate!.markets.map((m) => ({ ...m, sellingPrice: m.sellingPrice * 0.6 })) } } });
+    expect(r.report!.recommendation).toBe("NO_GO");
+    expect(r.report!.actions.some((a) => /caja para el primer lote/.test(a.action))).toBe(false);
+  });
+
   it("Listing fails explicitly without Cerebro/Magnet data instead of inventing keywords", async () => {
     const rt = new AgentRuntime({ llm: new SandboxProvider(), store: new MemoryRunStore(), clock: stepClock() });
     const ctx = { ...(await sandboxContext(AS_OF)), keywords: [] };

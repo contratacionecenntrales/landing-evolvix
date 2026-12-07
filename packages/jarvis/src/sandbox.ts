@@ -8,7 +8,7 @@ import { MEMORY_KIND_LABEL, type MemoryKind } from "./memory.js";
 import { JARVIS_POLICY, type JarvisPolicy } from "./policy.js";
 import { proposeDecision, type DelegatedOutcome } from "./proposals.js";
 import type { GrowthBrief, SupplyBrief } from "@evolvix/intelligence";
-import type { dailyBriefing, delegate, findProducts, getEvaluation, launchMission, pipelineOverview, remember, searchMemory, proposeDecisionTool, swarmStatus } from "./tools.js";
+import type { dailyBriefing, delegate, findProducts, getEvaluation, launchMission, pipelineOverview, remember, searchMemory, proposeDecisionTool, swarmStatus, stressPortfolio } from "./tools.js";
 
 type Out<T extends { run: (...a: never[]) => Promise<unknown> }> = Awaited<ReturnType<T["run"]>>;
 interface Outputs {
@@ -22,6 +22,7 @@ interface Outputs {
   propose_decision: Out<typeof proposeDecisionTool>;
   launch_mission: Out<typeof launchMission>;
   swarm_status: Out<typeof swarmStatus>;
+  stress_portfolio: Out<typeof stressPortfolio>;
 }
 interface State {
   req: JarvisLlmRequest;
@@ -89,7 +90,8 @@ const STEPS: Step[] = [
   (s) => (s.req.situation.routing.intents.includes("SWARM") && !s.req.situation.routing.intents.includes("MISSION")
     ? { name: "swarm_status", input: { limit: 3 }, note: "Reviso los Executive Briefs del enjambre." } : null),
   (s) => (s.req.situation.routing.intents.includes("BRIEFING") ? { name: "daily_briefing", input: {}, note: "Preparo el briefing del día." } : null),
-  (s) => (s.req.situation.routing.intents.includes("PIPELINE") ? { name: "pipeline_overview", input: {}, note: "Reviso el pipeline." } : null),
+  (s) => (s.req.situation.routing.intents.includes("PIPELINE") && !s.req.situation.routing.intents.includes("PORTFOLIO") ? { name: "pipeline_overview", input: {}, note: "Reviso el pipeline." } : null),
+  (s) => (s.req.situation.routing.intents.includes("PORTFOLIO") ? { name: "stress_portfolio", input: { limit: 10 }, note: "Paso todo el pipeline por las 4 rondas y los escenarios de estrés." } : null),
   (s) => ((wantsWork(s) || wantsRecall(s)) && !s.req.situation.focus ? { name: "find_products", input: { query: s.req.situation.message }, note: "Identifico el producto." } : null),
   (s) => {
     const id = wantsWork(s) ? targetEvaluation(s) : null;
@@ -124,7 +126,7 @@ const STEPS: Step[] = [
   },
   (s) => {
     const { agents, intents } = s.req.situation.routing;
-    const idle = agents.length === 0 && !intents.some((i) => ["REMEMBER", "BRIEFING", "PIPELINE", "RECALL", "MISSION", "SWARM"].includes(i));
+    const idle = agents.length === 0 && !intents.some((i) => ["REMEMBER", "BRIEFING", "PIPELINE", "RECALL", "MISSION", "SWARM", "PORTFOLIO"].includes(i));
     return idle ? { name: "pipeline_overview", input: {}, note: "Reviso el pipeline." } : null;
   },
 ];
@@ -207,7 +209,9 @@ function compose(s: State, policy: JarvisPolicy): string {
     parts.push("No he encontrado qué recordar: dime la frase completa, p. ej. «Recuerda que el margen mínimo para suplementos es 35 %».");
   }
 
-  if (situation.routing.agents.length > 0 && !o.get_evaluation) {
+  // a portfolio question («¿qué aguanta una guerra de precios?») is about every product: no product to identify
+  const portfolioOnly = Boolean(o.stress_portfolio) && (o.find_products?.matches ?? []).length === 0 && !situation.focus;
+  if (situation.routing.agents.length > 0 && !o.get_evaluation && !portfolioOnly) {
     const m = o.find_products?.matches ?? [];
     const failed = s.calls.find((c) => c.name === "get_evaluation" && !c.ok);
     parts.push(failed ? `No pude leer la evaluación: ${failed.error}`
@@ -299,6 +303,28 @@ function compose(s: State, policy: JarvisPolicy): string {
   } else if (s.req.situation.routing.intents.includes("SWARM") && !lm) {
     const failed = s.calls.find((c) => c.name === "swarm_status" && !c.ok);
     if (failed) parts.push(`No pude leer el estado del enjambre: ${failed.error}`);
+  }
+
+  const sp = o.stress_portfolio;
+  if (sp) {
+    const fin = sp.ranking.filter((x) => x.finalist);
+    parts.push([
+      `**Análisis masivo del pipeline** — ${sp.products} producto(s) por 4 rondas y 7 escenarios de estrés: **${sp.finalists} finalista(s)**.`,
+      ...sp.funnel.map((f) => `- ${f.label}: ${f.entered} → ${f.passed}`),
+    ].join("\n"));
+    parts.push(["**Ranking**", ...sp.ranking.slice(0, 6).map((x) => {
+      const cushion = x.finalist || x.maxPriceDrop > 0
+        ? `aguanta −${pct(x.maxPriceDrop)} de precio y +${pct(x.maxCostIncrease)} de fábrica`
+        : x.minViablePrice !== null ? `necesita precio ≥ ${num(x.minViablePrice, 2)} ${x.currency}` : "sin precio viable en el rango";
+      return `${x.rank}. ${x.finalist ? "★ " : ""}**${x.name}** · ${num(x.score, 1)}/100 ${x.verdict} · robustez ${pct(x.robustness, 0)} · ${cushion}${x.finalist ? "" : ` — fuera en ${x.reason ?? "—"}`}`;
+    })].join("\n"));
+    if (sp.scenarioBreaks.length) parts.push(`**Lo que más rompe**: ${sp.scenarioBreaks.slice(0, 3).map((x) => `${x.label} (${x.count})`).join(" · ")}.`);
+    parts.push(fin.length
+      ? `Mi lectura: ${fin[0]!.name} es el más sólido. Es un análisis de resistencia, no una decisión: la decides tú en el Command Center; el detalle está en Análisis masivo.`
+      : "Ningún producto supera las 4 rondas: conviene revisar precio o coste antes de invertir.");
+  } else if (s.req.situation.routing.intents.includes("PORTFOLIO")) {
+    const failed = s.calls.find((c) => c.name === "stress_portfolio" && !c.ok);
+    if (failed) parts.push(`No pude hacer el análisis masivo: ${failed.error}`);
   }
 
   const p = o.propose_decision;

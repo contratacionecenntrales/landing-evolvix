@@ -445,7 +445,10 @@ const cfo: Playbook = {
       actions: compact<AgentReport["actions"][number]>([
         u.fulfillmentFeeEstimated ? { owner: "CFO", action: "Sustituir la tarifa FBA estimada por la real (SP-API getMyFeesEstimate) al crear el ASIN.", priority: "P2" } : null,
         fx && fxBuffer !== null && fxBuffer < 10 ? { owner: "CEO", action: `Valorar cobertura USD/${fx.output.currency} o subir el precio en ${fx.output.marketplace}.`, priority: "P2" } : null,
-        { owner: "CEO", action: `Aprobar ${money(cf.output.peakCashNeed, cf.output.currency)} de caja para el primer lote.`, priority: "P1" },
+        // cash is only requested when the economics hold: a NO_GO never asks the CEO to fund the batch
+        recommendation === "GO" ? { owner: "CEO", action: `Aprobar ${money(cf.output.peakCashNeed, cf.output.currency)} de caja para el primer lote.`, priority: "P1" }
+          : recommendation === "REVIEW" ? { owner: "CEO", action: `Reservar ${money(cf.output.peakCashNeed, cf.output.currency)} de caja para el primer lote, condicionado a resolver los puntos marcados.`, priority: "P2" }
+          : null,
       ]),
       metrics: {
         netMargin: u.netMargin, roi: u.roi, netProfit: u.netProfit, peakCashNeed: cf.output.peakCashNeed,

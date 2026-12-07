@@ -53,11 +53,19 @@ describe("matchProducts", () => {
   ];
 
   it("Spanish words match English names by 5-letter stem and the niche name", () => {
-    // silicona ≈ silicone (name, 1) + contenedores (niche only, 0.5) over min(3, 6 name tokens) = 0.5
-    expect(matchProducts("analiza los contenedores de silicona", products)[0]).toEqual({ productId: "a", name: products[0]!.name, score: 0.5 });
-    // A niche word alone is not enough: 0.5 / 3 = 0.1667 < 0.3
+    // silicona ≈ silicone (stem, 1) + contenedores → containers (glossary, 1) over min(3, 6 name tokens) = 0.6667
+    expect(matchProducts("analiza los contenedores de silicona", products)[0]).toEqual({ productId: "a", name: products[0]!.name, score: 0.6667 });
+    // An adjective alone is not enough: plegables → collapsible is a modifier, 0.5 / 3 = 0.1667 < 0.3
     expect(matchProducts("analiza los drones plegables", products)).toEqual([]);
     expect(matchProducts("la silla ergonomic de oficina", products).map((m) => m.productId)).toEqual(["b"]);
+  });
+
+  it("Spanish product words count as their English catalogue terms, once per word", () => {
+    const fan = [{ productId: "f", name: "Bladeless Rechargeable Neck Fan", projectName: null, evaluatedAt: null }, ...products];
+    // ventilador → fan, cuello → neck: 2 hits over min(3, 4) = 0.6667
+    expect(matchProducts("analiza el ventilador de cuello", fan)[0]).toEqual({ productId: "f", name: fan[0]!.name, score: 0.6667 });
+    // silla → chair, oficina → office: 2/3
+    expect(matchProducts("prepara el lanzamiento de la silla de oficina", fan).map((m) => m.productId)).toEqual(["b"]);
   });
 
   it("returns every candidate above the threshold (ambiguity is visible)", () => {

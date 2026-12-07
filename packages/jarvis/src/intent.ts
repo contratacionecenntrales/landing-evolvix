@@ -58,13 +58,17 @@ const sameWord = (a: string, b: string) => a === b || (a.length >= 5 && b.length
  */
 export function matchProducts(message: string, products: ProductRef[], policy: JarvisPolicy = JARVIS_POLICY): ProductMatch[] {
   const stop = new Set(policy.stopWords);
-  const q = [...new Set(significant(message, stop))];
+  // each word of the message counts once, as itself or as its English catalogue terms (glossary in the policy)
+  const modifiers = new Set(policy.productModifiers);
+  const q = [...new Set(significant(message, stop))].map((w) => [w, ...(policy.productGlossary[w] ?? [])]);
   return products
     .map((p) => {
       const name = significant(p.name, stop);
       const niche = significant(p.projectName ?? "", stop);
-      const nameHits = q.filter((t) => name.some((v) => sameWord(t, v))).length;
-      const nicheHits = q.filter((t) => !name.some((v) => sameWord(t, v)) && niche.some((v) => sameWord(t, v))).length;
+      const inName = (forms: string[]) => forms.some((t) => name.some((v) => sameWord(t, v)));
+      const weight = (forms: string[]) => (modifiers.has(forms[0]!) ? 0.5 : 1);
+      const nameHits = q.filter(inName).reduce((acc, forms) => acc + weight(forms), 0);
+      const nicheHits = q.filter((forms) => !inName(forms) && forms.some((t) => niche.some((v) => sameWord(t, v)))).length;
       const raw = (nameHits + 0.5 * nicheHits) / Math.max(1, Math.min(3, name.length));
       return { productId: p.productId, name: p.name, score: Math.round(Math.min(1, raw) * 10_000) / 10_000, at: p.evaluatedAt ?? "" };
     })

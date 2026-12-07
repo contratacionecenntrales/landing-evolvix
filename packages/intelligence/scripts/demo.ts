@@ -11,7 +11,7 @@ import { createIntelligenceConnectors, MemorySwarmStore, SwarmEngine, type Heliu
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 const fast = args.includes("--fast");
-const query = args.find((a) => !a.startsWith("--")) ?? "Investiga el nicho de accesorios para mascotas en USA y Europa";
+const query = args.find((a) => !a.startsWith("--") && a.trim()) ?? "Investiga el nicho de accesorios para mascotas en USA y Europa";
 const clock = () => new Date(process.env.SWARM_AT ?? "2026-12-06T09:00:00Z");
 
 const h10Dir = fileURLToPath(new URL("../../connectors/fixtures/helium10/", import.meta.url));
@@ -41,7 +41,12 @@ if (json) {
   console.log(JSON.stringify({ status: result.status, brief: result.brief, review: result.review }, null, 2));
 } else {
   console.log(`\n=== ${result.status} · ${connectors.mode} ===`);
-  console.log(result.brief?.headline);
+  if (!result.brief) {
+    // a failed mission has no brief: say why instead of printing empty sections
+    for (const o of result.outcomes) console.log(`  ${o.agentKey.padEnd(18)} ${o.status}${o.detail ? ` — ${o.detail}` : ""}`);
+    process.exit(1);
+  }
+  console.log(result.brief.headline);
   for (const o of result.brief?.opportunities ?? []) {
     const p = result.review?.proposals.find((x) => x.opportunityKey === o.key);
     console.log(`  ${(o.score * 100).toFixed(0).padStart(3)}  ${o.confidence.padEnd(6)} ${(p?.action ?? "").padEnd(9)} ${o.name}`);

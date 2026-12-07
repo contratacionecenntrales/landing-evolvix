@@ -20,3 +20,5 @@ export {
 } from "./finance/fee-schedules/rate-cards.js";
 export { FEE_SCHEDULE_AS_OF } from "./finance/fee-schedules/marketplaces.js";
 export { AMAZON_US_FBA_AS_OF } from "./finance/fee-schedules/amazon-us-fba.js";
+export { evaluatePortfolio, comparePortfolios, applyScenario, breakingPoints, type PortfolioResult, type PortfolioEntry, type PortfolioOptions, type PortfolioDelta, type ScenarioOutcome, type BreakingPoints, type InvalidCandidate, type RoundOutcome } from "./portfolio/engine.js";
+export { PORTFOLIO_POLICY, ROUND_LABEL, assertValidPortfolioPolicy, type PortfolioPolicy, type ScenarioSpec, type ScenarioId, type RoundId } from "./portfolio/policy.js";

@@ -155,6 +155,28 @@ pnpm swarm:demo ["orden"] [--json] [--fast]   # enjambre en memoria, en la termi
 pnpm ops:swarm ["orden"] [--queue]            # misión sobre Postgres (o encolada para pnpm worker)
 ```
 
+## Análisis masivo por rondas (Fase 7)
+
+Para cribar cientos de productos de golpe, abre **Análisis masivo** (`/analisis-masivo`):
+
+1. **Carga** un CSV con la plantilla descargable (una fila por candidato × marketplace; acepta formato US o EU y cabeceras en
+   español), analiza todo el **pipeline**, o prueba el **lote SANDBOX** (63 candidatos, 3 con errores a propósito).
+2. Cada candidato pasa por el **Gatekeeper real** y por **7 escenarios de estrés**: guerra de precios, coste +15 %, flete ×2,
+   arancel US +10 pp, dólar +8 %, devoluciones ×1,5 y el combinado severo.
+3. Se calculan sus **puntos de ruptura**: cuánto puede bajar el precio o subir el coste antes de romper los suelos de margen y
+   ROI, y el precio mínimo viable.
+4. **Embudo de 4 rondas:** filtro duro (knockouts y duplicados) → calidad (≥ 55 puntos) → estrés (aguanta ≥ 60 % de los
+   escenarios) → colchón (precio ≥ 8 %, coste ≥ 15 %). Los que pasan las 4 son los **finalistas**, ordenados por un ranking ponderado.
+5. **Nueva ronda:** re-evalúa el mismo lote con la fecha y la política de hoy y muestra qué ha cambiado. **Pasar al pipeline**
+   convierte un finalista en producto con su evaluación auditable; la decisión sigue siendo tuya.
+
+Jarvis también lo hace desde el chat: «¿qué productos del pipeline aguantan una guerra de precios?».
+
+```bash
+pnpm ops:portfolio [lote.csv | --pipeline | --round=<id>] [--queue]   # sin archivo: el lote SANDBOX
+pnpm --filter @evolvix/gatekeeper stress                               # barrido de estrés del Gatekeeper
+```
+
 ## Uso del Gatekeeper como librería
 
 ```ts

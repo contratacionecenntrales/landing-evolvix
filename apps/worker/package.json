@@ -9,9 +9,11 @@
     "briefing": "tsx src/cli.ts briefing",
     "study": "tsx src/cli.ts study",
     "swarm": "tsx src/cli.ts swarm",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "portfolio": "tsx src/cli.ts portfolio"
   },
   "dependencies": {
+    "@evolvix/connectors": "workspace:*",
     "@evolvix/db": "workspace:*",
     "@evolvix/ops": "workspace:*"
   },

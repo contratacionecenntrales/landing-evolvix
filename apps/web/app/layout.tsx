@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bell, Bot, Factory, FlaskConical, FolderSearch, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow } from "lucide-react";
+import { Bell, Bot, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow } from "lucide-react";
 import { alertCounts } from "@/lib/ops";
 import "./globals.css";
 
@@ -15,6 +15,7 @@ const NAV = [
   { href: "/radar", label: "Radar Viral & Ad Spy", Icon: Radar },
   { href: "/sourcing", label: "Sourcing & Fábricas", Icon: Factory },
   { href: "/laboratorio", label: "Laboratorio H10 & Matriz", Icon: FlaskConical },
+  { href: "/analisis-masivo", label: "Análisis masivo", Icon: Layers },
   { href: "/", label: "Panel", Icon: LayoutDashboard },
   { href: "/productos", label: "Productos y mercados", Icon: Package },
   { href: "/nichos", label: "Nichos e importaciones", Icon: FolderSearch },

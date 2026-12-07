@@ -14,3 +14,4 @@ export {
   createHelium10Client, SandboxHelium10Client, ApiHelium10Client, Helium10NotConfiguredError, readSandboxFixture,
   type Helium10Client,
 } from "./helium10/client.js";
+export { parseBulkCandidates, candidatesToBulkCsv, BULK_COLUMNS, type BulkParseResult, type BulkParseError } from "./bulk/candidates.js";
