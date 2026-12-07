@@ -424,7 +424,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     14 integración Postgres/Redis · 11 web) + smoke E2E (lote SANDBOX → 60 candidatos, 17 finalistas, 3 filas rotas, nueva ronda,
     promoción de un finalista).
 
-- [ ] **Fase 8 — Vigilancia semanal de la cartera bajo estrés** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+- [x] **Fase 8 — Vigilancia semanal de la cartera bajo estrés** (completada 2026-12-07, confirmada por el CEO)
   - Trabajo `portfolio-watch` (cola `ops`, programado los lunes 07:41 Europe/Madrid, después del estudio de mercado): todo el
     pipeline vuelve a pasar por `evaluatePortfolio` (fecha y política de hoy) y se compara con la última ronda del pipeline.
   - Alertas propias (`portfolioAlerts`, puro; umbrales en `OPS_POLICY.portfolioWatch`):
