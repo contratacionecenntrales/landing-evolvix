@@ -54,7 +54,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Tiempo real (F6 ✅) | SSE `GET /api/swarm/stream` (sondeo de `SwarmEvent` por id: funciona igual con el motor en la web o en el worker) |
 | Análisis masivo (F7 ✅) | `@evolvix/gatekeeper` `evaluatePortfolio` (puro: 7 escenarios de estrés, puntos de ruptura, embudo de 4 rondas, ranking) · carga CSV `@evolvix/connectors` `parseBulkCandidates` · `PortfolioRun` + cola `portfolio` (BullMQ) o en línea · herramienta de Jarvis `stress_portfolio` · sala `/analisis-masivo` |
 | Vigilancia (F8 ✅) | `@evolvix/ops` `portfolioAlerts` (puro) + trabajo `portfolio-watch` (cola `ops`, lunes 07:41 Madrid): el pipeline vuelve a pasar por `evaluatePortfolio`, se compara con la ronda anterior y genera alertas propias |
-| Agentes en cola (F9 ⏳) | `@evolvix/db` `createAgentRuntime`: la web y Jarvis crean la ejecución `QUEUED` y la cola `agents` (BullMQ, `apps/worker`) la ejecuta; sin Redis, desacoplada en el proceso web. Jarvis delega por el puerto `AgentDispatchPort` y transmite el progreso leyendo la BD |
+| Agentes en cola (F9 ✅) | `@evolvix/db` `createAgentRuntime`: la web y Jarvis crean la ejecución `QUEUED` y la cola `agents` (BullMQ, `apps/worker`) la ejecuta; sin Redis, desacoplada en el proceso web. Jarvis delega por el puerto `AgentDispatchPort` y transmite el progreso leyendo la BD |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -444,7 +444,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 380 tests (113 gatekeeper · 57 connectors · 20 marketplaces · 41 intelligence · 58 agents · 41 jarvis · 24 ops ·
     15 integración Postgres/Redis · 11 web) + smoke E2E (vigilancia desde la sala).
 
-- [ ] **Fase 9 — Agentes en la cola de trabajos** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+- [x] **Fase 9 — Agentes en la cola de trabajos** (completada 2026-12-07, confirmada por el CEO)
   - El lanzador de la evaluación crea la ejecución en estado `QUEUED` y redirige al instante. La ejecución corre:
     - en `pnpm worker`, cola propia `agents` (trabajo `agent-run`, `jobId agent-<run>`, concurrencia 3, sin reintentos automáticos);
     - sin Redis, desacoplada en el proceso web.
