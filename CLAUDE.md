@@ -50,8 +50,8 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Orquestador (F4 ✅) | `@evolvix/jarvis` (TS): JarvisCore, memoria vectorial pgvector (embeddings Voyage en LIVE / hashing determinista en SANDBOX), streaming NDJSON |
 | Conectores (F5 ✅) | `@evolvix/marketplaces`: SP-API (LWA), TikTok Shop Partner API (firma HMAC), Walmart Marketplace; transporte inyectable (fetch con reintentos / respuestas grabadas en SANDBOX) |
 | Operaciones (F5 ✅) | `@evolvix/ops`: sincronización → tarifas reales → re-evaluación → alertas; briefing programado; `buildMarketMatrix` (Pantalla 5); BullMQ + Redis (`apps/worker`) o ejecución en línea sin Redis |
-| Inteligencia (F6 🚧) | `@evolvix/intelligence`: conectores modulares (`src/connectors/`: Apify, Bright Data, Meta Graph `ads_archive`, SP-API `searchCatalogItems`), 4 Scouts, Head of Market Intelligence, Head of Product & Supply Chain, Head of Growth & Launch, `buildSourcingBoard`/`factoryLeads` (Pantalla 3), revisión de Jarvis, `SwarmEngine` (concurrente, eventos persistidos) |
-| Tiempo real (F6 🚧) | SSE `GET /api/swarm/stream` (sondeo de `SwarmEvent` por id: funciona igual con el motor en la web o en el worker) |
+| Inteligencia (F6 ✅) | `@evolvix/intelligence`: conectores modulares (`src/connectors/`: Apify, Bright Data, Meta Graph `ads_archive`, SP-API `searchCatalogItems`), 4 Scouts, Head of Market Intelligence, Head of Product & Supply Chain, Head of Growth & Launch, `buildSourcingBoard`/`factoryLeads` (Pantalla 3), revisión de Jarvis, `SwarmEngine` (concurrente, eventos persistidos) |
+| Tiempo real (F6 ✅) | SSE `GET /api/swarm/stream` (sondeo de `SwarmEvent` por id: funciona igual con el motor en la web o en el worker) |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -86,7 +86,7 @@ evolvix/
 ├── services/
 │   └── agents/                   # reservado (servicios Python si alguna vez hacen falta)
 ├── packages/
-│   ├── intelligence/             # F6 🚧 Enjambre de inteligencia de mercado (ver §11)
+│   ├── intelligence/             # F6 ✅ Enjambre de inteligencia de mercado (ver §11)
 │   │   ├── src/policy.ts         #   evolvix-intel-2026.12: curvas de puntuación, léxicos (hooks, ángulos, ofertas,
 │   │   │                         #   compliance), fiabilidad de fuentes, umbrales de ruido, reglas de conflicto y de Jarvis
 │   │   ├── src/types.ts          #   IntelligenceReport · ManagerBrief · Opportunity · SwarmEvent (zod)
@@ -353,7 +353,7 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
     - 306 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 57 agents · 36 jarvis · 17 ops · 12 integración
       Postgres · 7 web) + smoke E2E.
 
-- [ ] **Fase 6 — V2: enjambre de inteligencia, jerarquía corporativa y War Room** (en curso)
+- [x] **Fase 6 — V2: enjambre de inteligencia, jerarquía corporativa y War Room** (completada 2026-12-07, confirmada por el CEO)
   - **Etapa 1 (terminada 2026-12-06, confirmada por el CEO):**
     - `CLAUDE.md`, esquema (jerarquía, misiones, tareas, eventos, informes, briefs; migración `swarm_intelligence`).
     - `@evolvix/intelligence`: 4 Scouts + Hunter/Helium 10 en paralelo → Head of Market Intelligence → Jarvis.
@@ -374,7 +374,7 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
       desplegada desde el chat con sus 7 agentes en directo y tarjeta del brief de supply.
     - 342 tests (104 gatekeeper · 53 connectors · 20 marketplaces · 29 intelligence · 57 agents · 38 jarvis · 17 ops ·
       13 integración Postgres/Redis · 11 web) + smoke E2E (misión desde el chat con ≥ 2 agentes a la vez, brief, Kanban).
-  - **Etapa 3 (terminada 2026-12-07, pendiente de confirmación del CEO):**
+  - **Etapa 3 (terminada 2026-12-07, confirmada por el CEO):**
     - **Head of Growth & Launch** (`consolidateGrowthLaunch`, puro): consolida Listing y Media Buyer en un `GrowthBrief`
       (listo para lanzar / con condiciones / no lanzar; colchón bajo el ACOS de equilibrio, cobertura de keywords, política del
       listing, colchón para afiliados TikTok, presupuesto frente al lote). Jarvis lo recibe como el de Supply (`via: HEAD_GROWTH`,
