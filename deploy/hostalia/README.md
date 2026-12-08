@@ -75,10 +75,13 @@ La sala **Puesta en marcha** indica qué falta y en qué orden. La sala **Conexi
 Primera captura anonimizada para ajustar los formatos reales (Fase 12 · Etapa 2):
 
 ```bash
-cd /opt/evolvix && docker compose -f docker-compose.prod.yml run --rm tools pnpm ops:readiness --record
+bash /opt/evolvix/deploy/hostalia/captura.sh          # todas las fuentes configuradas (o nombra algunas: AMAZON_NA TIKTOK_SHOP…)
 ```
 
-La captura queda en `/opt/evolvix/captures/<instante>/`. Revísala antes de compartirla.
+El script comprueba que el servidor está en LIVE y pide a cada fuente una muestra real de solo lectura. Guarda la captura
+anonimizada en `/opt/evolvix/captures/<instante>/`, la empaqueta en `captures/captura-<instante>.tar.gz` (permisos 600) y te
+muestra el `scp` para descargarla. Revísala antes de compartirla: no lleva claves, ni ids de tu cuenta, ni datos de clientes.
+Si quedara una clave, la captura se bloquea y no se escribe nada.
 
 ## Mantenimiento
 
@@ -86,6 +89,7 @@ La captura queda en `/opt/evolvix/captures/<instante>/`. Revísala antes de comp
 |---|---|
 | Actualizar a la última versión (con copia previa) | `bash deploy/hostalia/actualizar.sh` |
 | Aplicar cambios de `.env.production` | `bash deploy/hostalia/actualizar.sh --sin-git` |
+| Primera captura real (Fase 12 · Etapa 2) | `bash deploy/hostalia/captura.sh` |
 | Copia de seguridad ahora | `bash deploy/hostalia/copia.sh` (automática a las 03:17; se guardan 14 días en `backups/`) |
 | Ver registros | `docker compose -f docker-compose.prod.yml logs -f web worker` |
 | Estado | `docker compose -f docker-compose.prod.yml ps` |

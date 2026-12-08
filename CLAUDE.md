@@ -89,7 +89,7 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── docs/mejora-continua.md       # F14: protocolo del agente de código (cada 6 h, una mejora por pasada en su rama)
 ├── Dockerfile · docker-compose.prod.yml · .env.production.example   # F12·E3: servidor (web, worker, migraciones, HTTPS)
-├── deploy/hostalia/              # instalar.sh (Docker, cortafuegos, secretos generados en el servidor, HTTPS, copia diaria) · actualizar.sh · copia.sh · guía
+├── deploy/hostalia/              # instalar.sh (Docker, cortafuegos, secretos generados en el servidor, HTTPS, copia diaria) · actualizar.sh · copia.sh · captura.sh (F12·E2) · guía
 ├── .env.example
 ├── apps/
 │   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing, ops:study, ops:swarm, ops:portfolio, ops:watch)
@@ -388,6 +388,7 @@ pnpm db:seed --essentials  # solo organigrama y criterios de Jarvis (por defecto
 docker compose -f docker-compose.prod.yml up -d --build   # servidor completo (ver README «Puesta en marcha en un servidor»)
 bash deploy/hostalia/instalar.sh --dominio <dominio> [--modo SANDBOX]   # VPS de Hostalia: todo en un comando (como root, en el repo clonado)
 bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → reconstruir → migrar → preflight
+bash deploy/hostalia/captura.sh [FUENTE…]        # F12·E2: primera captura real anonimizada (exige LIVE) → captures/captura-<instante>.tar.gz
 pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
 pnpm ops:autopilot --delegate | --no-delegate  # F16: delegar las decisiones en el CEO delegado (por defecto) o volver a decidir tú
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
@@ -665,7 +666,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
       21 integración Postgres/Redis · 11 web) + smoke E2E (12 conexiones; leer ventas → 2 filas con publicidad leída y 1 manual →
       confirmar con el TACoS precargado → contador 3 → 2).
 
-- [ ] **Fase 12 — Puesta en marcha LIVE** (en curso: falta la Etapa 2 con capturas reales)
+- [x] **Fase 12 — Puesta en marcha LIVE** (software completo 2026-12-08; queda una acción del CEO en su servidor: la primera captura con claves reales)
   - **Etapa 1 · Comprobación de arranque** (terminada 2026-12-08, confirmada por el CEO)
     - Con las claves de una fuente puestas, «Comprobar datos» (o «Comprobar arranque» para todas, o `pnpm ops:readiness`) le pide una
       **muestra real de solo lectura** y compara lo que llega con lo que lee el sistema. Resultado por fuente: **lista** (READY),
@@ -710,9 +711,11 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
       conservan y los ids cambian.
     - 453 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 51 ops ·
       22 integración Postgres/Redis · 11 web).
-    - **Falta (requiere al CEO)**: claves reales en el servidor, `EVOLVIX_MODE=LIVE`, `pnpm ops:readiness --record` y compartir la carpeta
-      `captures/<instante>/` revisada. Con ella: corregir los mapeos que difieran, sustituir las grabaciones de demostración por las
-      capturas y repetir hasta 9/9.
+    - `deploy/hostalia/captura.sh` (2026-12-08): en un comando comprueba LIVE, captura todas las fuentes configuradas (o las nombradas),
+      empaqueta `captures/captura-<instante>.tar.gz` (600) e indica el `scp`; si alguna fuente difiere lo dice (es lo que la captura corrige).
+    - **Falta (solo lo puede hacer el CEO)**: claves reales en `.env.production` con `EVOLVIX_MODE=LIVE`, `actualizar.sh --sin-git` y
+      `captura.sh`; compartir el paquete revisado. Con él: corregir los mapeos que difieran (`--replay`), sustituir las grabaciones de
+      demostración por las capturas y repetir hasta 9/9.
   - **Etapa 3 · Listo para probar en un servidor** (terminada 2026-12-08, confirmada por el CEO)
     - **Acceso protegido**: contraseña compartida (`EVOLVIX_ACCESS_PASSWORD`, ≥ 12) y cookie de sesión firmada con HMAC-SHA256
       (`EVOLVIX_SESSION_SECRET`, ≥ 32; 12 h; `httpOnly`, `SameSite=Lax`, `Secure` si la URL pública es HTTPS). El `middleware.ts` cubre
@@ -809,6 +812,15 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     no podían cambiar sus topes.
   - 491 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 79 ops · 24 integración Postgres/Redis ·
     19 web) + smoke E2E (ciclo desde la sala → 2 revisiones + 9 decisiones del CEO delegado con su motivo).
+
+### Estado del sistema (2026-12-08)
+
+- **Software terminado** (fases 1-16): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
+  Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático y CEO delegado. 491 tests,
+  barrido de estrés de 672 variantes sin problemas, smoke E2E de las 16 salas sin errores.
+- **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
+  (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
+- El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
 
 ## 10. Decisiones y deuda conocida
 
