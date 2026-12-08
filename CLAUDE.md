@@ -757,7 +757,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 474 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 64 ops ·
     23 integración Postgres/Redis · 18 web) + smoke E2E (auditar → 5 mejoras sobre los datos de demostración → aceptar una).
 
-- [x] **Fase 15 — Empresa en piloto automático** (terminada 2026-12-08, pendiente de confirmación del CEO)
+- [x] **Fase 15 — Empresa en piloto automático** (completada 2026-12-08, confirmada por el CEO)
   - **Nivel «todo solo, dinero tú»**: investiga, evalúa, analiza y propone sin intervención; lo que cuesta dinero o es irreversible va a la
     bandeja del CEO. **Jarvis nunca decide.**
   - **Ciclo** (`planAutopilotCycle`, puro, política `evolvix-autopilot-2026.12`; el worker lo corre cada 60 min y al arrancar):
