@@ -61,6 +61,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Publicidad real (F11·E2 ✅) | `@evolvix/marketplaces` `AmazonAdsClient` (Amazon Ads API: perfiles + informes v3 `spAdvertisedProduct` diarios en gzip, duplicado 425 → mismo informe, sondeo con tope) + `getDailyOrderMetrics` (Sales API por día en la zona horaria del anunciante) · bloque `advertising` de `launchSales` (últimos 90 días completos o desde el lanzamiento) · `buildLaunchReading` → ACOS en el borrador y TACoS sugerido (gasto / ventas sin IVA de los mismos días) · el CEO confirma con un clic · conexión «Amazon Ads API» con prueba de perfiles |
 | Arranque (F12·E1 ✅) | `@evolvix/ops` `runReadiness` + evaluadores puros (`assessAmazonView`, `assessTikTokSettlements`, `assessWalmartItems`, `assessAds`, `assessScrapers`, `assessHelium10`; política `evolvix-readiness-2026.12`) · muestras de solo lectura del gateway (`tiktokSettlementSample`, `walmartSample`, `adsSample`) · `ReadinessCheck` (nombres de campos y hallazgos, nunca valores) · «Comprobar datos» / «Comprobar arranque» en `/conexiones` · `pnpm ops:readiness [FUENTE…]` |
 | Capturas (F12·E2, en curso) | `@evolvix/marketplaces` `capturingTransport` + `anonymizeCapture` (política `evolvix-capture-2026.12`: sin cabeceras ni parámetros de firma, tokens «REDACTED», ids de la cuenta seudonimizados con la misma forma en cuerpos, rutas y consultas, datos personales tapados, volúmenes privados × un factor no guardado, bloqueo `CaptureLeakError` si queda una clave) · opciones `wrap` y `recordings` de las factorías (marketplaces e inteligencia) · `pnpm ops:readiness --record` / `--replay=<carpeta>` |
+| Puesta en marcha (F12·E3) | `@evolvix/ops` `assessPreflight` + `goLivePlan` (puros, política `evolvix-golive-2026.12`) · `@evolvix/db` `createGoLiveRuntime` (BD, migraciones, pgvector, Redis, acceso, LLM, datos de demostración; ruta de 9 pasos hasta el primer nicho real) · acceso por contraseña (`middleware.ts` + `lib/session.ts`: cookie HMAC-SHA256 de 12 h, obligatorio en LIVE) · sala `/puesta-en-marcha` · `pnpm ops:preflight` · `Dockerfile` + `docker-compose.prod.yml` (Postgres, Redis, migraciones, web, worker, herramientas y HTTPS con Caddy) · `pnpm db:seed --essentials` (por defecto en LIVE) |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -72,6 +73,7 @@ evolvix/
 ├── pnpm-workspace.yaml
 ├── tsconfig.base.json
 ├── docker-compose.yml            # Postgres+pgvector, Redis
+├── Dockerfile · docker-compose.prod.yml · .env.production.example   # F12·E3: servidor (web, worker, migraciones, HTTPS)
 ├── .env.example
 ├── apps/
 │   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing, ops:study, ops:swarm, ops:portfolio, ops:watch)
@@ -81,6 +83,7 @@ evolvix/
 │       │   │                     #   /agentes  ·  /agentes/[id] (informe + consultas + traza)
 │       │   │                     #   F6: /sala-de-juntas · /radar · /sourcing (Pantalla 3) · /laboratorio (Pantalla 5)
 │       │   │                     #   F10: /conexiones · /aprendizaje (resultados reales, propuesta, decisión del CEO)
+│       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
 │       │   │                     #   memoria · F6: Managers, enjambre en vivo, Kanban Aprobar/Más datos/Descartar,
@@ -141,6 +144,7 @@ evolvix/
 │   │   ├── src/queue.ts · bull.ts#   JobQueue: InlineQueue / BullQueue + startWorker + job schedulers
 │   │   ├── src/sales.ts          #   F11: buildLaunchReading (ventas → borrador de resultado, procedencia), completeLaunchOutcome
 │   │   ├── src/readiness.ts  #   F12: comprobación de arranque (muestra real por fuente frente al formato esperado; evaluadores puros)
+│   │   ├── src/golive.ts         #   F12·E3: assessPreflight (servidor) + goLivePlan (ruta al primer nicho real), puros
 │   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
 │   │   └── src/store.ts          #   OpsStore (puerto) · memory-store.ts (tests)
@@ -212,6 +216,7 @@ evolvix/
 │                                 #   F9: agent-runtime.ts (enqueue, execute, wait, retry, sweepStale, jarvisDispatch)
 │                                 #   F10: connections-runtime.ts (overview, probe, probeAll)
 │                                 #   F12: connections-runtime.ts (readiness, checkReadiness, checkAllReadiness; muestras del pipeline)
+│                                 #   F12·E3: golive-runtime.ts (preflight, plan) · seed --essentials
 │                                 #   F10·E2: learning.ts (activeGatekeeperPolicy, record, importCsv, loadSandbox, calibrate, decide, revert)
 │                                 #   F11: learning.ts (track, untrack, salesPort, confirmReading, calibrateIfChanged, salesOverview, notice)
 ```
@@ -347,6 +352,9 @@ python3 packages/marketplaces/scripts/build-amazon-ads.py     # regenera las gra
 pnpm ops:readiness [AMAZON_NA TIKTOK_SHOP …]   # comprobación de arranque: muestra real de solo lectura por fuente (código 1 si alguna difiere)
 pnpm ops:readiness --record                # … y guarda en captures/<instante>/ una captura anonimizada por fuente (fuera de git)
 pnpm ops:readiness --replay=captures/<instante>   # repite la comprobación sobre una captura (mismas muestras, mismo instante)
+pnpm ops:preflight         # ¿puede este servidor funcionar de verdad? (BD, migraciones, Redis, acceso, LLM) + ruta al primer nicho real; código 1 si algo bloquea
+pnpm db:seed --essentials  # solo organigrama y criterios de Jarvis (por defecto con EVOLVIX_MODE=LIVE; --demo fuerza los datos de demostración)
+docker compose -f docker-compose.prod.yml up -d --build   # servidor completo (ver README «Puesta en marcha en un servidor»)
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
 npx tsx packages/connectors/scripts/build-launch-fixture.ts   # regenera los lanzamientos SANDBOX
@@ -621,7 +629,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
       21 integración Postgres/Redis · 11 web) + smoke E2E (12 conexiones; leer ventas → 2 filas con publicidad leída y 1 manual →
       confirmar con el TACoS precargado → contador 3 → 2).
 
-- [ ] **Fase 12 — Puesta en marcha LIVE** (en curso)
+- [ ] **Fase 12 — Puesta en marcha LIVE** (en curso: falta la Etapa 2 con capturas reales)
   - **Etapa 1 · Comprobación de arranque** (terminada 2026-12-08, confirmada por el CEO)
     - Con las claves de una fuente puestas, «Comprobar datos» (o «Comprobar arranque» para todas, o `pnpm ops:readiness`) le pide una
       **muestra real de solo lectura** y compara lo que llega con lo que lee el sistema. Resultado por fuente: **lista** (READY),
@@ -669,6 +677,28 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - **Falta (requiere al CEO)**: claves reales en el servidor, `EVOLVIX_MODE=LIVE`, `pnpm ops:readiness --record` y compartir la carpeta
       `captures/<instante>/` revisada. Con ella: corregir los mapeos que difieran, sustituir las grabaciones de demostración por las
       capturas y repetir hasta 9/9.
+  - **Etapa 3 · Listo para probar en un servidor** (terminada 2026-12-08, pendiente de confirmar por el CEO)
+    - **Acceso protegido**: contraseña compartida (`EVOLVIX_ACCESS_PASSWORD`, ≥ 12) y cookie de sesión firmada con HMAC-SHA256
+      (`EVOLVIX_SESSION_SECRET`, ≥ 32; 12 h; `httpOnly`, `SameSite=Lax`, `Secure` si la URL pública es HTTPS). El `middleware.ts` cubre
+      páginas, server actions y API (401 JSON); `/acceso` sin navegación ni datos; 5 intentos fallidos en 15 min por cliente; sin
+      redirecciones abiertas. Cambiar la contraseña o el secreto cierra todas las sesiones. **En LIVE sin ellas la web responde 503**;
+      en SANDBOX sin ellas queda abierta (local); valores demasiado cortos nunca la abren.
+    - **Comprobación del servidor** (`assessPreflight`, `pnpm ops:preflight`, sala `/puesta-en-marcha`): BD, migraciones pendientes o
+      fallidas (frente a las carpetas del código), pgvector, Redis (ping acotado), acceso, modelo y credenciales de Claude, Voyage, URL
+      HTTPS y lanzamientos de demostración en una BD LIVE. Bloquea o avisa según el modo; solo nombres de variables y longitudes.
+    - **Ruta hasta el primer nicho real** (`goLivePlan`, 9 pasos medidos en la BD): servidor → LIVE con SP-API US y Claude → datos
+      verificados en producción → nicho real con Xray → evaluación de 12 puntos → agentes o Jarvis → decisión del CEO → lanzamiento con
+      lecturas de ventas → primer resultado real. Cada paso dice qué falta y dónde hacerlo; un paso bloqueado no frena los siguientes.
+    - **Servidor**: `Dockerfile` (una imagen para web, worker y CLI; usuario sin privilegios; CA extra opcional como secreto de build) y
+      `docker-compose.prod.yml` (Postgres + pgvector, Redis con AOF, migraciones + seed esencial antes de arrancar, web en 127.0.0.1,
+      worker, `tools` para `ops:preflight` / `ops:readiness --record`, perfil `https` con Caddy y certificado automático).
+    - `pnpm db:seed` en LIVE solo carga organigrama y criterios de Jarvis: los lanzamientos de demostración contaminarían la calibración.
+    - Verificado con el stack de producción en LIVE sin claves de fuentes: migraciones y seed esencial, web y worker arriba, `/jarvis` redirige a
+      `/acceso`, API 401, contraseña incorrecta rechazada, las 15 salas cargan sin errores tras entrar, «Salir» cierra la sesión y
+      `ops:preflight` (servicio `tools`) bloquea solo por la falta de claves de Claude. Imagen Debian completa (OpenSSL para Prisma).
+    - **Error corregido**: Compose exigía `EVOLVIX_DOMAIN` aunque no se usara el perfil HTTPS.
+    - 463 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 57 ops ·
+      23 integración Postgres/Redis · 14 web) + smoke E2E (incluye «Puesta en marcha»).
 
 ## 10. Decisiones y deuda conocida
 
@@ -924,6 +954,12 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     `bodyIncludes`; un parámetro presente solo en algunas páginas queda como `null` en las demás (primera página frente a cursor).
   - En SP-API y los scrapers los nombres observados son los del objeto normalizado; la captura sí guarda la respuesta cruda, que es la que
     se usa para ajustar el mapeo.
+- **Acceso y servidor (F12·E3)**:
+  - Una contraseña compartida, no usuarios: el equipo es pequeño y las decisiones quedan como «CEO». Si hacen falta usuarios con
+    permisos, se sustituye `lib/session.ts` sin tocar el resto (el middleware es el único punto de control).
+  - El límite de intentos vive en memoria del proceso web (se reinicia con él); detrás de Caddy el cliente sale de `X-Forwarded-For`.
+  - La web escucha en 127.0.0.1 por defecto: se publica por Caddy (`--profile https`) u otro proxy con HTTPS.
+  - La imagen lleva el monorepo completo (los paquetes son fuentes TS y el worker corre con `tsx`): más grande, pero un único artefacto.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

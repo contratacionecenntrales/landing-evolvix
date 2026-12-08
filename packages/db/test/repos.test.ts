@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createLearningRuntime, createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createLearningRuntime, createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
 import { OPS_POLICY } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -541,6 +541,26 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(replayed.status).toBe("READY");
     expect(replayed.summary).toMatch(/^Captura anonimizada prueba/);
     expect(replayed.observedFields).toEqual(captured.observedFields);
+  }, 30_000);
+
+  it("F12: puesta en marcha (servidor migrado, LIVE sin contraseña bloquea, ruta al primer nicho real)", async () => {
+    const live = createGoLiveRuntime({ db: db!, env: { EVOLVIX_MODE: "LIVE", REDIS_URL: "redis://cfg", EVOLVIX_ACCESS_PASSWORD: "corta" }, pingRedis: async () => ({ reachable: true }) });
+    const pre = await live.preflight();
+    expect(pre.checks.find((c) => c.key === "migrations")).toMatchObject({ level: "OK" });
+    expect(pre.checks.find((c) => c.key === "pgvector")).toMatchObject({ level: "OK" });
+    expect(pre.checks.find((c) => c.key === "access")).toMatchObject({ level: "BLOCK" });
+    expect(JSON.stringify(pre)).not.toContain("corta");
+    const sandbox = createGoLiveRuntime({ db: db!, env: { EVOLVIX_MODE: "SANDBOX" } });
+    const plan = await sandbox.plan();
+    expect(plan.preflight.ok).toBe(true);
+    expect(plan.steps).toHaveLength(9);
+    // this suite's «Contenedores silicona» is a real-looking niche with an Xray and evaluations
+    expect(plan.steps.find((s) => s.key === "niche")!.state).toBe("DONE");
+    expect(plan.steps.find((s) => s.key === "evaluation")!.state).toBe("DONE");
+    expect(plan.steps.find((s) => s.key === "live")!.state).toBe("NEXT");
+    // without the migrations folder next to the code only failed migrations can be detected (no false block)
+    const behind = await createGoLiveRuntime({ db: db!, env: { EVOLVIX_MODE: "SANDBOX" }, migrationsDir: null }).preflight();
+    expect(behind.ok).toBe(true);
   }, 30_000);
 
   it("F10·E2: aprendizaje (lanzamientos reales, calibración con sombra sobre el pipeline, decisión del CEO, política en vigor)", async () => {

@@ -7,12 +7,13 @@
  * pnpm ops:connections [--probe]       — status of every external source (variable names only) and, with --probe, a read-only check of each.
  * pnpm ops:calibrate [resultados.csv | --sandbox] — learning loop: record launch results (optional) and calibrate the Gatekeeper policy (proposal only; the CEO decides in /aprendizaje).
  * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; recalibrates if results changed).
+ * pnpm ops:preflight                — F12: can this server run for real (database, migrations, Redis, access, LLM) and the route to the first real niche. Exit 1 if something blocks.
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createConnectionsRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime, type ReadinessRunOptions } from "@evolvix/db";
+import { createConnectionsRuntime, createGoLiveRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
@@ -190,8 +191,17 @@ try {
       for (const ch of c.proposal.changes) console.log(`    ${ch.path}: ${ch.from} → ${ch.to} · ${ch.reason}`);
       console.log("  Nada se aplica hasta que el CEO acepte en /aprendizaje.");
     } else console.log(`  ${c.proposalReason}`);
+  } else if (cmd === "preflight") {
+    const { preflight, steps, done, total } = await createGoLiveRuntime({ db: rt.db }).plan();
+    const icon = { OK: "✓", WARN: "!", BLOCK: "✗" } as const;
+    console.log(`Servidor · modo ${preflight.mode} · ${preflight.ok ? "listo" : `${preflight.blocking} bloqueo(s)`} · ${preflight.warnings} aviso(s)`);
+    for (const c of preflight.checks) console.log(`  ${icon[c.level]} ${c.label.padEnd(28)} ${c.detail}${c.fix ? `\n       → ${c.fix}` : ""}`);
+    const sIcon = { DONE: "✓", NEXT: "→", BLOCKED: "✗", PENDING: "·" } as const;
+    console.log(`\nRuta hasta el primer nicho real · ${done}/${total}`);
+    for (const [i, st] of steps.entries()) console.log(`  ${sIcon[st.state]} ${i + 1}. ${st.title.padEnd(42)} ${st.detail}${st.state !== "DONE" && st.action?.command ? ` (${st.action.command})` : ""}`);
+    if (!preflight.ok) process.exitCode = 1;
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate [--queue|--probe|--sandbox|--record|--replay=<carpeta>] [productId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight [--queue|--probe|--sandbox|--record|--replay=<carpeta>] [productId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

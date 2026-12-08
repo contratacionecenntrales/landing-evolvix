@@ -158,3 +158,18 @@ export function startAgentWorker(redisUrl: string, run: (runId: string) => Promi
 export function agentQueue(redisUrl: string, policy: OpsPolicy = OPS_POLICY): Queue {
   return new Queue(AGENTS_QUEUE, { connection: redisConnection(redisUrl), prefix: policy.queue.prefix });
 }
+
+/** Preflight: does Redis answer? A throwaway queue client pings it once (bounded), then closes. */
+export async function pingRedis(redisUrl: string, timeoutMs = 3000): Promise<{ reachable: boolean; error?: string }> {
+  const queue = new Queue(`${OPS_QUEUE}-preflight`, { connection: { ...redisConnection(redisUrl), maxRetriesPerRequest: 1, retryStrategy: () => null, connectTimeout: timeoutMs, lazyConnect: false } as ConnectionOptions });
+  queue.on("error", () => undefined);
+  try {
+    const client = await Promise.race([queue.client, new Promise<never>((_, rej) => setTimeout(() => rej(new Error("sin respuesta")), timeoutMs))]);
+    const pong = await Promise.race([(client as unknown as { ping(): Promise<string> }).ping(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error("sin respuesta")), timeoutMs))]);
+    return pong === "PONG" ? { reachable: true } : { reachable: false, error: `respuesta inesperada` };
+  } catch (e) {
+    return { reachable: false, error: e instanceof Error ? e.message.replace(/redis:\/\/[^\s]*/g, "redis://…") : "error" };
+  } finally {
+    await queue.close().catch(() => undefined);
+  }
+}

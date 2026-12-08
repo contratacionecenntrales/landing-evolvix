@@ -344,6 +344,15 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("confirmed: rows", await rowsBy("CONFIRMED"), "| awaiting TACoS", await rowsBy("READY"), "| learning badge", await badge());
   await page.getByTestId("launch-sales").screenshot({ path: OUT + "26-ventas-reales.png" });
 
+  // F12: puesta en marcha (ruta de 9 pasos y comprobación del servidor)
+  await page.goto(BASE + "/puesta-en-marcha");
+  const states = await page.locator('[data-testid="golive-step"]').evaluateAll((els) => els.map((e) => e.dataset.state));
+  if (states.length !== 9 || states[0] !== "DONE") throw new Error(`go-live route: ${states.join(",")}`);
+  const blocks = await page.locator('[data-testid="preflight-check"][data-level="BLOCK"]').count();
+  if (blocks) throw new Error(`preflight blocks: ${blocks}`);
+  console.log("puesta en marcha:", states.join(","));
+  await page.screenshot({ path: OUT + "27-puesta-en-marcha.png", fullPage: true });
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

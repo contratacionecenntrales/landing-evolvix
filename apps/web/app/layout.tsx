@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Bell, Bot, Cable, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap } from "lucide-react";
+import { cookies } from "next/headers";
+import { Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap } from "lucide-react";
 import { alertCounts } from "@/lib/ops";
 import { learningNotice } from "@/lib/learning";
+import { accessConfig, SESSION_COOKIE, verifySession } from "@/lib/session";
+import { logoutAction } from "./acceso/actions";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,6 +26,7 @@ const NAV = [
   { href: "/agentes", label: "Agentes", Icon: Bot },
   { href: "/alertas", label: "Alertas", Icon: Bell },
   { href: "/operaciones", label: "Operaciones", Icon: Workflow },
+  { href: "/puesta-en-marcha", label: "Puesta en marcha", Icon: Rocket },
   { href: "/conexiones", label: "Conexiones", Icon: Cable },
   { href: "/aprendizaje", label: "Aprendizaje", Icon: GraduationCap },
 ];
@@ -30,6 +34,15 @@ const NAV = [
 export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const access = accessConfig(process.env);
+  // Signed out (only the sign-in page reaches here): no navigation and no data at all.
+  if (access.enabled && !(await verifySession((await cookies()).get(SESSION_COOKIE)?.value, process.env, Date.now()))) {
+    return (
+      <html lang="es">
+        <body className="min-h-screen"><main className="p-6">{children}</main></body>
+      </html>
+    );
+  }
   const [counts, learning] = await Promise.all([alertCounts(), learningNotice()]);
   const learningPending = (learning?.pendingCalibration ? 1 : 0) + (learning?.awaitingTacos.length ?? 0);
   const mode = process.env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX";
@@ -68,6 +81,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                 </Link>
               ))}
             </nav>
+            {access.enabled ? (
+              <form action={logoutAction} className="mt-6">
+                <button type="submit" data-testid="logout" className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-2 hover:bg-surface-2">
+                  <LogOut aria-hidden className="size-4" />Salir
+                </button>
+              </form>
+            ) : null}
           </aside>
           <main className="min-w-0 flex-1 p-6 md:p-8">{children}</main>
         </div>

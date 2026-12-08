@@ -247,6 +247,39 @@ Para ajustar el sistema a tu formato real sin compartir nada sensible, ejecuta `
 privados escalados). Si quedara cualquier clave en el resultado, no se escribe nada. `pnpm ops:readiness --replay=captures/<instante>`
 repite la comprobación sobre esa captura.
 
+## Puesta en marcha en un servidor (Fase 12)
+
+Necesitas un servidor Linux con Docker (2 vCPU y 4 GB bastan para empezar) y, para HTTPS, un dominio apuntando a él.
+
+1. **Variables (en el servidor, nunca en git ni en el chat).**
+   - `cp .env.production.example .env.production` y rellena: `EVOLVIX_MODE=LIVE`, la contraseña de acceso
+     (`EVOLVIX_ACCESS_PASSWORD`, ≥ 12 caracteres), el secreto de sesión (`EVOLVIX_SESSION_SECRET`, `openssl rand -base64 48`),
+     `EVOLVIX_PUBLIC_URL`, Claude (`ANTHROPIC_API_KEY`, `EVOLVIX_LLM_MODEL`) y las claves de las fuentes que actives.
+   - En un archivo `.env` junto a `docker-compose.prod.yml`: `POSTGRES_PASSWORD` (la misma que en `DATABASE_URL`) y
+     `EVOLVIX_DOMAIN`.
+2. **Arranque.** `docker compose -f docker-compose.prod.yml --profile https up -d --build`.
+   Construye la imagen, aplica las migraciones, carga solo lo esencial (organigrama y criterios de Jarvis, sin datos de demostración)
+   y arranca la web, el worker y Caddy con certificado automático.
+3. **Comprueba el servidor.** `docker compose -f docker-compose.prod.yml run --rm tools pnpm ops:preflight`, o la sala
+   **Puesta en marcha**. Sin contraseña en LIVE la web responde «Acceso sin configurar» y no muestra nada.
+4. **Sigue la ruta de la sala Puesta en marcha.** Son 9 pasos y cada uno se marca solo cuando ocurre:
+   - claves básicas;
+   - «Comprobar arranque» en **Conexiones**;
+   - primer nicho real con su Xray;
+   - evaluación de 12 puntos;
+   - agentes o Jarvis;
+   - tu decisión;
+   - lanzamiento en seguimiento;
+   - primer resultado real.
+5. **Si alguna fuente sale «difiere»:**
+   1. Ejecuta `mkdir -p captures && sudo chown 1000:1000 captures`.
+   2. Ejecuta `docker compose -f docker-compose.prod.yml run --rm tools pnpm ops:readiness --record`.
+   3. Revisa la carpeta `captures/<instante>/` y compártela para ajustar el mapeo.
+
+Para probarlo en SANDBOX en el mismo servidor, pon `EVOLVIX_MODE=SANDBOX` y ejecuta
+`docker compose -f docker-compose.prod.yml run --rm tools pnpm db:seed --demo`.
+Sirve como demostración, pero no la uses después para LIVE: los lanzamientos de demostración se mezclarían en la calibración.
+
 ## Uso del Gatekeeper como librería
 
 ```ts

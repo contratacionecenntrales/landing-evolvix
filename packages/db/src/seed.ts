@@ -5,6 +5,10 @@
  * (agent inputs), Evolvix's risk criteria in Jarvis's memory and — Phase 5 — the marketplace ids of the
  * SANDBOX listings plus two recorded marketplace syncs (05-12 baseline, then today) and a briefing,
  * so the Alerts screen starts with real alert history. Skips anything already seeded.
+ *
+ * F12 · `--essentials` (the default with EVOLVIX_MODE=LIVE; `--demo` forces the demo data) loads only what a real
+ * installation needs: the org chart and Evolvix's risk criteria in Jarvis's memory. Demo launches in a real database
+ * would be mixed into the calibration, so a LIVE server never gets them by accident.
  */
 import { parseHelium10, readSandboxFixture, readSandboxLaunchFixtures, type Helium10Report } from "@evolvix/connectors";
 import { SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
@@ -27,6 +31,17 @@ async function main() {
   const db = getPrisma();
   const repos = createRepos(db);
   const evaluatedAt = new Date();
+  const essentials = process.argv.includes("--essentials") || (process.env.EVOLVIX_MODE === "LIVE" && !process.argv.includes("--demo"));
+  if (essentials) {
+    const memory = new JarvisMemory(createEmbedder(process.env), repos.memory);
+    let added = 0;
+    for (const m of policyMemories(DEFAULT_POLICY, evaluatedAt)) if ((await memory.remember(m)).created) added++;
+    console.log(`+ ${added} criterios de riesgo en la memoria de Jarvis (${memory.embedder.model})`);
+    console.log(`+ Organigrama: ${await repos.swarm.syncHierarchy()} agentes en 3 niveles`);
+    console.log("Instalación real: sin datos de demostración (pnpm db:seed --demo para cargarlos en una base de datos de pruebas).");
+    await db.$disconnect();
+    return;
+  }
 
   let project = await db.researchProject.findFirst({ where: { name: NICHE } });
   if (project) {
