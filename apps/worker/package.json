@@ -17,7 +17,8 @@
     "calibrate": "tsx src/cli.ts calibrate",
     "sales": "tsx src/cli.ts sales",
     "preflight": "tsx src/cli.ts preflight",
-    "improve": "tsx src/cli.ts improve"
+    "improve": "tsx src/cli.ts improve",
+    "autopilot": "tsx src/cli.ts autopilot"
   },
   "dependencies": {
     "@evolvix/connectors": "workspace:*",

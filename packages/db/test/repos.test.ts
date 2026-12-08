@@ -4,8 +4,8 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
-import { OPS_POLICY } from "@evolvix/ops";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
+import { AUTOPILOT_POLICY, OPS_POLICY } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
 import { NECK_FAN, SANDBOX_CANDIDATES } from "@evolvix/gatekeeper";
@@ -494,7 +494,9 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     const all = await rt.probeAll("cli");
     expect(all.find((x) => x.key === "WALMART")).toMatchObject({ ok: null });
 
-    // a swarm source that broke its data contract shows up in the room
+    // a swarm source that broke its data contract shows up in the room (leftovers of earlier runs removed first:
+    // the room lists the latest 20 and they all share this instant)
+    await db!.swarmMission.deleteMany({ where: { query: "test", niche: "test", policyVersion: "p" } });
     const mission = await db!.swarmMission.create({ data: { query: "test", niche: "test", keywords: ["pet brush"], markets: ["US"], plan: {}, policyVersion: "p", status: "PARTIAL", createdAt: new Date("2020-01-01T00:00:00Z") } });
     await db!.swarmTask.create({ data: { missionId: mission.id, agentKey: "SCOUT_TIKTOK", level: 1, status: "FAILED", message: "Contrato de datos incumplido · TikTok Shop (scraper): «precio» solo en 0/12 items", finishedAt: at } });
 
@@ -507,6 +509,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(o.violations.some((v) => v.missionId === mission.id && v.agentKey === "SCOUT_TIKTOK")).toBe(true);
     const stored = await db!.connectionCheck.findMany({ where: { checkedAt: at } });
     expect(JSON.stringify(stored)).not.toMatch(/secret-xyz|refresh-xyz/);
+    await db!.swarmMission.delete({ where: { id: mission.id } });
   });
 
   it("F12: comprobación de arranque (muestra real de cada fuente, persistida sin valores, Helium 10 de nichos reales)", async () => {
@@ -716,4 +719,65 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       await db!.improvementFinding.deleteMany({ where: { key: "agent-failures:MEDIA_BUYER" } });
     }
   }, 30_000);
+
+  it("F15 · piloto automático: pausa, ciclo completo (misión, re-evaluación, revisión de Jarvis con los agentes), informe y bandeja del CEO", async () => {
+    // far ahead: every evaluation is old; only one action of each kind, so the shared test database stays bounded
+    const at = new Date("2030-05-06T08:00:00.000Z"); // 10:00 in Madrid (before the F14 window of 2031) → the daily report goes out
+    const env = { EVOLVIX_MODE: "SANDBOX", EVOLVIX_SANDBOX_LATENCY: "off" };
+    const swarm = createSwarmRuntime({ db: db!, env, clock: () => at, runner: "cli" });
+    const policy = { ...AUTOPILOT_POLICY, maxReevaluationsPerCycle: 1, maxReviewsPerCycle: 1 };
+    const rt = createAutopilotRuntime({ db: db!, env, clock: () => at, runner: "cli", swarm, policy });
+    await db!.autopilotCycle.deleteMany({});
+    await db!.autopilotSetting.deleteMany({});
+    try {
+      await rt.configure({ paused: true });
+      const skipped = await rt.cycle("test");
+      expect(skipped).toMatchObject({ status: "SKIPPED", cycleId: null });
+      expect(await db!.autopilotCycle.count()).toBe(0);
+      expect((await rt.overview()).tasks.find((t) => t.key === "autopilot")).toMatchObject({ paused: true });
+      await rt.configure({ paused: false });
+
+      const r = await rt.cycle("test");
+      expect(r.plan.actions.map((a) => a.kind)).toEqual(["MISSION", "REEVALUATE", "REVIEW"]);
+      expect(r.results.every((x) => x.status === "SUCCEEDED")).toBe(true);
+      const row = await db!.autopilotCycle.findUniqueOrThrow({ where: { id: r.cycleId! } });
+      expect(row).toMatchObject({ status: "SUCCEEDED", missions: 1, reevaluations: 1, reviews: 1, failed: 0, reportDate: "2030-05-06" });
+
+      // the mission ran the swarm on the first theme
+      const mission = await db!.swarmMission.findUniqueOrThrow({ where: { id: r.results[0]!.missionId! } });
+      expect(mission).toMatchObject({ query: AUTOPILOT_POLICY.defaultThemes[0], status: "SUCCEEDED" });
+
+      // the re-evaluation is a new auditable evaluation that does not move the product
+      const re = r.plan.actions[1]!;
+      const ev = await db!.gatekeeperEvaluation.findUniqueOrThrow({ where: { id: r.results[1]!.evaluationId! }, include: { product: true } });
+      expect(ev.triggeredBy).toBe(`autopilot:${r.cycleId}`);
+      expect(ev.evaluatedAt.toISOString()).toBe(at.toISOString());
+      expect(re.kind === "REEVALUATE" && ev.productId === re.productId).toBe(true);
+      expect(AUTOPILOT_POLICY.activeStages).toContain(ev.product.stage);
+
+      // Jarvis reviewed one product with the six agents and left a proposal: nothing decided, the CEO's inbox has it
+      const turn = await db!.agentRun.findUniqueOrThrow({ where: { id: r.results[2]!.runId! }, include: { children: true } });
+      expect(turn.agent).toBe("JARVIS");
+      expect(turn.children.map((c) => c.agent).sort()).toEqual(["CFO", "COMPLIANCE", "HUNTER", "LISTING", "MEDIA_BUYER", "SOURCING"]);
+      const reviewed = r.plan.actions[2]!;
+      expect(r.results[2]!.proposal).toMatch(/APPROVE|REJECT|HOLD/);
+      const inbox = await rt.inbox();
+      expect(reviewed.kind === "REVIEW" && inbox.some((i) => i.key === `product:${reviewed.evaluationId}`)).toBe(true);
+      expect(await db!.decision.count({ where: { evaluationId: reviewed.kind === "REVIEW" ? reviewed.evaluationId : "" } })).toBe(0);
+      expect(r.report!.lines[0]).toMatch(/1 misión/);
+
+      // the next cycle: no second mission within 24 h, no second report the same day; the reviewed product is not reviewed again
+      const again = await rt.cycle("test");
+      expect(again.plan.actions.some((a) => a.kind === "MISSION")).toBe(false);
+      expect(again.plan.dailyReport).toBe(false);
+      expect(again.plan.actions.some((a) => a.kind === "REVIEW" && reviewed.kind === "REVIEW" && a.evaluationId === reviewed.evaluationId)).toBe(false);
+      const ov = await rt.overview();
+      expect(ov.cycles).toHaveLength(2);
+      expect(ov.report).toMatchObject({ date: "2030-05-06" });
+      expect(ov.tasks.map((t) => t.key)).toContain("code-agent");
+    } finally {
+      await db!.autopilotCycle.deleteMany({});
+      await db!.autopilotSetting.deleteMany({});
+    }
+  }, 120_000);
 });

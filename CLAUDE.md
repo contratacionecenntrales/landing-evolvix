@@ -17,6 +17,9 @@ Helium 10 y APIs/scraping de mercado.
 
 La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo real (SSE). Ver §11.
 
+**F15 · Piloto automático:** la empresa investiga, evalúa, analiza y propone sola cada hora; lo que cuesta dinero o es
+irreversible (aprobar producto, pedir inventario, publicar listing, cambiar la política) espera en la **bandeja del CEO**.
+
 ## 2. Reglas de ejecución (obligatorias)
 
 1. **Desarrollo por fases estrictas (5).** Terminar una fase → compila (`pnpm typecheck`),
@@ -64,6 +67,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Puesta en marcha (F12·E3) | `@evolvix/ops` `assessPreflight` + `goLivePlan` (puros, política `evolvix-golive-2026.12`) · `@evolvix/db` `createGoLiveRuntime` (BD, migraciones, pgvector, Redis, acceso, LLM, datos de demostración; ruta de 9 pasos hasta el primer nicho real) · acceso por contraseña (`middleware.ts` + `lib/session.ts`: cookie HMAC-SHA256 de 12 h, obligatorio en LIVE) · sala `/puesta-en-marcha` · `pnpm ops:preflight` · `Dockerfile` + `docker-compose.prod.yml` (Postgres, Redis, migraciones, web, worker, herramientas y HTTPS con Caddy) · `pnpm db:seed --essentials` (por defecto en LIVE) |
 | Multimercado (F13 ✅) | formulario del nicho con «Otros mercados» (`lib/candidate-form.ts`: campos `m_<MP>_*`, arancel heredado solo dentro de la misma aduana) → un `CandidateInput` con todos los mercados; M11 y la economía por mercado sin cambios en el motor |
 | Mejora continua (F14 ✅) | `@evolvix/ops` `auditImprovements` + `reconcileImprovements` (puros, política `evolvix-improve-2026.12`: agentes y scouts que fallan, contratos de datos, formatos reales que difieren, sesgo de previsión, decisiones esperando, alertas repetidas, trabajos que fallan, datos que faltan, evaluaciones antiguas) · `@evolvix/db` `createImprovementRuntime` · `ImprovementFinding`, `ImprovementRun` · el worker audita cada 15 min · sala `/mejora-continua` · `pnpm ops:improve [--json]` · agente de código cada 6 h (`docs/mejora-continua.md`): una mejora por pasada en una rama, nunca fusiona |
+| Piloto automático (F15 ✅) | `@evolvix/ops` `planAutopilotCycle` + `ceoInbox` + `autopilotReport` + `automationCatalog` (puros, política `evolvix-autopilot-2026.12`) · `@evolvix/db` `createAutopilotRuntime` (misión del enjambre en rotación, re-evaluación, turno de Jarvis con los 6 agentes) · `AutopilotSetting`, `AutopilotCycle` · el worker corre un ciclo cada 60 min · sala `/configuracion` (interruptor, temas, bandeja del CEO, tareas automáticas, 12 conexiones) · `pnpm ops:autopilot [--plan\|--pause\|--resume]` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -88,6 +92,7 @@ evolvix/
 │       │   │                     #   F6: /sala-de-juntas · /radar · /sourcing (Pantalla 3) · /laboratorio (Pantalla 5)
 │       │   │                     #   F10: /conexiones · /aprendizaje (resultados reales, propuesta, decisión del CEO)
 │       │   │                     #   F14: /mejora-continua (lista priorizada, aceptar/descartar, auditar ahora)
+│       │   │                     #   F15: /configuracion (piloto automático, temas, bandeja del CEO, tareas automáticas, 12 conexiones)
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
@@ -151,6 +156,7 @@ evolvix/
 │   │   ├── src/readiness.ts  #   F12: comprobación de arranque (muestra real por fuente frente al formato esperado; evaluadores puros)
 │   │   ├── src/golive.ts         #   F12·E3: assessPreflight (servidor) + goLivePlan (ruta al primer nicho real), puros
 │   │   ├── src/improvement.ts    #   F14: auditImprovements + reconcileImprovements (mejora continua), puros
+│   │   ├── src/autopilot.ts      #   F15: planAutopilotCycle, ceoInbox, autopilotReport, automationCatalog (puros)
 │   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
 │   │   └── src/store.ts          #   OpsStore (puerto) · memory-store.ts (tests)
@@ -215,7 +221,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -224,6 +230,7 @@ evolvix/
 │                                 #   F12: connections-runtime.ts (readiness, checkReadiness, checkAllReadiness; muestras del pipeline)
 │                                 #   F12·E3: golive-runtime.ts (preflight, plan) · seed --essentials
 │                                 #   F14: improvement-runtime.ts (facts, audit, overview, decide, notice)
+│                                 #   F15: autopilot-runtime.ts (facts, cycle, configure, overview, inbox, dailyReport, notice)
 │                                 #   F10·E2: learning.ts (activeGatekeeperPolicy, record, importCsv, loadSandbox, calibrate, decide, revert)
 │                                 #   F11: learning.ts (track, untrack, salesPort, confirmReading, calibrateIfChanged, salesOverview, notice)
 ```
@@ -328,6 +335,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - **F14** `ImprovementFinding` (mejora del backlog, una por clave: regla, área, tipo CODE/DATA/POLICY/DECISION, gravedad, prioridad 0-100,
   propuesta, responsable, evidencia; OPEN/ACCEPTED/DISMISSED/RESOLVED, ocurrencias, nota del CEO) · `ImprovementRun` (cada auditoría: origen,
   modo, cifras nuevas/reabiertas/resueltas, error)
+- **F15** `AutopilotSetting` (una fila `autopilot`: interruptor, temas de investigación, nota) · `AutopilotCycle` (cada ciclo: plan puro,
+  resultado por acción con ids de misión/evaluación/turno de Jarvis, cifras, informe diario con su fecha local)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -367,6 +376,7 @@ pnpm db:seed --essentials  # solo organigrama y criterios de Jarvis (por defecto
 docker compose -f docker-compose.prod.yml up -d --build   # servidor completo (ver README «Puesta en marcha en un servidor»)
 bash deploy/hostalia/instalar.sh --dominio <dominio> [--modo SANDBOX]   # VPS de Hostalia: todo en un comando (como root, en el repo clonado)
 bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → reconstruir → migrar → preflight
+pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis), solo el plan y la bandeja del CEO, o el interruptor
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
@@ -747,6 +757,29 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 474 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 64 ops ·
     23 integración Postgres/Redis · 18 web) + smoke E2E (auditar → 5 mejoras sobre los datos de demostración → aceptar una).
 
+- [x] **Fase 15 — Empresa en piloto automático** (terminada 2026-12-08, pendiente de confirmación del CEO)
+  - **Nivel «todo solo, dinero tú»**: investiga, evalúa, analiza y propone sin intervención; lo que cuesta dinero o es irreversible va a la
+    bandeja del CEO. **Jarvis nunca decide.**
+  - **Ciclo** (`planAutopilotCycle`, puro, política `evolvix-autopilot-2026.12`; el worker lo corre cada 60 min y al arrancar):
+    - **Scouts**: una misión del enjambre cada 24 h sobre el siguiente tema de la rotación (temas editables en Configuración; en SANDBOX solo
+      responden los nichos grabados) si no hay otra en curso;
+    - **Gatekeeper**: re-evalúa los productos activos (DISCOVERED/SCREENING/REVIEW) cuya evaluación tiene más de 7 días, con el input guardado,
+      la fecha de hoy y la política en vigor (`triggeredBy: autopilot:<ciclo>`, sin mover etapa; máx. 10 por ciclo);
+    - **Jarvis + 6 agentes**: un turno enfocado en la evaluación (`reviewMessage` nombra los 6 departamentos: test de enrutado) para los PASS/REVIEW
+      sin propuesta ni decisión, por puntuación; máx. 2 por ciclo y 8 al día (uso de Claude en LIVE). Un producto re-evaluado espera al ciclo siguiente.
+    - Un ciclo no se solapa con otro; en pausa no se registra nada.
+  - **Bandeja del CEO** (`ceoInbox`, puro): aprobar producto (propuesta de Jarvis sin decisión), pedir inventario y publicar (aprobado sin lanzamiento),
+    cambiar la política (calibración pendiente), validar oportunidad del enjambre (VALIDATE sin decisión; pide datos reales) y confirmar resultado
+    (TACoS). Cada una con por qué solo la decide el CEO y su enlace; contador en «Configuración» de la navegación.
+  - **Informe diario** (`autopilotReport`): el primer ciclo desde las 07:00 Madrid de cada día (webhook en LIVE, siempre en la sala).
+  - **Sala `/configuracion`**: interruptor (la pausa solo detiene el piloto automático; sincronización, briefing y auditor siguen), «Ejecutar un ciclo
+    ahora», próximo ciclo con sus motivos, temas, informe, bandeja, **todas las tareas automáticas** (`automationCatalog`: cuándo, dónde, qué hacen,
+    qué gastan, última vez) y las **12 conexiones** con los nombres de sus variables.
+  - **Error corregido** en un test: F10 creaba en cada ejecución una tarea «Contrato de datos» con la misma fecha y nunca la borraba; con más de 20 en la
+    BD de tests compartida la suya quedaba fuera de la lista. Ahora limpia lo que crea.
+  - 486 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 74 ops ·
+    24 integración Postgres/Redis · 19 web) + smoke E2E (12 fuentes, 9 tareas, pausar/reanudar, ciclo desde la sala → misión + 2 revisiones, bandeja).
+
 ## 10. Decisiones y deuda conocida
 
 - **Tarifas de referencia:** la tabla FBA US y los defaults de referral (TikTok 8 % US / 9 % EU,
@@ -1024,6 +1057,15 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     permisos de su sesión bloquearon el commit y el arreglo se aplicó en la rama principal (los puntos con grupos completos de 3 = miles).
   - Un campo de formulario llamado `action` o `id` tapa propiedades del `<form>` en el navegador: en las salas, los botones con varias
     decisiones usan `formAction` con la decisión ligada (`action.bind(null, …)`).
+- **Piloto automático (F15)**:
+  - **Propone, nunca decide**: no aprueba, no pide inventario, no publica y no cambia la política; tampoco mueve etapas (las re-evaluaciones usan
+    `keepStage`). La regla de propuesta de Jarvis es la de siempre; el CEO decide en el Command Center, Aprendizaje o el Kanban.
+  - Una oportunidad del enjambre **no** se evalúa sola: la validación de 12 puntos exige datos que no se inventan (Xray, flete, aranceles).
+  - Coste en LIVE: misiones (créditos de scrapers) y revisiones (Claude) tienen topes de política; la pausa los corta en el acto.
+  - Sin Redis (`runner: web`) la misión del ciclo corre desacoplada en el proceso web y las revisiones dentro de la petición «Ejecutar un ciclo ahora».
+  - Las revisiones corren los 6 agentes en el proceso del ciclo (no por la cola `agents`): el turno espera sus informes como en el chat sin Redis.
+  - El agente de código (tarea programada de Claude Code, `11 */6 * * *` UTC) se lista en Configuración desde `CODE_AGENT_CRON`; su estado real se ve en
+    sus ramas `claude/mejora-continua-*`.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

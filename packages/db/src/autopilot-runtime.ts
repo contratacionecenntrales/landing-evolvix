@@ -1,0 +1,280 @@
+/**
+ * F15 · Empresa en piloto automático over the database.
+ *
+ * One cycle: gather the facts → `planAutopilotCycle` (pure) → run each action → record everything in AutopilotCycle:
+ * - MISSION: a swarm mission on the next theme (the same engine as the War Room: queue or this process);
+ * - REEVALUATE: the Gatekeeper on the stored input with today's date and the policy in force (never moves the stage);
+ * - REVIEW: a Jarvis turn focused on the evaluation with the six agents → a proposal for the CEO (Jarvis never decides).
+ * The daily report and the CEO inbox (money and irreversible decisions) are read from the same tables.
+ */
+import { monotonicClock } from "@evolvix/agents";
+import { evaluateCandidate, type CandidateInput } from "@evolvix/gatekeeper";
+import { createEmbedder, createJarvisLlms, JarvisCore, JarvisMemory } from "@evolvix/jarvis";
+import type { JarvisReview } from "@evolvix/intelligence";
+import {
+  AUTOPILOT_POLICY, autopilotReport, automationCatalog, ceoInbox, createNotifier, IMPROVEMENT_POLICY, OPS_POLICY, planAutopilotCycle,
+  type AutopilotAction, type AutopilotFacts, type AutopilotPlan, type AutopilotPolicy, type InboxFacts, type Notifier,
+} from "@evolvix/ops";
+import type { Prisma, PrismaClient } from "@prisma/client";
+import { AgentRunsRepo } from "./agent-runs.js";
+import { getPrisma } from "./client.js";
+import { DatasetsRepo } from "./datasets.js";
+import { EvaluationsRepo } from "./evaluations.js";
+import { ImportsRepo } from "./imports.js";
+import { JarvisDataRepo } from "./jarvis-data.js";
+import { activeGatekeeperPolicy } from "./learning.js";
+import { MemoryRepo } from "./memory.js";
+import { createSwarmRuntime, type SwarmRuntime } from "./swarm-runtime.js";
+
+type Env = Record<string, string | undefined>;
+const SETTING_ID = "autopilot";
+/** A RUNNING cycle older than this lost its process (it no longer blocks the next one). */
+const LOST_CYCLE_MS = 3 * 3_600_000;
+/** A swarm mission still QUEUED/RUNNING after this long is not "in flight" any more (the sweep of missions is the swarm's). */
+const LOST_MISSION_MS = 6 * 3_600_000;
+/** Scheduled task of the code agent (Claude Code, F14): documented in docs/mejora-continua.md. */
+export const CODE_AGENT_CRON = "11 */6 * * *";
+
+export interface ActionResult {
+  kind: AutopilotAction["kind"];
+  target: string;
+  status: "SUCCEEDED" | "FAILED";
+  detail: string;
+  missionId?: string;
+  evaluationId?: string;
+  runId?: string;
+  proposal?: string | null;
+  error?: string;
+}
+
+export interface AutopilotCycleResult {
+  cycleId: string | null;
+  status: "SUCCEEDED" | "PARTIAL" | "FAILED" | "SKIPPED";
+  plan: AutopilotPlan;
+  results: ActionResult[];
+  report: ReturnType<typeof autopilotReport> | null;
+}
+
+const shortError = (e: unknown) => (e instanceof Error ? e.message : String(e)).split("\n")[0]!
+  .replace(/postgres(ql)?:\/\/\S+/g, "postgresql://…").replace(/(token|key|secret)=\S+/gi, "$1=…").slice(0, 200);
+
+export function createAutopilotRuntime(opts: {
+  db?: PrismaClient; env?: Env; clock?: () => Date; notifier?: Notifier; runner?: "web" | "worker" | "cli";
+  swarm?: SwarmRuntime; policy?: AutopilotPolicy;
+} = {}) {
+  const db = opts.db ?? getPrisma();
+  const env = opts.env ?? process.env;
+  const clock = opts.clock ?? (() => new Date());
+  const runner = opts.runner ?? "worker";
+  const notifier = opts.notifier ?? createNotifier(env);
+  const policy = opts.policy ?? AUTOPILOT_POLICY;
+  const mode: "LIVE" | "SANDBOX" = env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX";
+  const swarm = opts.swarm ?? createSwarmRuntime({ db, env, clock, runner });
+  const imports = new ImportsRepo(db);
+  const datasets = new DatasetsRepo(db);
+  const agentRuns = new AgentRunsRepo(db);
+  const evaluations = new EvaluationsRepo(db);
+
+  async function setting() {
+    const s = await db.autopilotSetting.findUnique({ where: { id: SETTING_ID } });
+    return { paused: s?.paused ?? false, themes: s?.themes.length ? s.themes : [...policy.defaultThemes], customThemes: Boolean(s?.themes.length), note: s?.note ?? null, changedAt: s?.changedAt ?? null };
+  }
+
+  async function facts(now: Date): Promise<AutopilotFacts> {
+    const s = await setting();
+    const day = new Date(now.getTime() - 86_400_000);
+    const [running, missionAgg, lastMission, inFlight, reviewsAgg, lastReport, products, proposals] = await Promise.all([
+      db.autopilotCycle.count({ where: { status: "RUNNING", startedAt: { gte: new Date(now.getTime() - LOST_CYCLE_MS) } } }),
+      db.autopilotCycle.aggregate({ _sum: { missions: true } }),
+      db.autopilotCycle.findFirst({ where: { missions: { gt: 0 } }, orderBy: { startedAt: "desc" }, select: { startedAt: true } }),
+      db.swarmMission.count({ where: { status: { in: ["QUEUED", "RUNNING"] }, createdAt: { gte: new Date(now.getTime() - LOST_MISSION_MS) } } }),
+      db.autopilotCycle.aggregate({ _sum: { reviews: true }, where: { startedAt: { gte: day } } }),
+      db.autopilotCycle.findFirst({ where: { reportDate: { not: null } }, orderBy: { startedAt: "desc" }, select: { reportDate: true } }),
+      db.product.findMany({
+        where: { stage: { in: [...policy.activeStages] as never } },
+        select: {
+          id: true, name: true, stage: true,
+          evaluations: { orderBy: { evaluatedAt: "desc" }, take: 1, select: { id: true, verdict: true, totalScore: true, evaluatedAt: true, input: true } },
+        },
+        orderBy: { name: "asc" },
+      }),
+      agentRuns.latestProposals(),
+    ]);
+    const evalIds = products.flatMap((p) => p.evaluations.map((e) => e.id));
+    const decided = new Set((evalIds.length ? await db.decision.findMany({ where: { evaluationId: { in: evalIds } }, select: { evaluationId: true } }) : []).map((d) => d.evaluationId));
+    return {
+      now: now.toISOString(), mode, paused: s.paused, themes: s.themes, cycleRunning: running > 0,
+      autopilotMissions: missionAgg._sum.missions ?? 0, lastMissionAt: lastMission?.startedAt.toISOString() ?? null,
+      missionInFlight: inFlight > 0, reviewsLast24h: reviewsAgg._sum.reviews ?? 0, lastReportDate: lastReport?.reportDate ?? null,
+      products: products.map((p) => {
+        const e = p.evaluations[0];
+        return {
+          productId: p.id, name: p.name, stage: p.stage, evaluationId: e?.id ?? null, verdict: e?.verdict ?? null,
+          totalScore: e ? Number(e.totalScore) : null, evaluatedAt: e?.evaluatedAt.toISOString() ?? null,
+          reEvaluable: Boolean(e?.input && typeof e.input === "object"), proposed: e ? proposals.has(e.id) : false, decided: e ? decided.has(e.id) : false,
+        };
+      }),
+    };
+  }
+
+  /** Jarvis bound to the database, with its six agents in this process (the turn waits for them). */
+  async function jarvis() {
+    const { jarvis: llm, agents } = createJarvisLlms(env); // throws in LIVE without model or credentials
+    const gatekeeper = (await activeGatekeeperPolicy(db)).policy;
+    return new JarvisCore({
+      llm, agentLlm: agents, store: agentRuns, data: new JarvisDataRepo(db, imports, datasets),
+      memory: new JarvisMemory(createEmbedder(env), new MemoryRepo(db)), clock: monotonicClock(clock), missions: null, agentDispatch: null, gatekeeper,
+    });
+  }
+
+  async function execute(a: AutopilotAction, cycleId: string, i: number, core: () => Promise<JarvisCore>): Promise<ActionResult> {
+    try {
+      if (a.kind === "MISSION") {
+        const { missionId, mode: m } = await swarm.launch(a.query);
+        if (m === "created") await swarm.run(missionId); // CLI: run and wait
+        return { kind: a.kind, target: a.query, status: "SUCCEEDED", missionId, detail: m === "queued" ? "Misión en la cola del enjambre." : "Misión desplegada." };
+      }
+      if (a.kind === "REEVALUATE") {
+        const prev = await db.gatekeeperEvaluation.findUnique({ where: { id: a.evaluationId }, select: { input: true, productId: true } });
+        if (!prev?.input) throw new Error("La evaluación no guarda su input.");
+        const gatekeeper = (await activeGatekeeperPolicy(db)).policy;
+        const input = prev.input as unknown as CandidateInput;
+        const result = evaluateCandidate(input, { evaluatedAt: clock(), policy: gatekeeper });
+        const saved = await evaluations.save({ input, result, productId: prev.productId, triggeredBy: `autopilot:${cycleId}`, keepStage: true });
+        return { kind: a.kind, target: a.name, status: "SUCCEEDED", evaluationId: saved.id, detail: `${result.verdict} ${result.totalScore.toFixed(1)}/100 (${gatekeeper.version}).` };
+      }
+      const r = await (await core()).ask({ message: policy.reviewMessage, conversationId: `conv_autopilot-${cycleId}-${i}`, focusEvaluationId: a.evaluationId });
+      const p = r.proposals.find((x) => x.evaluationId === a.evaluationId) ?? r.proposals[0] ?? null;
+      if (r.status !== "SUCCEEDED") throw Object.assign(new Error(r.error ?? "El turno de Jarvis falló."), { runId: r.runId });
+      return {
+        kind: a.kind, target: a.name, status: "SUCCEEDED", runId: r.runId, proposal: p?.type ?? null,
+        detail: `${r.delegated.length} agente(s) · ${p ? `propuesta ${p.type}` : "sin propuesta"}.`,
+      };
+    } catch (e) {
+      const target = a.kind === "MISSION" ? a.query : a.name;
+      return { kind: a.kind, target, status: "FAILED", detail: "Falló.", error: shortError(e), ...((e as { runId?: string }).runId ? { runId: (e as { runId: string }).runId } : {}) };
+    }
+  }
+
+  /** One cycle. A paused autopilot or an overlapping cycle records nothing (Configuración shows why). */
+  async function cycle(trigger: string): Promise<AutopilotCycleResult> {
+    const startedAt = clock();
+    const plan = planAutopilotCycle(await facts(startedAt), policy);
+    if (plan.skipped) return { cycleId: null, status: "SKIPPED", plan, results: [], report: null };
+    const row = await db.autopilotCycle.create({ data: { trigger, mode, status: "RUNNING", policyVersion: policy.version, plan: plan as unknown as Prisma.InputJsonValue, startedAt } });
+    try {
+      let core: Promise<JarvisCore> | null = null;
+      const results: ActionResult[] = [];
+      // sequential: missions are detached anyway, and Jarvis turns share the database and the LLM budget
+      for (const [i, a] of plan.actions.entries()) results.push(await execute(a, row.id, i, () => (core ??= jarvis())));
+      const ok = (k: AutopilotAction["kind"]) => results.filter((r) => r.kind === k && r.status === "SUCCEEDED").length;
+      const failed = results.filter((r) => r.status === "FAILED").length;
+      const status = failed === 0 ? "SUCCEEDED" : failed < results.length ? "PARTIAL" : "FAILED";
+      await db.autopilotCycle.update({
+        where: { id: row.id },
+        data: { status, results: results as unknown as Prisma.InputJsonValue, missions: ok("MISSION"), reevaluations: ok("REEVALUATE"), reviews: ok("REVIEW"), failed, finishedAt: clock() },
+      });
+      let report: AutopilotCycleResult["report"] = null;
+      if (plan.dailyReport) {
+        report = await dailyReport(plan.localDate);
+        const sent = await notifier.notify([{ severity: "INFO", title: `Piloto automático · ${plan.localDate}`, body: report.lines.join("\n"), path: "/configuracion" }])
+          .catch((e: unknown) => ({ detail: shortError(e) }));
+        await db.autopilotCycle.update({ where: { id: row.id }, data: { reportDate: plan.localDate, report: { ...report, delivery: sent.detail } as unknown as Prisma.InputJsonValue } });
+      }
+      return { cycleId: row.id, status, plan, results, report };
+    } catch (e) {
+      await db.autopilotCycle.update({ where: { id: row.id }, data: { status: "FAILED", error: shortError(e), finishedAt: clock() } });
+      throw e;
+    }
+  }
+
+  async function inboxFacts(): Promise<InboxFacts> {
+    const [proposals, board, approved, pending, trackings] = await Promise.all([
+      agentRuns.latestProposals(),
+      swarm.repo.opportunityBoard(),
+      db.product.findMany({
+        where: { stage: { in: ["APPROVED", "SOURCING", "COMPLIANCE", "LISTING"] }, launchTracks: { none: { active: true } } },
+        select: { id: true, name: true, stage: true, decisions: { orderBy: { decidedAt: "desc" }, take: 1, select: { decidedAt: true } } },
+        orderBy: { name: "asc" },
+      }),
+      db.calibrationRun.findFirst({ where: { status: "PROPOSED" }, orderBy: { createdAt: "desc" }, select: { id: true, proposedVersion: true, createdAt: true } }),
+      db.launchTracking.findMany({
+        where: { active: true },
+        select: { id: true, marketplace: true, product: { select: { name: true } }, readings: { orderBy: { readAt: "desc" }, take: 1, select: { status: true, readAt: true, confirmedAt: true } } },
+        orderBy: { createdAt: "asc" },
+      }),
+    ]);
+    const products = await db.product.findMany({
+      where: { stage: { in: [...policy.activeStages] as never } },
+      select: { id: true, name: true, evaluations: { orderBy: { evaluatedAt: "desc" }, take: 1, select: { id: true, totalScore: true } } },
+    });
+    const evalIds = products.flatMap((p) => p.evaluations.map((e) => e.id));
+    const decided = new Set((evalIds.length ? await db.decision.findMany({ where: { evaluationId: { in: evalIds } }, select: { evaluationId: true } }) : []).map((d) => d.evaluationId));
+    return {
+      proposals: products.flatMap((p) => {
+        const e = p.evaluations[0];
+        const pr = e && !decided.has(e.id) ? proposals.get(e.id) : undefined;
+        return pr ? [{ productId: p.id, name: p.name, evaluationId: e!.id, type: pr.type, rationale: pr.rationale, score: Number(e!.totalScore), at: pr.proposedAt.toISOString() }] : [];
+      }),
+      opportunities: board.filter((c) => c.proposal?.action === ("VALIDATE" as JarvisReview["proposals"][number]["action"]) && !c.decision)
+        .map((c) => ({ missionId: c.missionId, key: c.opportunity.key, name: c.opportunity.name, score: c.opportunity.score, at: c.missionAt })),
+      approved: approved.map((p) => ({ productId: p.id, name: p.name, stage: p.stage, at: p.decisions[0]?.decidedAt.toISOString() ?? null })),
+      calibrationPending: pending ? { id: pending.id, version: pending.proposedVersion, at: pending.createdAt.toISOString() } : null,
+      awaitingTacos: trackings.flatMap((t) => {
+        const r = t.readings[0];
+        return r && r.status === "READY" && !r.confirmedAt ? [{ trackingId: t.id, product: t.product.name, marketplace: t.marketplace, at: r.readAt.toISOString() }] : [];
+      }),
+    };
+  }
+
+  const inbox = async () => ceoInbox(await inboxFacts());
+
+  async function dailyReport(date: string) {
+    const since = new Date(clock().getTime() - 86_400_000);
+    const cycles = await db.autopilotCycle.findMany({ where: { startedAt: { gte: since }, status: { not: "RUNNING" } }, orderBy: { startedAt: "asc" } });
+    return autopilotReport(date, cycles.map((c) => ({ status: c.status, startedAt: c.startedAt.toISOString(), missions: c.missions, reevaluations: c.reevaluations, reviews: c.reviews, failed: c.failed })), await inbox());
+  }
+
+  /** The CEO's switch (and the themes). Pausing stops the cycles only: read-only jobs and the auditor keep running. */
+  async function configure(input: { paused?: boolean; themes?: string[]; note?: string | null }) {
+    const themes = input.themes?.map((t) => t.trim()).filter(Boolean).slice(0, 12);
+    if (themes && themes.some((t) => t.length > 200)) throw new Error("Cada tema admite como mucho 200 caracteres.");
+    const data = {
+      ...(input.paused !== undefined ? { paused: input.paused, changedAt: clock() } : {}),
+      ...(themes ? { themes } : {}),
+      ...(input.note !== undefined ? { note: input.note?.trim() || null } : {}),
+    };
+    return db.autopilotSetting.upsert({ where: { id: SETTING_ID }, create: { id: SETTING_ID, themes: themes ?? [], ...data }, update: data });
+  }
+
+  /** Configuración: the switch, the plan the next cycle would run, the last cycles, the CEO inbox and every automatic task. */
+  async function overview() {
+    const now = clock();
+    const [s, f, cycles, items, lastOps, lastImprovement] = await Promise.all([
+      setting(), facts(now),
+      db.autopilotCycle.findMany({ orderBy: { startedAt: "desc" }, take: 10 }),
+      inbox(),
+      db.opsRun.findMany({ orderBy: { startedAt: "desc" }, distinct: ["kind"], select: { kind: true, status: true, startedAt: true } }),
+      db.improvementRun.findFirst({ orderBy: { startedAt: "desc" }, select: { status: true, startedAt: true } }),
+    ]);
+    const next = planAutopilotCycle({ ...f, cycleRunning: false }, policy);
+    const lastCycle = cycles[0] ?? null;
+    const tasks = automationCatalog({ autopilot: policy, improveEveryMinutes: IMPROVEMENT_POLICY.everyMinutes, sweepEveryMinutes: OPS_POLICY.agents.sweepEveryMinutes, codeAgentCron: CODE_AGENT_CRON })
+      .map((t) => {
+        const last = t.record === "AUTOPILOT" ? (lastCycle ? { status: lastCycle.status, at: lastCycle.startedAt.toISOString() } : null)
+          : t.record === "IMPROVEMENT" ? (lastImprovement ? { status: lastImprovement.status, at: lastImprovement.startedAt.toISOString() } : null)
+          : t.record === "OPS" ? ((r) => (r ? { status: r.status, at: r.startedAt.toISOString() } : null))(lastOps.find((o) => o.kind === t.opsKind))
+          : null;
+        return { ...t, last, paused: t.pausable && s.paused };
+      });
+    const report = cycles.find((c) => c.report)?.report as (ReturnType<typeof autopilotReport> & { delivery?: string }) | undefined;
+    return { policy, mode, setting: s, next, cycles, inbox: items, tasks, report: report ?? null, worker: Boolean(env.REDIS_URL) };
+  }
+
+  /** Navigation counter: decisions waiting for the CEO. */
+  const notice = async () => (await inbox()).length;
+
+  return { facts: () => facts(clock()), cycle, configure, overview, inbox, dailyReport, notice, setting, policy };
+}
+
+export type AutopilotRuntime = ReturnType<typeof createAutopilotRuntime>;

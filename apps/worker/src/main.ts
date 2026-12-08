@@ -3,7 +3,7 @@
  * Registers the scheduled jobs (daily briefing, marketplace sync; policy evolvix-ops) and runs every
  * job enqueued by the Command Center or by the schedules. Requires REDIS_URL and DATABASE_URL.
  */
-import { createAgentRuntime, createImprovementRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
+import { createAgentRuntime, createAutopilotRuntime, createImprovementRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
 import { OPS_POLICY } from "@evolvix/ops";
 import { BullQueue, startAgentWorker, startPortfolioWorker, startSwarmWorker, startWorker } from "@evolvix/ops/bull";
 
@@ -40,11 +40,24 @@ async function improve() {
 }
 await improve();
 const improveTimer = setInterval(() => void improve(), improvement.policy.everyMinutes * 60_000);
+// F15: the company on autopilot — scouts, re-evaluations and Jarvis reviews with the six agents every cycle.
+// Proposes, never decides: money and irreversible steps wait in the CEO's inbox. The switch lives in Configuración.
+const autopilot = createAutopilotRuntime({ db: rt.db, runner: "worker", swarm });
+async function autopilotCycle() {
+  const r = await autopilot.cycle("schedule").catch((e: unknown) => { console.error(`piloto automático: ${e instanceof Error ? e.message : String(e)}`); return null; });
+  if (!r) return;
+  if (r.status === "SKIPPED") { if (r.plan.skipped && !/pausa/.test(r.plan.skipped)) console.log(`  ✈  piloto automático: ${r.plan.skipped}`); return; }
+  const n = (k: string) => r.results.filter((x) => x.kind === k && x.status === "SUCCEEDED").length;
+  console.log(`  ✈  piloto automático (${r.status}): ${n("MISSION")} misión · ${n("REEVALUATE")} re-evaluación(es) · ${n("REVIEW")} revisión(es) de Jarvis${r.report ? " · informe diario enviado" : ""}`);
+}
+await autopilotCycle();
+const autopilotTimer = setInterval(() => void autopilotCycle(), autopilot.policy.cycleEveryMinutes * 60_000);
 
 console.log(`Evolvix worker · ${OPS_POLICY.version} · modo ${process.env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX"}`);
 for (const s of schedules) console.log(`  ⏱  ${s.id.padEnd(17)} ${s.pattern}  (${s.tz})`);
 console.log("  🐝 swarm-mission     cola «swarm» (misiones del enjambre)");
 console.log("  📊 portfolio-run     cola «portfolio» (análisis masivo por rondas)");
+console.log(`  ✈  piloto automático cada ${autopilot.policy.cycleEveryMinutes} min (${autopilot.policy.version}; interruptor en /configuracion)`);
 console.log(`  🔁 mejora continua  cada ${improvement.policy.everyMinutes} min (${improvement.policy.version})`);
 console.log(`  🤖 agent-run         cola «agents» (agentes y delegaciones de Jarvis, ${OPS_POLICY.agents.concurrency} a la vez)`);
 for (const c of rt.connectors()) console.log(`  ⇄  ${c.channel.padEnd(20)} ${c.mode.padEnd(12)} ${c.detail}`);
@@ -56,6 +69,7 @@ async function shutdown(signal: string) {
   await portfolioWorker.close();
   clearInterval(sweepTimer);
   clearInterval(improveTimer);
+  clearInterval(autopilotTimer);
   await agentWorker.close();
   await queue.close();
   await rt.db.$disconnect();

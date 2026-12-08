@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap, RefreshCw } from "lucide-react";
+import { Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap, RefreshCw, Settings2 } from "lucide-react";
 import { alertCounts } from "@/lib/ops";
 import { learningNotice } from "@/lib/learning";
 import { improvementNotice } from "@/lib/improvement";
+import { autopilotNotice } from "@/lib/autopilot";
 import { accessConfig, SESSION_COOKIE, verifySession } from "@/lib/session";
 import { logoutAction } from "./acceso/actions";
 import "./globals.css";
@@ -31,6 +32,7 @@ const NAV = [
   { href: "/conexiones", label: "Conexiones", Icon: Cable },
   { href: "/aprendizaje", label: "Aprendizaje", Icon: GraduationCap },
   { href: "/mejora-continua", label: "Mejora continua", Icon: RefreshCw },
+  { href: "/configuracion", label: "Configuración", Icon: Settings2 },
 ];
 
 export const dynamic = "force-dynamic";
@@ -45,7 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </html>
     );
   }
-  const [counts, learning, improvements] = await Promise.all([alertCounts(), learningNotice(), improvementNotice()]);
+  const [counts, learning, improvements, inbox] = await Promise.all([alertCounts(), learningNotice(), improvementNotice(), autopilotNotice()]);
   const learningPending = (learning?.pendingCalibration ? 1 : 0) + (learning?.awaitingTacos.length ?? 0);
   const mode = process.env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX";
   return (
@@ -83,6 +85,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {href === "/mejora-continua" && improvements > 0 ? (
                     <span data-testid="improvement-badge" className="ml-auto rounded-full bg-surface-2 px-1.5 text-xs font-semibold text-ink" title={`${improvements} mejora(s) de prioridad alta abiertas`}>
                       {improvements}
+                    </span>
+                  ) : null}
+                  {href === "/configuracion" && inbox > 0 ? (
+                    <span data-testid="inbox-badge" className="ml-auto rounded-full bg-surface-2 px-1.5 text-xs font-semibold text-ink" title={`${inbox} decisión(es) te esperan en la bandeja del CEO`}>
+                      {inbox}
                     </span>
                   ) : null}
                 </Link>

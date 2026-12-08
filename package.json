@@ -34,6 +34,7 @@
     "ops:calibrate": "pnpm --filter @evolvix/worker calibrate",
     "ops:sales": "pnpm --filter @evolvix/worker sales",
     "ops:preflight": "pnpm --filter @evolvix/worker preflight",
-    "ops:improve": "pnpm --filter @evolvix/worker improve"
+    "ops:improve": "pnpm --filter @evolvix/worker improve",
+    "ops:autopilot": "pnpm --filter @evolvix/worker autopilot"
   }
 }

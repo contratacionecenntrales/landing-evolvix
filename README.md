@@ -260,6 +260,21 @@ repite la comprobación sobre esa captura.
 - **Agente de código**: cada 6 horas trabaja sobre el repositorio según `docs/mejora-continua.md`: una mejora por pasada, con su test, en
   una rama aparte. Nunca fusiona ni cambia la política del Gatekeeper: lo revisas y decides.
 
+## Empresa en piloto automático (Fase 15)
+
+La empresa trabaja sola y te deja las decisiones de dinero:
+
+- **Cada hora** (`pnpm worker`) un ciclo del piloto automático:
+  - lanza una misión del enjambre (una cada 24 h) sobre el siguiente tema de investigación, en rotación;
+  - vuelve a evaluar con el Gatekeeper los productos activos cuya evaluación tiene más de 7 días (fecha y política de hoy; no mueve etapas);
+  - pide a Jarvis que revise los productos evaluados (PASS/REVIEW) con los 6 agentes, que dejan una propuesta (máx. 2 por ciclo y 8 al día).
+- **Bandeja del CEO** en **Configuración** (`/configuracion`): aprobar productos, pedir inventario y publicar, cambiar la política, validar
+  oportunidades del enjambre y confirmar resultados. El sistema nunca hace nada de eso solo; el contador de la navegación dice cuántas esperan.
+- **Informe diario** a partir de las 07:00 (Madrid): qué hizo la empresa en 24 h y qué te espera (webhook en LIVE).
+- **Configuración** reúne además el interruptor del piloto automático, los temas de investigación, todas las tareas automáticas (cuándo,
+  qué hacen y qué gastan) y las 12 conexiones con los nombres de sus variables (nunca los valores).
+- En la terminal: `pnpm ops:autopilot` (un ciclo ahora), `--plan` (qué haría y la bandeja), `--pause` / `--resume`.
+
 ## Puesta en marcha en un servidor (Fase 12)
 
 Necesitas un servidor Linux con Docker (2 vCPU y 4 GB bastan para empezar) y, para HTTPS, un dominio apuntando a él.

@@ -15,3 +15,4 @@ export { probeConnection, type ProbeCheck, type ProbeDeps, type ProbeResult } fr
 export * from "./readiness.js";
 export * from "./golive.js";
 export * from "./improvement.js";
+export * from "./autopilot.js";

@@ -379,6 +379,26 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("mejora continua:", keys.length, "mejoras · aceptada", key);
   await page.screenshot({ path: OUT + "28-mejora-continua.png", fullPage: true });
 
+  // F15 · Configuración: 12 sources, every automatic task, the autopilot switch, one cycle and the CEO inbox
+  await page.goto(BASE + "/configuracion");
+  const sources = await page.locator('[data-testid="settings-connection"]').count();
+  const autos = await page.locator('[data-testid="automation"]').count();
+  if (sources !== 12 || autos !== 9) throw new Error(`configuración: ${sources} fuentes · ${autos} tareas`);
+  const wasPaused = (await page.getAttribute('[data-testid="autopilot"]', "data-paused")) === "true";
+  if (wasPaused) { await page.click('[data-testid="autopilot-toggle"]'); await page.locator('[data-testid="autopilot"][data-paused="false"]').waitFor({ timeout: 15000 }); }
+  await page.click('[data-testid="autopilot-toggle"]');
+  await page.locator('[data-testid="autopilot"][data-paused="true"]').waitFor({ timeout: 15000 });
+  if (!(await page.locator('[data-testid="automation"][data-key="autopilot"]').innerText()).includes("En pausa")) throw new Error("la pausa no se ve en la tarea");
+  await page.click('[data-testid="autopilot-toggle"]');
+  await page.locator('[data-testid="autopilot"][data-paused="false"]').waitFor({ timeout: 15000 });
+  await page.click('[data-testid="autopilot-run"]');
+  await page.locator('[data-testid="autopilot-cycles"] > li').first().waitFor({ timeout: 120000 });
+  const cycleText = await page.locator('[data-testid="autopilot-cycles"] > li').first().innerText();
+  const inboxItems = await page.locator('[data-testid="inbox-item"]').count();
+  if (!inboxItems) throw new Error("bandeja del CEO vacía");
+  console.log("configuración:", sources, "fuentes ·", autos, "tareas · ciclo:", cycleText.split("\n")[0], "· bandeja:", inboxItems);
+  await page.screenshot({ path: OUT + "29-configuracion.png", fullPage: true });
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });
