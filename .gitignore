@@ -14,3 +14,4 @@ __pycache__/
 dump.rdb
 captures/
 backups/
+.claude/settings.local.json
