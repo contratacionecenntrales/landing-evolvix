@@ -79,7 +79,7 @@ que cada elegido pasó cada filtro) y el **Arquitecto de marcas** agrupa los gan
 | Multimercado (F13 ✅) | formulario del nicho con «Otros mercados» (`lib/candidate-form.ts`: campos `m_<MP>_*`, arancel heredado solo dentro de la misma aduana) → un `CandidateInput` con todos los mercados; M11 y la economía por mercado sin cambios en el motor |
 | Mejora continua (F14 ✅) | `@evolvix/ops` `auditImprovements` + `reconcileImprovements` (puros, política `evolvix-improve-2026.12`: agentes y scouts que fallan, contratos de datos, formatos reales que difieren, sesgo de previsión, decisiones esperando, alertas repetidas, trabajos que fallan, datos que faltan, evaluaciones antiguas) · `@evolvix/db` `createImprovementRuntime` · `ImprovementFinding`, `ImprovementRun` · el worker audita cada 15 min · sala `/mejora-continua` · `pnpm ops:improve [--json]` · agente de código cada 6 h (`docs/mejora-continua.md`): una mejora por pasada en una rama, nunca fusiona |
 | Piloto automático (F15 ✅) | `@evolvix/ops` `planAutopilotCycle` + `ceoInbox` + `autopilotReport` + `automationCatalog` (puros, política `evolvix-autopilot-2026.12`) · `@evolvix/db` `createAutopilotRuntime` (misión del enjambre en rotación, re-evaluación, turno de Jarvis con los 6 agentes) · `AutopilotSetting`, `AutopilotCycle` · el worker corre un ciclo cada 30 min (F17; antes 60) · sala `/configuracion` (interruptor, temas, bandeja del CEO, tareas automáticas, 12 conexiones) · `pnpm ops:autopilot [--plan\|--pause\|--resume]` |
-| CEO delegado (F16 ✅) | `@evolvix/ops` `planDelegatedDecisions` (puro, política `evolvix-delegation-2026.12`) · `createAutopilotRuntime` `decide` / `delegatedLog` / `revertDecision` · `AutopilotSetting.delegated` (por defecto sí), `AutopilotCycle.decisions` · sección «CEO delegado» en `/configuracion` (reglas, decisiones con motivo, «Deshacer», aplazadas) · `pnpm ops:autopilot --delegate\|--no-delegate` |
+| CEO delegado (F16 ✅) | `@evolvix/ops` `planDelegatedDecisions` (puro, política `evolvix-delegation-2026.12`) · `createAutopilotRuntime` `decide` / `delegatedLog` / `revertDecision` · `AutopilotSetting.delegated` (por defecto sí) · desde `2026.12.1` solo aprueba lo que supera los filtros del Top 5 de hoy, `AutopilotCycle.decisions` · sección «CEO delegado» en `/configuracion` (reglas, decisiones con motivo, «Deshacer», aplazadas) · `pnpm ops:autopilot --delegate\|--no-delegate` |
 | Top 5 y marcas (F17 ✅) | `@evolvix/ops` `dailyTopPicks` + `brandArchitecture` + `winnersLines` (puros, política `evolvix-winners-2026.12`) · `@evolvix/db` `createWinnersRuntime` (pipeline → `evaluatePortfolio` → filtros → marcas) · `WinnersReport` (uno por día local) · acción `WINNERS` del piloto (primer ciclo desde las 06:00) · departamento `PLATFORM` en el organigrama · sala `/ganadores` · `pnpm ops:winners [--json]` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
@@ -864,11 +864,19 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     En los datos de demostración (24 lanzamientos: margen −5,5 pp, ROI −35,8 pp, precio −6,1 %) los contenedores siguen dentro (33,8 %, 144 %,
     colchón 12,8 %). 503 tests (… · 91 ops · …).
 
+- **Mejoras para llevar el sistema a otro nivel** (2026-12-08; lista de 10 del CTO, se resuelven una a una):
+  - **1 · El CEO delegado solo aprueba lo que supera el Top 5** (política `evolvix-delegation-2026.12.1`, `product.requireTopPicksGates`): el
+    informe del Top 5 guarda por producto el primer filtro que falla (`screened`, `null` = los supera todos, no solo los 5 mostrados). Una
+    aprobación exige además PASS ≥ 72: si el producto falla un filtro → HOLD («más datos») con el filtro en el motivo y sin gastar el cupo
+    diario; sin el Top 5 de hoy (antes de las 06:00) o si el producto no estaba en él → aplazado, nada se registra. REJECT y HOLD no esperan.
+    Tests de la BD compartida más estables: misiones con desempate por id (antes, con la misma fecha, el orden era aleatorio) y el test del
+    piloto borra sus turnos de Jarvis de 2030. 504 tests (… · 92 ops · …).
+
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 503 tests, barrido de estrés
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 504 tests, barrido de estrés
   de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores.
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
@@ -1168,6 +1176,8 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Aprobar un producto lo pasa a `APPROVED` (compras): por eso el tope diario y el PASS con margen. Una calibración aceptada se revierte con
     «Volver a la política del código» en `/aprendizaje`.
   - Umbrales en `DELEGATION_POLICY` (versionada); el CEO puede quitar la delegación en cualquier momento (Configuración o CLI).
+  - Desde `2026.12.1` una aprobación exige superar todos los filtros del Top 5 del día (`WinnersReport.picks.screened`): el dinero solo va a lo
+    que aguanta estrés, colchón, competencia y el sesgo de los lanzamientos reales. Un informe sin `screened` (anterior) cuenta como no calculado.
 - **Top 5 y marcas (F17)**:
   - **Informa, no decide**: no crea evaluaciones ni mueve etapas; aprobar sigue siendo del CEO delegado (o del CEO). Filtros, pesos y mapa de
     sectores en `WINNERS_POLICY` (versionada); el informe guarda la versión de la política y la del Gatekeeper con que se calculó.

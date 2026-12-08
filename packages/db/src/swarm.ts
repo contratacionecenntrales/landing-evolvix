@@ -130,7 +130,7 @@ export class SwarmRepo implements SwarmStore {
   // ─── War Room queries ────────────────────────────────────────────────────────
   listMissions(limit = 20) {
     return this.db.swarmMission.findMany({
-      orderBy: { createdAt: "desc" }, take: limit,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: limit,
       select: { id: true, query: true, niche: true, keywords: true, markets: true, status: true, mode: true, createdAt: true, finishedAt: true, projectId: true },
     });
   }
@@ -198,7 +198,7 @@ export class SwarmRepo implements SwarmStore {
   /** What Jarvis sees of the latest missions: the Manager's headline and its own proposals (MissionPort.recent). */
   async missionDigests(limit = 3) {
     const ms = await this.db.swarmMission.findMany({
-      orderBy: { createdAt: "desc" }, take: limit,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: limit,
       include: { briefs: { orderBy: { createdAt: "desc" }, take: 1, select: { headline: true, brief: true } } },
     });
     return ms.map((m) => {
@@ -219,7 +219,7 @@ export class SwarmRepo implements SwarmStore {
    */
   async opportunityBoard(missionLimit = 4) {
     const ms = await this.db.swarmMission.findMany({
-      where: { status: { in: ["SUCCEEDED", "PARTIAL"] } }, orderBy: { createdAt: "desc" }, take: missionLimit,
+      where: { status: { in: ["SUCCEEDED", "PARTIAL"] } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: missionLimit,
       include: { briefs: { orderBy: { createdAt: "desc" }, take: 1 } },
     });
     const cards = new Map<string, {

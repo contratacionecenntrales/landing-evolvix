@@ -185,7 +185,8 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(turns[0]!.agents.map((a) => a.agent)).toEqual(["HUNTER", "SOURCING", "CFO"]);
     const jr = await repos.agentRuns.get(r.runId);
     expect(jr).toMatchObject({ agent: "JARVIS", conversationId, evaluationId: saved.id, productId: saved.productId });
-    expect((await repos.agentRuns.latestProposals()).get(saved.id)).toMatchObject({ runId: r.runId, type: "HOLD" });
+    // the shared test DB keeps other tests' later turns: look past the default 100 to find this one
+    expect((await repos.agentRuns.latestProposals(100_000)).get(saved.id)).toMatchObject({ runId: r.runId, type: "HOLD" });
 
     const conv = await db!.memoryEntry.findFirst({ where: { sourceKey: `jarvis-run:${r.runId}:${saved.id}` } });
     expect(conv).toMatchObject({ kind: "CONVERSATION", productId: saved.productId, embeddingModel: "evolvix-hash-v1" });
@@ -797,6 +798,9 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       if (reviewed.kind !== "REVIEW") throw new Error("unreachable");
       const stageBefore = (await db!.product.findUniqueOrThrow({ where: { id: reviewed.productId } })).stage;
       const facts = await rt.delegationFacts();
+      // the delegated CEO reads today's Top 5 screening: the reviewed product was screened (approves only if it clears every gate)
+      expect(facts.topPicks?.date).toBe("2030-05-06");
+      expect(reviewed.productId in facts.topPicks!.screened).toBe(true);
       expect(facts.proposals.find((p) => p.evaluationId === reviewed.evaluationId)).toMatchObject({ verdict: expect.any(String), jarvisRunId: turn.id });
       const d = await rt.decide(r.cycleId!, (x) => x.kind === "PRODUCT" && x.evaluationId === reviewed.evaluationId);
       expect(d.results).toHaveLength(1);
@@ -813,6 +817,13 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       await db!.autopilotCycle.deleteMany({});
       await db!.autopilotSetting.deleteMany({});
       await db!.swarmMission.deleteMany({ where: ownMissions });
+      // the reviews' Jarvis turns (and their six agents) are dated 2030: they would crowd out every other test's turns
+      const ownRuns = await db!.agentRun.findMany({ where: { startedAt: ownMissions.createdAt }, select: { id: true } });
+      const runIds = ownRuns.map((x) => x.id);
+      await db!.decision.updateMany({ where: { jarvisRunId: { in: runIds } }, data: { jarvisRunId: null } });
+      await db!.agentMessage.deleteMany({ where: { runId: { in: runIds } } });
+      await db!.agentRun.updateMany({ where: { id: { in: runIds } }, data: { parentRunId: null } });
+      await db!.agentRun.deleteMany({ where: { id: { in: runIds } } });
       await db!.winnersReport.deleteMany({ where: { reportDate: "2030-05-06" } });
     }
   }, 120_000);

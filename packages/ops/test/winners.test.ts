@@ -46,6 +46,10 @@ describe("dailyTopPicks (Analista Top 5, pure)", () => {
       "Competencia difícil de batir (M02)": 1, "Alerta abierta: Amazon Retail o precio por debajo": 1, "Descartado o archivado": 1, "Duplicado de otro candidato": 1,
     });
     expect(r.shortfall).toMatch(/^Solo 0 producto/);
+    // the per-product screening the delegated CEO reads (F16 · 2026.12.1)
+    expect(Object.fromEntries(r.screened!.map((x) => [x.productId, x.gate]))).toMatchObject({
+      "low-score": "Puntuación por debajo de 72", thin: "Colchón de precio < 12 % o de coste < 20 %", archived: "Descartado o archivado", dup: "Duplicado de otro candidato",
+    });
   });
 
   it("at most 5, at most 2 per category, the same name only once; high confidence needs score, full robustness and cushion", () => {

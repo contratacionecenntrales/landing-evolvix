@@ -142,6 +142,8 @@ export interface TopPicksReport {
   shortfall: string | null;
   /** F17·E2: the bias of real launches applied to the gates (absent in reports older than it). */
   learning?: LearningAdjustment;
+  /** Every evaluated product and the first gate it failed (null = clears every gate). The delegated CEO approves only nulls. */
+  screened?: Array<{ productId: string; gate: string | null }>;
 }
 
 const pct = (x: number) => `${(x * 100).toFixed(0)} %`;
@@ -198,8 +200,10 @@ export function dailyTopPicks(
   const gs = gates(policy, learning ? { adj, minNetMargin: learning.minNetMargin, minRoi: learning.minRoi } : undefined);
   const excluded = new Map<string, number>();
   const qualified: PortfolioEntry[] = [];
+  const gateOf = new Map<string, string | null>();
   for (const e of entries) {
     const failed = gs.find((g) => !g.ok(e, byId.get(e.candidateId)));
+    gateOf.set(e.candidateId, failed?.label ?? null);
     if (failed) excluded.set(failed.label, (excluded.get(failed.label) ?? 0) + 1);
     else qualified.push(e);
   }
@@ -214,6 +218,7 @@ export function dailyTopPicks(
     const k = e.name.trim().toLowerCase().replace(/\s+/g, " ");
     if (!seen.has(k)) return seen.add(k), true;
     excluded.set(dupLabel, (excluded.get(dupLabel) ?? 0) + 1);
+    gateOf.set(e.candidateId, dupLabel);
     return false;
   });
   qualified.splice(0, qualified.length, ...qualified.filter((e) => ranked.includes(e)));
@@ -257,6 +262,7 @@ export function dailyTopPicks(
     : null;
   return {
     policyVersion: policy.version, date, picks, qualified: qualified.length, evaluated: entries.length, shortfall, qualifiedEntries: qualified, learning: adj,
+    screened: [...gateOf.entries()].map(([productId, gate]) => ({ productId, gate })).sort((a, b) => a.productId.localeCompare(b.productId)),
     excluded: [...excluded.entries()].map(([gate, count]) => ({ gate, count })).sort((a, b) => b.count - a.count || a.gate.localeCompare(b.gate)),
   };
 }

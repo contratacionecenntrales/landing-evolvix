@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DELEGATION_POLICY, planDelegatedDecisions, type DelegationFacts } from "../src/delegation.js";
 
-const base: DelegationFacts = { proposals: [], approvedToday: 0, opportunities: [], calibration: null, readings: [] };
+const screenedAll = Object.fromEntries("abcdexy".split("").map((id) => [`p-${id}`, null]));
+const base: DelegationFacts = { proposals: [], approvedToday: 0, topPicks: { date: "2026-12-08", screened: screenedAll }, opportunities: [], calibration: null, readings: [] };
 const proposal = (id: string, type: "APPROVE" | "REJECT" | "HOLD", verdict: string, score: number) =>
   ({ productId: `p-${id}`, name: `Producto ${id}`, evaluationId: `e-${id}`, jarvisRunId: `r-${id}`, type, verdict, score, rationale: "Motivo de Jarvis." });
 
@@ -46,6 +47,24 @@ describe("F16 · CEO delegado", () => {
     expect(plan.decisions.find((d) => d.kind === "RESULT")).toMatchObject({ readingId: "s1", tacos: 0.083 });
     expect(plan.deferred.join(" ")).toMatch(/Cepillo.*no se abre nicho/);
     expect(plan.deferred.join(" ")).toMatch(/TIKTOK_US.*falta el TACoS/);
+  });
+
+  it("solo aprueba lo que supera todos los filtros del Top 5; sin el filtro de hoy, espera", () => {
+    const proposals = [proposal("a", "APPROVE", "PASS", 85), proposal("b", "APPROVE", "PASS", 80), proposal("c", "APPROVE", "PASS", 78)];
+    const plan = planDelegatedDecisions({ ...base, proposals, topPicks: { date: "2026-12-08", screened: { "p-a": null, "p-b": "Colchón de precio < 12 % o de coste < 20 %" } } });
+    const byId = Object.fromEntries(plan.decisions.map((d) => [d.kind === "PRODUCT" ? d.evaluationId : d.kind, d]));
+    expect(byId["e-a"]).toMatchObject({ type: "APPROVE", rationale: expect.stringMatching(/filtros del Top 5/) });
+    expect(byId["e-b"]).toMatchObject({ type: "HOLD", rationale: expect.stringMatching(/no supera el filtro del Top 5 \(Colchón/) });
+    expect(byId["e-c"]).toBeUndefined(); // not screened today: waits, nothing recorded
+    expect(plan.deferred.join(" ")).toMatch(/Producto c.*no estaba en el filtro del Top 5/);
+    // a product that failed a gate does not use the daily cap
+    expect(plan.decisions.filter((d) => d.kind === "PRODUCT" && d.type === "APPROVE")).toHaveLength(1);
+
+    const waiting = planDelegatedDecisions({ ...base, proposals, topPicks: null });
+    expect(waiting.decisions).toHaveLength(0);
+    expect(waiting.deferred.join(" ")).toMatch(/en espera del filtro del Top 5 de hoy/);
+    // REJECT and HOLD never wait for the Top 5
+    expect(planDelegatedDecisions({ ...base, topPicks: null, proposals: [proposal("d", "REJECT", "REJECT", 40)] }).decisions).toHaveLength(1);
   });
 
   it("es determinista (mismos hechos, mismas decisiones)", () => {

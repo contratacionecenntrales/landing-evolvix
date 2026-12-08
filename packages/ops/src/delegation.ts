@@ -4,7 +4,9 @@
  * The CEO delegated the decisions that waited in the inbox. Each cycle the autopilot decides them with fixed,
  * conservative rules, records who decided and why, and every decision can be reverted from the app:
  * - product: follow Jarvis's proposal when it agrees with the Gatekeeper (APPROVE only with PASS and a minimum
- *   score; a daily cap keeps the portfolio small); REJECT and HOLD are always followed;
+ *   score; a daily cap keeps the portfolio small); REJECT and HOLD are always followed. Since 2026.12.1 an approval also
+ *   needs today's Top 5 screening (F17): the product must clear every gate of the Analista Top 5 (stress, cushions,
+ *   competition, blocking alerts, real-launch bias); one that fails a gate goes to «más datos» with the gate named;
  * - policy change: accept a calibration only if, in its own back-test, it does not lose winners, does not let more
  *   losers through and does not worsen the AUC; otherwise reject it;
  * - swarm opportunity: open the niche for the 12-point validation when Jarvis says VALIDATE above a minimum score;
@@ -17,13 +19,15 @@
  */
 
 export const DELEGATION_POLICY = {
-  version: "evolvix-delegation-2026.12",
+  version: "evolvix-delegation-2026.12.1",
   decidedBy: "CEO delegado (piloto automático)",
   product: {
     /** APPROVE needs the Gatekeeper's PASS and at least this score (PASS starts at 70: a margin over the line). */
     approveMinScore: 72,
     /** New products approved per local day at most: each approval is a future purchase. */
     maxApprovalsPerDay: 2,
+    /** APPROVE also needs today's Top 5 screening: every gate of the Analista Top 5 cleared (not only the 5 shown). */
+    requireTopPicksGates: true,
   },
   opportunity: {
     /** Jarvis VALIDATE with a screening score (0-1) at least this. */
@@ -43,6 +47,8 @@ export interface DelegationFacts {
   proposals: Array<{ productId: string; name: string; evaluationId: string; jarvisRunId: string | null; type: "APPROVE" | "REJECT" | "HOLD"; verdict: string | null; score: number; rationale: string }>;
   /** Products the delegated CEO or the CEO approved today (local date): the daily cap. */
   approvedToday: number;
+  /** Today's Top 5 screening (F17): product id → first gate failed (null = clears every gate). null = not run yet today. */
+  topPicks: null | { date: string; screened: Record<string, string | null> };
   opportunities: Array<{ missionId: string; key: string; name: string; score: number }>;
   calibration: null | {
     id: string; version: string | null;
@@ -83,9 +89,19 @@ export function planDelegatedDecisions(f: DelegationFacts, policy: DelegationPol
       decisions.push({ ...base, type: "HOLD", rationale: `Jarvis propone aprobar, pero el Gatekeeper da ${p.verdict ?? "—"} ${p.score.toFixed(1)}/100 (hace falta PASS ≥ ${policy.product.approveMinScore}): más datos antes de comprometer compras.` });
       continue;
     }
+    if (policy.product.requireTopPicksGates) {
+      if (!f.topPicks) { deferred.push(`${p.name}: aprobación en espera del filtro del Top 5 de hoy (se calcula en el primer ciclo desde las 06:00).`); continue; }
+      if (!(p.productId in f.topPicks.screened)) { deferred.push(`${p.name}: no estaba en el filtro del Top 5 del ${f.topPicks.date}; se decide tras el siguiente.`); continue; }
+      const gate = f.topPicks.screened[p.productId];
+      if (gate) {
+        decisions.push({ ...base, type: "HOLD", rationale: `Gatekeeper PASS ${p.score.toFixed(1)}/100 y Jarvis propone aprobar, pero no supera el filtro del Top 5 (${gate}): solo se compromete dinero en lo que aguanta estrés, colchón y competencia.` });
+        continue;
+      }
+    }
     if (approvals >= policy.product.maxApprovalsPerDay) { deferred.push(`${p.name}: aprobación aplazada a mañana (máximo ${policy.product.maxApprovalsPerDay} productos nuevos al día).`); continue; }
     approvals++;
-    decisions.push({ ...base, type: "APPROVE", rationale: `Gatekeeper PASS ${p.score.toFixed(1)}/100 y Jarvis propone aprobar con el equipo de acuerdo. ${p.rationale}`.trim() });
+    const screened = policy.product.requireTopPicksGates ? " Supera todos los filtros del Top 5 (estrés, colchón, competencia y alertas)." : "";
+    decisions.push({ ...base, type: "APPROVE", rationale: `Gatekeeper PASS ${p.score.toFixed(1)}/100 y Jarvis propone aprobar con el equipo de acuerdo.${screened} ${p.rationale}`.trim() });
   }
 
   // 2 · Policy change: accept only a calibration that is not worse anywhere in its own back-test

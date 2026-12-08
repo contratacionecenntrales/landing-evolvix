@@ -108,7 +108,7 @@ export default async function ConfiguracionPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Gavel aria-hidden className="size-4" />CEO delegado</CardTitle>
           <CardDescription>
-            Reglas {ov.delegation.version}: sigue a Jarvis cuando descarta o pide datos; aprueba solo con PASS ≥ {ov.delegation.product.approveMinScore} y
+            Reglas {ov.delegation.version}: sigue a Jarvis cuando descarta o pide datos; aprueba solo con PASS ≥ {ov.delegation.product.approveMinScore}, si supera todos los filtros del Top 5, y
             como mucho {ov.delegation.product.maxApprovalsPerDay} productos nuevos al día; acepta una calibración solo si en su prueba no pierde ganadores ni deja pasar más
             perdedores; abre nicho a las oportunidades con cribado ≥ {Math.round(ov.delegation.opportunity.minScore * 100)}; confirma resultados con el TACoS de Amazon Ads.
             Nunca paga, ni publica, ni pone claves.

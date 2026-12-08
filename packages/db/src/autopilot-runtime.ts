@@ -227,6 +227,10 @@ export function createAutopilotRuntime(opts: {
     const today = localClock(now.toISOString(), policy.timezone).date;
     const recent = await db.decision.findMany({ where: { type: "APPROVE", decidedAt: { gte: new Date(now.getTime() - 2 * 86_400_000) } }, select: { decidedAt: true } });
     const approvedToday = recent.filter((d) => localClock(d.decidedAt.toISOString(), policy.timezone).date === today).length;
+    // F17 gates: today's Top 5 screening (a report without `screened` predates it and counts as not run)
+    const winnersRow = await db.winnersReport.findUnique({ where: { reportDate: today }, select: { picks: true } });
+    const screened = (winnersRow?.picks as { screened?: Array<{ productId: string; gate: string | null }> } | null)?.screened;
+    const topPicks = screened ? { date: today, screened: Object.fromEntries(screened.map((x) => [x.productId, x.gate])) } : null;
     const pending = f.calibrationPending ? await db.calibrationRun.findUnique({ where: { id: f.calibrationPending.id }, select: { result: true } }) : null;
     const backtest = (pending?.result as { proposal?: { backtest?: { base: DelegationStats; proposed: DelegationStats } } } | null)?.proposal?.backtest ?? null;
     const readings = await db.salesReading.findMany({
@@ -238,6 +242,7 @@ export function createAutopilotRuntime(opts: {
     return {
       proposals: f.proposals.map((p) => ({ ...p, jarvisRunId: proposals.get(p.evaluationId)?.runId ?? null, verdict: verdicts.get(p.evaluationId) ?? null, rationale: p.rationale })),
       approvedToday,
+      topPicks,
       opportunities: f.opportunities.map((o) => ({ missionId: o.missionId, key: o.key, name: o.name, score: o.score })),
       calibration: f.calibrationPending && backtest ? { id: f.calibrationPending.id, version: f.calibrationPending.version, base: backtest.base, proposed: backtest.proposed } : null,
       // the newest unconfirmed reading of each launch
