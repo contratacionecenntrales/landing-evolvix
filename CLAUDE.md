@@ -677,7 +677,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - **Falta (requiere al CEO)**: claves reales en el servidor, `EVOLVIX_MODE=LIVE`, `pnpm ops:readiness --record` y compartir la carpeta
       `captures/<instante>/` revisada. Con ella: corregir los mapeos que difieran, sustituir las grabaciones de demostración por las
       capturas y repetir hasta 9/9.
-  - **Etapa 3 · Listo para probar en un servidor** (terminada 2026-12-08, pendiente de confirmar por el CEO)
+  - **Etapa 3 · Listo para probar en un servidor** (terminada 2026-12-08, confirmada por el CEO)
     - **Acceso protegido**: contraseña compartida (`EVOLVIX_ACCESS_PASSWORD`, ≥ 12) y cookie de sesión firmada con HMAC-SHA256
       (`EVOLVIX_SESSION_SECRET`, ≥ 32; 12 h; `httpOnly`, `SameSite=Lax`, `Secure` si la URL pública es HTTPS). El `middleware.ts` cubre
       páginas, server actions y API (401 JSON); `/acceso` sin navegación ni datos; 5 intentos fallidos en 15 min por cliente; sin
