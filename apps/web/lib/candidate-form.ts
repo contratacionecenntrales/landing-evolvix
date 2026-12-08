@@ -253,10 +253,15 @@ class Reader {
   }
   percent(k: string): number { return this.number(k) / 100; }
 
-  /** "9800, 9400 …" — exactly `n` non-negative numbers. */
+  /**
+   * "9800, 9400 …" — exactly `n` non-negative numbers (units per month). A token made of complete groups of
+   * three after dots ("10.100", "1.050") is a Spanish thousands separator: fractional units per month make no
+   * sense, and reading it as 10,1 would silently skew seasonality (M04) and safety stock (M12).
+   */
   series(k: string, n: number): number[] {
     const s = this.raw(k);
-    const parts = s.split(/[\s,;]+/).filter(Boolean).map(Number);
+    const parts = s.split(/[\s,;]+/).filter(Boolean)
+      .map((t) => Number(/^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "") : t));
     if (parts.length !== n || parts.some((x) => !Number.isFinite(x) || x < 0)) {
       this.errors[k] = `Introduce ${n} valores numéricos (más antiguo primero)`;
       return [];

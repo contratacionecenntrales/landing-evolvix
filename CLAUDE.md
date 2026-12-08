@@ -1020,6 +1020,8 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Los errores que muestra se recortan a una línea sin cadenas de conexión ni valores de `token=`/`key=`/`secret=`.
   - El agente de código trabaja en ramas propias a partir de `claude/evolvix-phase-1-foundation-4jwt6z`; el CEO revisa y decide qué se
     fusiona. Una pasada sin mejora que valga la pena no hace commit. Coste: cada pasada consume uso de Claude (4 al día).
+  - Primera pasada (2026-12-08): encontró que la serie de ventas de 12 meses leía «10.100» como 10,1 (distorsionaba M04 y M12); los
+    permisos de su sesión bloquearon el commit y el arreglo se aplicó en la rama principal (los puntos con grupos completos de 3 = miles).
   - Un campo de formulario llamado `action` o `id` tapa propiedades del `<form>` en el navegador: en las salas, los botones con varias
     decisiones usan `formAction` con la decisión ligada (`action.bind(null, …)`).
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.

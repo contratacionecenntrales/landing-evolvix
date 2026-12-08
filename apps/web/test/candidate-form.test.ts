@@ -66,6 +66,14 @@ describe("buildCandidateFromForm", () => {
     expect(r.errors.defects).toMatch(/Línea 1/);
   });
 
+  it("reads Spanish thousands separators in the 12-month series", () => {
+    // «10.100» is 10 100 units, not 10,1: a series crossing 1 000 must not mix 980 with 1,2
+    const r = buildCandidateFromForm({ ...FORM, monthlySales12m: "980 1.050 1.200 10.100 9.800 9.400 8.700 8.100 7.900 8.300 9.100 1.5" }, ctx);
+    expect(r.ok && r.candidate.signals.monthlySales12m).toEqual([980, 1050, 1200, 10100, 9800, 9400, 8700, 8100, 7900, 8300, 9100, 1.5]);
+    const bad = buildCandidateFromForm({ ...FORM, monthlySales12m: "1.0.0 2 3 4 5 6 7 8 9 10 11 12" }, ctx);
+    expect(!bad.ok && bad.errors.monthlySales12m).toMatch(/12 valores/);
+  });
+
   it("requires the Xray upload (Hunter's data)", () => {
     const r = buildCandidateFromForm(FORM, { ...ctx, derived: {} });
     expect(!r.ok && r.errors.xray).toMatch(/Xray/);
