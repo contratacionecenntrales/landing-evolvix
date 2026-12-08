@@ -1120,3 +1120,51 @@ model SalesReading {
 
   @@index([trackingId, readAt])
 }
+
+// ─── F14 · Mejora continua ────────────────────────────────────────────────────────────
+
+/// One audit of the improvement auditor (worker every 15 min, «Auditar ahora» or `pnpm ops:improve`).
+model ImprovementRun {
+  id            String    @id @default(cuid())
+  trigger       String
+  mode          String
+  status        String /// SUCCEEDED · FAILED
+  policyVersion String
+  found         Int       @default(0)
+  created       Int       @default(0)
+  reopened      Int       @default(0)
+  resolved      Int       @default(0)
+  error         String?
+  startedAt     DateTime
+  finishedAt    DateTime?
+
+  @@index([startedAt])
+}
+
+/// A backlog item: one per key. OPEN · ACCEPTED (the CEO wants it done) · DISMISSED (not worth it while it lasts) ·
+/// RESOLVED (the condition disappeared; it reopens if it comes back).
+model ImprovementFinding {
+  id             String    @id @default(cuid())
+  key            String    @unique
+  rule           String
+  area           String
+  kind           String /// CODE · DATA · POLICY · DECISION
+  severity       String /// HIGH · MEDIUM · LOW
+  priority       Int
+  status         String    @default("OPEN")
+  title          String
+  detail         String
+  recommendation String
+  owner          String
+  href           String
+  evidence       Json
+  occurrences    Int       @default(1)
+  firstSeenAt    DateTime
+  lastSeenAt     DateTime
+  resolvedAt     DateTime?
+  decidedAt      DateTime?
+  decisionNote   String?
+  policyVersion  String
+
+  @@index([status, priority])
+}

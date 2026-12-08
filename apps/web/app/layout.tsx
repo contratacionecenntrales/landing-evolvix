@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap } from "lucide-react";
+import { Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap, RefreshCw } from "lucide-react";
 import { alertCounts } from "@/lib/ops";
 import { learningNotice } from "@/lib/learning";
+import { improvementNotice } from "@/lib/improvement";
 import { accessConfig, SESSION_COOKIE, verifySession } from "@/lib/session";
 import { logoutAction } from "./acceso/actions";
 import "./globals.css";
@@ -29,6 +30,7 @@ const NAV = [
   { href: "/puesta-en-marcha", label: "Puesta en marcha", Icon: Rocket },
   { href: "/conexiones", label: "Conexiones", Icon: Cable },
   { href: "/aprendizaje", label: "Aprendizaje", Icon: GraduationCap },
+  { href: "/mejora-continua", label: "Mejora continua", Icon: RefreshCw },
 ];
 
 export const dynamic = "force-dynamic";
@@ -43,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </html>
     );
   }
-  const [counts, learning] = await Promise.all([alertCounts(), learningNotice()]);
+  const [counts, learning, improvements] = await Promise.all([alertCounts(), learningNotice(), improvementNotice()]);
   const learningPending = (learning?.pendingCalibration ? 1 : 0) + (learning?.awaitingTacos.length ?? 0);
   const mode = process.env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX";
   return (
@@ -76,6 +78,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                       title={[learning?.pendingCalibration ? `calibración ${learning.pendingCalibration.version} pendiente de tu decisión` : "", learning?.awaitingTacos.length ? `${learning.awaitingTacos.length} lanzamiento(s) esperan tu TACoS` : ""].filter(Boolean).join(" · ")}
                     >
                       {learningPending}
+                    </span>
+                  ) : null}
+                  {href === "/mejora-continua" && improvements > 0 ? (
+                    <span data-testid="improvement-badge" className="ml-auto rounded-full bg-surface-2 px-1.5 text-xs font-semibold text-ink" title={`${improvements} mejora(s) de prioridad alta abiertas`}>
+                      {improvements}
                     </span>
                   ) : null}
                 </Link>

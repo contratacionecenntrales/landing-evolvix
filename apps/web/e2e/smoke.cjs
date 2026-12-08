@@ -365,6 +365,20 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("puesta en marcha:", states.join(","));
   await page.screenshot({ path: OUT + "27-puesta-en-marcha.png", fullPage: true });
 
+  // F14 · mejora continua: the auditor finds the seeded drifts (forecast bias of the SANDBOX launches), the CEO accepts one
+  await page.goto(BASE + "/mejora-continua");
+  await page.click('[data-testid="audit-now"]');
+  await page.waitForLoadState("networkidle");
+  const items = page.locator('[data-testid="improvement"]');
+  const keys = await items.evaluateAll((els) => els.map((e) => e.dataset.key));
+  if (!keys.some((k) => k.startsWith("forecast:"))) throw new Error(`mejora continua: ${keys.join(",")}`);
+  const open = page.locator('[data-testid="improvement"][data-status="OPEN"]').first();
+  const key = await open.getAttribute("data-key");
+  await open.locator('[data-testid="improvement-accept"]').click();
+  await page.locator(`[data-testid="improvement"][data-key="${key}"][data-status="ACCEPTED"]`).waitFor({ timeout: 15000 });
+  console.log("mejora continua:", keys.length, "mejoras · aceptada", key);
+  await page.screenshot({ path: OUT + "28-mejora-continua.png", fullPage: true });
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

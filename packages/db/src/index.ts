@@ -43,3 +43,4 @@ export { createAgentRuntime, type AgentRuntimeHandle, type AgentRunRequest, type
 export { createGoLiveRuntime, findMigrationsDir, type GoLiveRuntime } from "./golive-runtime.js";
 export { createConnectionsRuntime, type ConnectionsRuntime, type ReadinessRun, type ReadinessRunOptions } from "./connections-runtime.js";
 export { createLearningRuntime, activeGatekeeperPolicy, LaunchNotRecordedError, type LearningRuntime, type ActivePolicy, type RecordLaunchInput, type ReadingConfirmation, type LearningNotice } from "./learning.js";
+export { createImprovementRuntime, type ImprovementRuntime, type ImprovementAuditResult } from "./improvement-runtime.js";

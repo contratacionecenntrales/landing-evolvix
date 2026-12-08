@@ -62,7 +62,8 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Arranque (F12·E1 ✅) | `@evolvix/ops` `runReadiness` + evaluadores puros (`assessAmazonView`, `assessTikTokSettlements`, `assessWalmartItems`, `assessAds`, `assessScrapers`, `assessHelium10`; política `evolvix-readiness-2026.12`) · muestras de solo lectura del gateway (`tiktokSettlementSample`, `walmartSample`, `adsSample`) · `ReadinessCheck` (nombres de campos y hallazgos, nunca valores) · «Comprobar datos» / «Comprobar arranque» en `/conexiones` · `pnpm ops:readiness [FUENTE…]` |
 | Capturas (F12·E2, en curso) | `@evolvix/marketplaces` `capturingTransport` + `anonymizeCapture` (política `evolvix-capture-2026.12`: sin cabeceras ni parámetros de firma, tokens «REDACTED», ids de la cuenta seudonimizados con la misma forma en cuerpos, rutas y consultas, datos personales tapados, volúmenes privados × un factor no guardado, bloqueo `CaptureLeakError` si queda una clave) · opciones `wrap` y `recordings` de las factorías (marketplaces e inteligencia) · `pnpm ops:readiness --record` / `--replay=<carpeta>` |
 | Puesta en marcha (F12·E3) | `@evolvix/ops` `assessPreflight` + `goLivePlan` (puros, política `evolvix-golive-2026.12`) · `@evolvix/db` `createGoLiveRuntime` (BD, migraciones, pgvector, Redis, acceso, LLM, datos de demostración; ruta de 9 pasos hasta el primer nicho real) · acceso por contraseña (`middleware.ts` + `lib/session.ts`: cookie HMAC-SHA256 de 12 h, obligatorio en LIVE) · sala `/puesta-en-marcha` · `pnpm ops:preflight` · `Dockerfile` + `docker-compose.prod.yml` (Postgres, Redis, migraciones, web, worker, herramientas y HTTPS con Caddy) · `pnpm db:seed --essentials` (por defecto en LIVE) |
-| Multimercado (F13) | formulario del nicho con «Otros mercados» (`lib/candidate-form.ts`: campos `m_<MP>_*`, arancel heredado solo dentro de la misma aduana) → un `CandidateInput` con todos los mercados; M11 y la economía por mercado sin cambios en el motor |
+| Multimercado (F13 ✅) | formulario del nicho con «Otros mercados» (`lib/candidate-form.ts`: campos `m_<MP>_*`, arancel heredado solo dentro de la misma aduana) → un `CandidateInput` con todos los mercados; M11 y la economía por mercado sin cambios en el motor |
+| Mejora continua (F14) | `@evolvix/ops` `auditImprovements` + `reconcileImprovements` (puros, política `evolvix-improve-2026.12`: agentes y scouts que fallan, contratos de datos, formatos reales que difieren, sesgo de previsión, decisiones esperando, alertas repetidas, trabajos que fallan, datos que faltan, evaluaciones antiguas) · `@evolvix/db` `createImprovementRuntime` · `ImprovementFinding`, `ImprovementRun` · el worker audita cada 15 min · sala `/mejora-continua` · `pnpm ops:improve [--json]` · agente de código cada 6 h (`docs/mejora-continua.md`): una mejora por pasada en una rama, nunca fusiona |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -74,6 +75,7 @@ evolvix/
 ├── pnpm-workspace.yaml
 ├── tsconfig.base.json
 ├── docker-compose.yml            # Postgres+pgvector, Redis
+├── docs/mejora-continua.md       # F14: protocolo del agente de código (cada 6 h, una mejora por pasada en su rama)
 ├── Dockerfile · docker-compose.prod.yml · .env.production.example   # F12·E3: servidor (web, worker, migraciones, HTTPS)
 ├── .env.example
 ├── apps/
@@ -84,6 +86,7 @@ evolvix/
 │       │   │                     #   /agentes  ·  /agentes/[id] (informe + consultas + traza)
 │       │   │                     #   F6: /sala-de-juntas · /radar · /sourcing (Pantalla 3) · /laboratorio (Pantalla 5)
 │       │   │                     #   F10: /conexiones · /aprendizaje (resultados reales, propuesta, decisión del CEO)
+│       │   │                     #   F14: /mejora-continua (lista priorizada, aceptar/descartar, auditar ahora)
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
@@ -146,6 +149,7 @@ evolvix/
 │   │   ├── src/sales.ts          #   F11: buildLaunchReading (ventas → borrador de resultado, procedencia), completeLaunchOutcome
 │   │   ├── src/readiness.ts  #   F12: comprobación de arranque (muestra real por fuente frente al formato esperado; evaluadores puros)
 │   │   ├── src/golive.ts         #   F12·E3: assessPreflight (servidor) + goLivePlan (ruta al primer nicho real), puros
+│   │   ├── src/improvement.ts    #   F14: auditImprovements + reconcileImprovements (mejora continua), puros
 │   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
 │   │   └── src/store.ts          #   OpsStore (puerto) · memory-store.ts (tests)
@@ -210,7 +214,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -218,6 +222,7 @@ evolvix/
 │                                 #   F10: connections-runtime.ts (overview, probe, probeAll)
 │                                 #   F12: connections-runtime.ts (readiness, checkReadiness, checkAllReadiness; muestras del pipeline)
 │                                 #   F12·E3: golive-runtime.ts (preflight, plan) · seed --essentials
+│                                 #   F14: improvement-runtime.ts (facts, audit, overview, decide, notice)
 │                                 #   F10·E2: learning.ts (activeGatekeeperPolicy, record, importCsv, loadSandbox, calibrate, decide, revert)
 │                                 #   F11: learning.ts (track, untrack, salesPort, confirmReading, calibrateIfChanged, salesOverview, notice)
 ```
@@ -319,6 +324,9 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   `SalesReading.payload` (`advertising`, `suggestedTacos`); `SalesReading.tacos` sigue siendo el que confirma el CEO
 - **F12·E1** `ReadinessCheck` (comprobación de arranque de una fuente: estado READY/MISMATCH/INCONCLUSIVE/FAILED/NOT_CONFIGURED, modo,
   `production` = LIVE y READY, resumen, muestra, hallazgos esperado/llegó/arreglo, **nombres** de los campos recibidos, versión de política)
+- **F14** `ImprovementFinding` (mejora del backlog, una por clave: regla, área, tipo CODE/DATA/POLICY/DECISION, gravedad, prioridad 0-100,
+  propuesta, responsable, evidencia; OPEN/ACCEPTED/DISMISSED/RESOLVED, ocurrencias, nota del CEO) · `ImprovementRun` (cada auditoría: origen,
+  modo, cifras nuevas/reabiertas/resueltas, error)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -356,6 +364,7 @@ pnpm ops:readiness --replay=captures/<instante>   # repite la comprobación sobr
 pnpm ops:preflight         # ¿puede este servidor funcionar de verdad? (BD, migraciones, Redis, acceso, LLM) + ruta al primer nicho real; código 1 si algo bloquea
 pnpm db:seed --essentials  # solo organigrama y criterios de Jarvis (por defecto con EVOLVIX_MODE=LIVE; --demo fuerza los datos de demostración)
 docker compose -f docker-compose.prod.yml up -d --build   # servidor completo (ver README «Puesta en marcha en un servidor»)
+pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
 npx tsx packages/connectors/scripts/build-launch-fixture.ts   # regenera los lanzamientos SANDBOX
@@ -701,7 +710,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - 463 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 57 ops ·
       23 integración Postgres/Redis · 14 web) + smoke E2E (incluye «Puesta en marcha»).
 
-- [ ] **Fase 13 — Evaluación multimercado** (terminada 2026-12-08, pendiente de confirmación del CEO)
+- [x] **Fase 13 — Evaluación multimercado** (completada 2026-12-08, confirmada por el CEO)
   - El formulario del nicho evalúa a la vez el marketplace principal y los que marque el CEO en «Otros mercados» (US, UE, UK, Walmart,
     TikTok Shop), cada uno con su precio, IVA, tarifas, fulfilment y aranceles de su aduana: la métrica 11 deja de marcar «un solo mercado»
     y la evaluación muestra la economía de cada mercado (`evaluations.save` ya creaba un listing por mercado).
@@ -710,6 +719,30 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 467 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 58 ops ·
     22 integración Postgres/Redis · 18 web: el formulario de 5 mercados reproduce exactamente el candidato SANDBOX) + smoke E2E
     (evaluación con Amazon US + TikTok US + Amazon DE: TikTok hereda el arancel de Amazon US, M11 = 1,00).
+
+- [ ] **Fase 14 — Mejora continua 24/7** (terminada 2026-12-08, pendiente de confirmación del CEO)
+  - **Auditor interno** (`auditImprovements`, puro, política `evolvix-improve-2026.12`): lee las tablas del propio sistema (ventana de
+    14 días) y convierte en una lista priorizada lo que se repite o se desvía:
+    - agentes o scouts que fallan (≥ 20 % con ≥ 3 ejecuciones; alta ≥ 50 %) y scouts que incumplen su contrato de datos;
+    - fuentes cuya comprobación de arranque difiere (MISMATCH) o falla;
+    - previsión optimista frente a los resultados reales (sesgo de margen, ROI, precio, ACOS, devoluciones y coste aterrizado de la última
+      calibración, con ≥ 5 lanzamientos maduros);
+    - decisiones esperando (calibración, TACoS, alertas críticas abiertas > 7 días) y alertas que vuelven (≥ 3 veces);
+    - trabajos programados que fallan, lecturas de ventas fallidas o incompletas;
+    - datos que faltan en ≥ 30 % de las evaluaciones (con qué hay que aportarlos) y evaluaciones de productos activos de más de 30 días.
+  - Cada mejora: tipo (código, datos, política o decisión), gravedad, prioridad 0-100, propuesta, responsable, evidencia y enlace.
+    **Propone, nunca aplica.** Una por clave (`reconcileImprovements`): las nuevas se abren, las que siguen se refrescan (un descarte se
+    mantiene mientras dure la causa), las que desaparecen se resuelven solas y se reabren si vuelven. Las nuevas de prioridad alta se avisan
+    por el webhook (LIVE).
+  - El worker audita al arrancar y **cada 15 minutos**; sin worker, la sala audita al abrirse si la última auditoría tiene más de 15 minutos.
+    Sala `/mejora-continua` (lista, aceptar/descartar/reabrir con nota, «Auditar ahora», últimas auditorías, contador en la navegación) y
+    `pnpm ops:improve [--json]`.
+  - **Agente de código** cada 6 horas (tarea programada de Claude Code, `docs/mejora-continua.md`): pasa tests, estrés y el auditor sobre
+    los datos de demostración, elige **una** mejora (test roto → mejora de código del auditor → error encontrado → rendimiento medido o
+    deuda), la implementa con un test que fallaba antes y la deja en su rama. **Nunca fusiona**, no abre PR, no cambia la política del
+    Gatekeeper ni toca claves: entra en producción solo si el CEO la aprueba.
+  - 474 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 64 ops ·
+    23 integración Postgres/Redis · 18 web) + smoke E2E (auditar → 5 mejoras sobre los datos de demostración → aceptar una).
 
 ## 10. Decisiones y deuda conocida
 
@@ -975,6 +1008,14 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - El límite de intentos vive en memoria del proceso web (se reinicia con él); detrás de Caddy el cliente sale de `X-Forwarded-For`.
   - La web escucha en 127.0.0.1 por defecto: se publica por Caddy (`--profile https`) u otro proxy con HTTPS.
   - La imagen lleva el monorepo completo (los paquetes son fuentes TS y el worker corre con `tsx`): más grande, pero un único artefacto.
+- **Mejora continua (F14)**:
+  - El auditor solo lee tablas propias: no llama a fuentes externas ni al LLM, no crea evaluaciones ni mueve etapas. Sin aleatoriedad: los
+    mismos hechos dan la misma lista (orden por prioridad y clave). Umbrales en `IMPROVEMENT_POLICY`.
+  - Los errores que muestra se recortan a una línea sin cadenas de conexión ni valores de `token=`/`key=`/`secret=`.
+  - El agente de código trabaja en ramas propias a partir de `claude/evolvix-phase-1-foundation-4jwt6z`; el CEO revisa y decide qué se
+    fusiona. Una pasada sin mejora que valga la pena no hace commit. Coste: cada pasada consume uso de Claude (4 al día).
+  - Un campo de formulario llamado `action` o `id` tapa propiedades del `<form>` en el navegador: en las salas, los botones con varias
+    decisiones usan `formAction` con la decisión ligada (`action.bind(null, …)`).
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

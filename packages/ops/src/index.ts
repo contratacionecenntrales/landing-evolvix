@@ -14,3 +14,4 @@ export { CONNECTIONS, connectionStatus, connectionsOverview, type ConnectionCate
 export { probeConnection, type ProbeCheck, type ProbeDeps, type ProbeResult } from "./probes.js";
 export * from "./readiness.js";
 export * from "./golive.js";
+export * from "./improvement.js";

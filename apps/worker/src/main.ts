@@ -3,7 +3,7 @@
  * Registers the scheduled jobs (daily briefing, marketplace sync; policy evolvix-ops) and runs every
  * job enqueued by the Command Center or by the schedules. Requires REDIS_URL and DATABASE_URL.
  */
-import { createAgentRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
+import { createAgentRuntime, createImprovementRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
 import { OPS_POLICY } from "@evolvix/ops";
 import { BullQueue, startAgentWorker, startPortfolioWorker, startSwarmWorker, startWorker } from "@evolvix/ops/bull";
 
@@ -32,11 +32,20 @@ async function sweep() {
 }
 await sweep();
 const sweepTimer = setInterval(() => void sweep(), OPS_POLICY.agents.sweepEveryMinutes * 60_000);
+// F14: continuous improvement — the auditor reads the system's own tables every few minutes, 24/7 (proposes, never applies)
+const improvement = createImprovementRuntime({ db: rt.db });
+async function improve() {
+  const r = await improvement.audit("schedule").catch((e: unknown) => { console.error(`mejora continua: ${e instanceof Error ? e.message : String(e)}`); return null; });
+  if (r && r.created + r.reopened + r.resolved > 0) console.log(`  🔁 mejora continua: ${r.found} pendiente(s) · ${r.created} nueva(s) · ${r.reopened} reabierta(s) · ${r.resolved} resuelta(s)`);
+}
+await improve();
+const improveTimer = setInterval(() => void improve(), improvement.policy.everyMinutes * 60_000);
 
 console.log(`Evolvix worker · ${OPS_POLICY.version} · modo ${process.env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX"}`);
 for (const s of schedules) console.log(`  ⏱  ${s.id.padEnd(17)} ${s.pattern}  (${s.tz})`);
 console.log("  🐝 swarm-mission     cola «swarm» (misiones del enjambre)");
 console.log("  📊 portfolio-run     cola «portfolio» (análisis masivo por rondas)");
+console.log(`  🔁 mejora continua  cada ${improvement.policy.everyMinutes} min (${improvement.policy.version})`);
 console.log(`  🤖 agent-run         cola «agents» (agentes y delegaciones de Jarvis, ${OPS_POLICY.agents.concurrency} a la vez)`);
 for (const c of rt.connectors()) console.log(`  ⇄  ${c.channel.padEnd(20)} ${c.mode.padEnd(12)} ${c.detail}`);
 
@@ -46,6 +55,7 @@ async function shutdown(signal: string) {
   await swarmWorker.close();
   await portfolioWorker.close();
   clearInterval(sweepTimer);
+  clearInterval(improveTimer);
   await agentWorker.close();
   await queue.close();
   await rt.db.$disconnect();

@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createLearningRuntime, createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
 import { OPS_POLICY } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -679,6 +679,41 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     } finally {
       if (trackingId) await db!.launchTracking.delete({ where: { id: trackingId } });
       await db!.policyActivation.deleteMany({ where: { id: { notIn: before.map((b) => b.id) } } });
+    }
+  }, 30_000);
+  it("F14 · the improvement auditor turns repeated agent failures into a backlog item that resolves itself", async () => {
+    // a clock far ahead: only the rows this test creates fall inside the 14-day window
+    const at = new Date("2031-03-10T10:00:00.000Z");
+    const rt = createImprovementRuntime({ db: db!, env: { EVOLVIX_MODE: "SANDBOX" }, clock: () => at });
+    const ids: string[] = [];
+    try {
+      for (const [i, status] of (["FAILED", "FAILED", "FAILED", "SUCCEEDED"] as const).entries()) {
+        const r = await db!.agentRun.create({ data: { agent: "MEDIA_BUYER", status, task: "f14", input: {}, error: status === "FAILED" ? "Tool ppc_plan: CPC ausente\nstack" : null, startedAt: new Date(at.getTime() - (i + 1) * 3_600_000) } });
+        ids.push(r.id);
+      }
+      const first = await rt.audit("test");
+      const item = first.findings.find((f) => f.key === "agent-failures:MEDIA_BUYER");
+      expect(item).toMatchObject({ kind: "CODE", severity: "HIGH", evidence: { failed: 3, runs: 4, rate: 0.75, topError: "Tool ppc_plan: CPC ausente" } });
+      const row = await db!.improvementFinding.findUniqueOrThrow({ where: { key: "agent-failures:MEDIA_BUYER" } });
+      expect(row.status).toBe("OPEN");
+      expect(await rt.notice()).toBeGreaterThan(0);
+
+      // the CEO dismisses it: a new audit keeps the dismissal while the condition lasts
+      await rt.decide(row.id, "DISMISS", "lo revisamos el mes que viene");
+      await rt.audit("test");
+      expect((await db!.improvementFinding.findUniqueOrThrow({ where: { id: row.id } })).status).toBe("DISMISSED");
+
+      // the cause disappears → resolved on the next audit; it cannot be decided any more
+      await db!.agentRun.deleteMany({ where: { id: { in: ids } } });
+      const second = await rt.audit("test");
+      expect(second.findings.some((f) => f.key === "agent-failures:MEDIA_BUYER")).toBe(false);
+      expect((await db!.improvementFinding.findUniqueOrThrow({ where: { id: row.id } })).status).toBe("RESOLVED");
+      await expect(rt.decide(row.id, "ACCEPT")).rejects.toThrow(/resolvió/);
+      const ov = await rt.overview();
+      expect(ov.lastRun).toMatchObject({ status: "SUCCEEDED", trigger: "test" });
+    } finally {
+      await db!.agentRun.deleteMany({ where: { id: { in: ids } } });
+      await db!.improvementFinding.deleteMany({ where: { key: "agent-failures:MEDIA_BUYER" } });
     }
   }, 30_000);
 });

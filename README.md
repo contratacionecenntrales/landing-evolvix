@@ -251,6 +251,15 @@ Para ajustar el sistema a tu formato real sin compartir nada sensible, ejecuta `
 privados escalados). Si quedara cualquier clave en el resultado, no se escribe nada. `pnpm ops:readiness --replay=captures/<instante>`
 repite la comprobación sobre esa captura.
 
+## Mejora continua 24/7 (Fase 14)
+
+- **Auditor interno**: el worker revisa el sistema cada 15 minutos (agentes y scouts que fallan, datos reales con otro formato,
+  previsiones optimistas frente a los resultados, decisiones esperando, alertas que vuelven, trabajos que fallan, datos que faltan) y deja
+  una lista priorizada en **Mejora continua** (`/mejora-continua`). Acepta, descarta con nota o reabre cada mejora; las que dejan de
+  ocurrir se resuelven solas. En la terminal: `pnpm ops:improve`.
+- **Agente de código**: cada 6 horas trabaja sobre el repositorio según `docs/mejora-continua.md`: una mejora por pasada, con su test, en
+  una rama aparte. Nunca fusiona ni cambia la política del Gatekeeper: lo revisas y decides.
+
 ## Puesta en marcha en un servidor (Fase 12)
 
 Necesitas un servidor Linux con Docker (2 vCPU y 4 GB bastan para empezar) y, para HTTPS, un dominio apuntando a él.

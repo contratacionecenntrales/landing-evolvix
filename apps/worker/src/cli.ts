@@ -8,14 +8,15 @@
  * pnpm ops:calibrate [resultados.csv | --sandbox] — learning loop: record launch results (optional) and calibrate the Gatekeeper policy (proposal only; the CEO decides in /aprendizaje).
  * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; recalibrates if results changed).
  * pnpm ops:preflight                — F12: can this server run for real (database, migrations, Redis, access, LLM) and the route to the first real niche. Exit 1 if something blocks.
+ * pnpm ops:improve                  — F14: audit the system now (continuous improvement): prioritised backlog of what keeps failing or drifting. --json for the code agent.
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createConnectionsRuntime, createGoLiveRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime, type ReadinessRunOptions } from "@evolvix/db";
+import { createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
-import { InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
+import { improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const useQueue = rest.includes("--queue");
@@ -200,8 +201,15 @@ try {
     console.log(`\nRuta hasta el primer nicho real · ${done}/${total}`);
     for (const [i, st] of steps.entries()) console.log(`  ${sIcon[st.state]} ${i + 1}. ${st.title.padEnd(42)} ${st.detail}${st.state !== "DONE" && st.action?.command ? ` (${st.action.command})` : ""}`);
     if (!preflight.ok) process.exitCode = 1;
+  } else if (cmd === "improve") {
+    const r = await createImprovementRuntime({ db: rt.db }).audit("cli");
+    if (rest.includes("--json")) console.log(JSON.stringify(r.findings, null, 2));
+    else {
+      console.log(`Mejora continua · ${r.found} mejora(s) · ${r.created} nueva(s) · ${r.reopened} reabierta(s) · ${r.resolved} resuelta(s) sola(s)`);
+      console.log(improvementDigest(r.findings, 20));
+    }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight [--queue|--probe|--sandbox|--record|--replay=<carpeta>] [productId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve [--queue|--probe|--sandbox|--record|--replay=<carpeta>] [productId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {
