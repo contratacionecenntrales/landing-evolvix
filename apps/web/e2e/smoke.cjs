@@ -64,12 +64,24 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("validation error shown; name kept:", await page.inputValue('[name="name"]'));
 
   await fill("monthlySales12m", "9800, 9400, 10100, 10400, 10900, 11200, 10800, 10600, 11000, 11800, 12900, 12400");
+  // F13: two more markets — TikTok US inherits the US customs (duty left empty), Amazon DE types its own
+  await page.check('[data-testid="extra-market-toggle"][data-market="TIKTOK_US"]');
+  await page.check('[data-testid="extra-market-toggle"][data-market="AMAZON_DE"]');
+  for (const [k, v] of Object.entries({ sellingPrice: "24.99", returnRate: "6", unsellableReturnShare: "50", avgMonthsInStorage: "2",
+    fulfillmentFee: "3.58", affiliateCommissionRate: "18", affiliateOrderShare: "60" })) await fill(`m_TIKTOK_US_${k}`, v);
+  for (const [k, v] of Object.entries({ sellingPrice: "26.99", dutyRate: "6.5", returnRate: "6", unsellableReturnShare: "50", avgMonthsInStorage: "2",
+    fulfillmentFee: "4.2", storageCostPerUnitMonth: "0.09" })) await fill(`m_AMAZON_DE_${k}`, v);
   await Promise.all([page.waitForURL(/\/evaluaciones\//, { timeout: 20000 }), page.click('button:has-text("Evaluar con el Gatekeeper")')]);
   console.log("evaluation", page.url());
   console.log("verdict text:", await page.locator("header").innerText());
   await page.screenshot({ path: OUT + "3-evaluacion.png", fullPage: true });
   const json = await (await page.request.get(page.url() + "/json")).json();
   console.log("json score", json.result.totalScore, json.result.verdict, json.result.inputHash.slice(0, 12));
+  const mkts = json.input.markets.map((m) => m.marketplace);
+  const tt = json.input.markets.find((m) => m.marketplace === "TIKTOK_US");
+  if ([...mkts].sort().join(",") !== "AMAZON_DE,AMAZON_US,TIKTOK_US" || mkts[0] !== "AMAZON_US" || tt.dutyRate !== 0.034 || tt.additionalTariffRate !== 0.25) throw new Error(`multi-market input: ${mkts} ${JSON.stringify(tt)}`);
+  const m11 = json.result.metrics.find((m) => m.id === "M11_CROSS_MARKET");
+  console.log("multimercado:", Object.keys(json.result.unitEconomics).join(","), "| M11", m11.score.toFixed(2), m11.status ?? "");
 
   // Phase 3: send the evaluation to agents (SANDBOX playbooks over the real tools)
   const evalUrl = page.url();

@@ -1,6 +1,6 @@
 import {
-  GatekeeperInputError, MARKETPLACE_PROFILES, parseCandidate,
-  type CandidateInput, type DefectCluster, type MarketSignals, type MarketplaceId, type ProductAttributes,
+  GatekeeperInputError, MARKETPLACE_PROFILES, MARKETPLACES, parseCandidate,
+  type CandidateInput, type DefectCluster, type MarketEconomicsInput, type MarketSignals, type MarketplaceId, type ProductAttributes,
 } from "@evolvix/gatekeeper";
 
 /**
@@ -20,6 +20,51 @@ export const ATTRIBUTE_FIELDS: Array<[keyof ProductAttributes, string]> = [
   ["isCosmetic", "Cosmético"], ["isDietarySupplement", "Suplemento dietético"],
   ["isMedicalDevice", "Producto sanitario"], ["isTextile", "Textil"],
 ];
+
+/**
+ * F13 · Multi-market evaluation. Besides the niche's main marketplace the form can add any other marketplace: each one
+ * is a block of fields named `m_<MARKETPLACE>_<field>` switched on by `m_<MARKETPLACE>_on`.
+ * The only value that may be left empty and inherited is customs (duty and extra tariff): it is the same for every
+ * marketplace of one region (US / EU / UK), so it comes from the main marketplace or another selected one of that region.
+ * Prices, returns, storage and fulfilment differ per channel and are never inherited.
+ */
+export const marketField = (mp: MarketplaceId, field: string) => `m_${mp}_${field}`;
+
+/** Marketplaces the form can add, by region, the main one excluded. */
+export function extraMarketplaces(primary: MarketplaceId): Array<{ region: string; marketplaces: MarketplaceId[] }> {
+  const label = { US: "Estados Unidos", EU: "Unión Europea", UK: "Reino Unido" } as const;
+  return (["US", "EU", "UK"] as const).map((r) => ({
+    region: label[r],
+    marketplaces: MARKETPLACES.filter((m) => m !== primary && MARKETPLACE_PROFILES[m].region === r),
+  }));
+}
+
+/** A market block needs a fulfilment fee except Amazon US (FBA reference schedule). */
+export const needsFulfillmentFee = (mp: MarketplaceId) => mp !== "AMAZON_US";
+
+/** Form values (as the user types them) of the extra markets of a candidate: SANDBOX prefill and tests. */
+export function marketFormValues(markets: MarketEconomicsInput[], primary: MarketplaceId): FormValues {
+  const p100 = (x: number) => String(Math.round(x * 10000) / 100);
+  const out: FormValues = {};
+  for (const m of markets) {
+    if (m.marketplace === primary) continue;
+    const f = (k: string, v: string | undefined) => { if (v !== undefined) out[marketField(m.marketplace, k)] = v; };
+    f("on", "on");
+    f("sellingPrice", String(m.sellingPrice));
+    f("dutyRate", p100(m.dutyRate));
+    f("additionalTariffRate", p100(m.additionalTariffRate));
+    f("returnRate", p100(m.returnRate));
+    f("unsellableReturnShare", p100(m.unsellableReturnShare));
+    f("avgMonthsInStorage", String(m.avgMonthsInStorage));
+    f("referralRate", m.referralRate === undefined ? undefined : p100(m.referralRate));
+    f("fulfillmentFee", m.fulfillmentFee === undefined ? undefined : String(m.fulfillmentFee));
+    f("inboundFeePerUnit", m.inboundFeePerUnit === undefined ? undefined : String(m.inboundFeePerUnit));
+    f("storageCostPerUnitMonth", m.storageCostPerUnitMonth === undefined ? undefined : String(m.storageCostPerUnitMonth));
+    f("affiliateCommissionRate", m.affiliateCommissionRate === undefined ? undefined : p100(m.affiliateCommissionRate));
+    f("affiliateOrderShare", m.affiliateOrderShare === undefined ? undefined : p100(m.affiliateOrderShare));
+  }
+  return out;
+}
 
 export type FormResult =
   | { ok: true; candidate: CandidateInput }
@@ -84,19 +129,7 @@ export function buildCandidateFromForm(v: FormValues, ctx: FormContext): FormRes
           }),
     },
     primaryMarketplace: ctx.marketplace,
-    markets: [{
-      marketplace: ctx.marketplace,
-      sellingPrice: read.number("sellingPrice"),
-      dutyRate: read.percent("dutyRate"),
-      additionalTariffRate: read.optPercent("additionalTariffRate") ?? 0,
-      returnRate: read.percent("returnRate"),
-      unsellableReturnShare: read.percent("unsellableReturnShare"),
-      avgMonthsInStorage: read.number("avgMonthsInStorage"),
-      ...opt("referralRate", read.optPercent("referralRate")),
-      ...opt("fulfillmentFee", read.optNumber("fulfillmentFee")),
-      ...opt("inboundFeePerUnit", read.optNumber("inboundFeePerUnit")),
-      ...opt("storageCostPerUnitMonth", read.optNumber("storageCostPerUnitMonth")),
-    }],
+    markets: readMarkets(v, read, ctx.marketplace),
     signals: {
       monthlyUnits: ctx.derived.monthlyUnits ?? 0,
       competitors: ctx.derived.competitors ?? [],
@@ -132,10 +165,69 @@ export function buildCandidateFromForm(v: FormValues, ctx: FormContext): FormRes
   }
 }
 
+/** Main marketplace (unprefixed fields) + every extra marketplace switched on, with customs inherited within a region. */
+function readMarkets(v: FormValues, read: Reader, primary: MarketplaceId): MarketEconomicsInput[] {
+  const primaryMarket: MarketEconomicsInput = {
+    marketplace: primary,
+    sellingPrice: read.number("sellingPrice"),
+    dutyRate: read.percent("dutyRate"),
+    additionalTariffRate: read.optPercent("additionalTariffRate") ?? 0,
+    returnRate: read.percent("returnRate"),
+    unsellableReturnShare: read.percent("unsellableReturnShare"),
+    avgMonthsInStorage: read.number("avgMonthsInStorage"),
+    ...opt("referralRate", read.optPercent("referralRate")),
+    ...opt("fulfillmentFee", read.optNumber("fulfillmentFee")),
+    ...opt("inboundFeePerUnit", read.optNumber("inboundFeePerUnit")),
+    ...opt("storageCostPerUnitMonth", read.optNumber("storageCostPerUnitMonth")),
+  };
+  const extras = MARKETPLACES.filter((m) => m !== primary && (v[marketField(m, "on")] === "on" || v[marketField(m, "on")] === "true"));
+  const region = (m: MarketplaceId) => MARKETPLACE_PROFILES[m].region;
+
+  // customs typed per region: the main marketplace first, then the extra ones in list order
+  const customs = new Map<string, { dutyRate?: number; additionalTariffRate?: number }>();
+  const note = (m: MarketplaceId, duty: number | undefined, extra: number | undefined) => {
+    const c = customs.get(region(m)) ?? {};
+    if (c.dutyRate === undefined && duty !== undefined) c.dutyRate = duty;
+    if (c.additionalTariffRate === undefined && extra !== undefined) c.additionalTariffRate = extra;
+    customs.set(region(m), c);
+  };
+  note(primary, primaryMarket.dutyRate, read.optPercent("additionalTariffRate"));
+  const typed = extras.map((m) => ({ m, duty: read.optPercent(marketField(m, "dutyRate")), extra: read.optPercent(marketField(m, "additionalTariffRate")) }));
+  for (const t of typed) note(t.m, t.duty, t.extra);
+
+  const out = [primaryMarket];
+  for (const { m, duty, extra } of typed) {
+    const k = (f: string) => marketField(m, f);
+    const c = customs.get(region(m)) ?? {};
+    const dutyRate = duty ?? c.dutyRate;
+    if (dutyRate === undefined) read.fail(k("dutyRate"), `Obligatorio: ningún otro mercado de ${region(m)} tiene arancel`);
+    const fulfillmentFee = needsFulfillmentFee(m) ? read.number(k("fulfillmentFee")) : read.optNumber(k("fulfillmentFee"));
+    const affRate = read.optPercent(k("affiliateCommissionRate"));
+    const affShare = read.optPercent(k("affiliateOrderShare"));
+    if ((affRate === undefined) !== (affShare === undefined)) read.fail(k(affRate === undefined ? "affiliateCommissionRate" : "affiliateOrderShare"), "Indica comisión y cuota de afiliados, o ninguna");
+    out.push({
+      marketplace: m,
+      sellingPrice: read.number(k("sellingPrice")),
+      dutyRate: dutyRate ?? 0,
+      additionalTariffRate: extra ?? c.additionalTariffRate ?? 0,
+      returnRate: read.percent(k("returnRate")),
+      unsellableReturnShare: read.percent(k("unsellableReturnShare")),
+      avgMonthsInStorage: read.number(k("avgMonthsInStorage")),
+      ...opt("referralRate", read.optPercent(k("referralRate"))),
+      ...opt("fulfillmentFee", fulfillmentFee),
+      ...opt("inboundFeePerUnit", read.optNumber(k("inboundFeePerUnit"))),
+      ...opt("storageCostPerUnitMonth", read.optNumber(k("storageCostPerUnitMonth"))),
+      ...(affRate !== undefined && affShare !== undefined ? { affiliateCommissionRate: affRate, affiliateOrderShare: affShare } : {}),
+    });
+  }
+  return out;
+}
+
 class Reader {
   constructor(private readonly v: FormValues, private readonly errors: Record<string, string>) {}
 
   private raw(k: string) { return (this.v[k] ?? "").trim(); }
+  fail(k: string, message: string) { if (!this.errors[k]) this.errors[k] = message; }
 
   text(k: string): string {
     const s = this.raw(k);

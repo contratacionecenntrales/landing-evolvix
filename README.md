@@ -34,6 +34,10 @@ pnpm test && pnpm typecheck
 3. Revisa la **cobertura de datos**, completa en el formulario lo que Helium 10 no exporta
    (BSR 90/365 d, ventas de 12 meses, conversión PPC, escandallo) y pulsa
    **Evaluar con el Gatekeeper**.
+4. **Otros mercados** (Fase 13): marca dónde más venderías (Amazon UK/DE/FR/IT/ES, TikTok Shop, Walmart US) y rellena su
+   precio (con IVA en UE/UK), devoluciones y fulfilment. El arancel puede quedar vacío: se toma del otro mercado de la misma
+   aduana (EE. UU., UE o Reino Unido), nunca de otra. El Gatekeeper calcula la economía de cada mercado y la métrica 11
+   (escalabilidad) deja de marcar «un solo mercado».
 
 ## Agentes departamentales (Fase 3)
 

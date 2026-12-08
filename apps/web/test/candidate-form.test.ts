@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
-import { buildCandidateFromForm, type FormValues } from "@/lib/candidate-form";
+import { buildCandidateFromForm, extraMarketplaces, marketField, marketFormValues, type FormValues } from "@/lib/candidate-form";
 
 const c = SILICONE_CONTAINERS;
 const derived = { monthlyUnits: c.signals.monthlyUnits, competitors: c.signals.competitors, keywords: c.signals.keywords };
@@ -76,3 +76,56 @@ describe("buildCandidateFromForm", () => {
     expect(!r.ok && Object.keys(r.errors).some((k) => k.includes("returnRate"))).toBe(true);
   });
 });
+
+describe("evaluación multimercado (F13)", () => {
+  const FIVE: FormValues = { ...FORM, ...marketFormValues(c.markets, "AMAZON_US") };
+
+  it("the form with the 5 SANDBOX markets reproduces the SANDBOX candidate exactly, M11 included", () => {
+    const r = buildCandidateFromForm(FIVE, ctx);
+    if (!r.ok) throw new Error(JSON.stringify(r.errors));
+    expect(r.candidate.markets.map((m) => m.marketplace).sort()).toEqual(["AMAZON_DE", "AMAZON_UK", "AMAZON_US", "TIKTOK_US", "WALMART_US"]);
+    expect(r.candidate.markets[0]!.marketplace).toBe("AMAZON_US"); // the main one first
+    const at = "2026-12-06T00:00:00Z";
+    const a = evaluateCandidate(r.candidate, { evaluatedAt: at });
+    const b = evaluateCandidate(c, { evaluatedAt: at });
+    expect(a.totalScore).toBe(b.totalScore);
+    expect(a.metrics.map((m) => m.score)).toEqual(b.metrics.map((m) => m.score));
+    for (const mp of ["TIKTOK_US", "WALMART_US", "AMAZON_DE", "AMAZON_UK"]) {
+      expect(a.unitEconomics[mp]!.netProfit).toBeCloseTo(b.unitEconomics[mp]!.netProfit, 10);
+    }
+    expect(r.candidate.markets.find((m) => m.marketplace === "TIKTOK_US")).toMatchObject({ affiliateCommissionRate: 0.18, affiliateOrderShare: 0.6 });
+  });
+
+  it("customs are inherited only within a region; empty duty with no source in that region is an error", () => {
+    const blank = { ...FIVE, [marketField("TIKTOK_US", "dutyRate")]: "", [marketField("TIKTOK_US", "additionalTariffRate")]: "" };
+    const r = buildCandidateFromForm(blank, ctx);
+    if (!r.ok) throw new Error(JSON.stringify(r.errors));
+    expect(r.candidate.markets.find((m) => m.marketplace === "TIKTOK_US")).toMatchObject({ dutyRate: 0.034, additionalTariffRate: 0.25 }); // from Amazon US
+    const de = buildCandidateFromForm({ ...FIVE, [marketField("AMAZON_DE", "dutyRate")]: "" }, ctx);
+    expect(!de.ok && de.errors[marketField("AMAZON_DE", "dutyRate")]).toMatch(/EU/); // never from the US
+    const fr = buildCandidateFromForm({ ...FIVE, [marketField("AMAZON_FR", "on")]: "on", [marketField("AMAZON_FR", "sellingPrice")]: "27.49",
+      [marketField("AMAZON_FR", "returnRate")]: "6", [marketField("AMAZON_FR", "unsellableReturnShare")]: "50",
+      [marketField("AMAZON_FR", "avgMonthsInStorage")]: "2", [marketField("AMAZON_FR", "fulfillmentFee")]: "4.3" }, ctx);
+    if (!fr.ok) throw new Error(JSON.stringify(fr.errors));
+    expect(fr.candidate.markets.find((m) => m.marketplace === "AMAZON_FR")).toMatchObject({ dutyRate: 0.065, additionalTariffRate: 0 }); // from DE
+  });
+
+  it("an extra market needs its own price, returns, storage and fulfilment; affiliates come in pairs; switched-off blocks are ignored", () => {
+    const r = buildCandidateFromForm({ ...FIVE, [marketField("WALMART_US", "fulfillmentFee")]: "", [marketField("AMAZON_UK", "sellingPrice")]: "",
+      [marketField("TIKTOK_US", "affiliateOrderShare")]: "" }, ctx);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors[marketField("WALMART_US", "fulfillmentFee")]).toBe("Obligatorio");
+    expect(r.errors[marketField("AMAZON_UK", "sellingPrice")]).toBe("Obligatorio");
+    expect(r.errors[marketField("TIKTOK_US", "affiliateOrderShare")]).toMatch(/afiliados/);
+    const off = buildCandidateFromForm({ ...FIVE, [marketField("AMAZON_UK", "on")]: "", [marketField("AMAZON_UK", "sellingPrice")]: "" }, ctx);
+    expect(off.ok && off.candidate.markets.map((m) => m.marketplace)).not.toContain("AMAZON_UK");
+  });
+
+  it("the main marketplace is never offered as an extra one; the rest are grouped by region", () => {
+    const groups = extraMarketplaces("AMAZON_DE");
+    expect(groups.flatMap((g) => g.marketplaces)).not.toContain("AMAZON_DE");
+    expect(groups.map((g) => g.marketplaces.length)).toEqual([3, 7, 2]); // US: Amazon, TikTok, Walmart · EU: 4 Amazon + 4 TikTok − DE · UK: Amazon, TikTok
+  });
+});
+

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { Table, Td, Th } from "@/components/ui/table";
 import { VerdictBadge } from "@/components/verdict-badge";
-import { ATTRIBUTE_FIELDS } from "@/lib/candidate-form";
+import { ATTRIBUTE_FIELDS, extraMarketplaces, marketFormValues, needsFulfillmentFee } from "@/lib/candidate-form";
 import { compact, int, MARKETPLACE_LABEL, money, pct } from "@/lib/format";
 import { getNicheView } from "@/lib/niche";
 import { radarPrefill } from "@/lib/swarm";
@@ -230,7 +230,14 @@ export default async function NichePage({ params, searchParams }: { params: Prom
             projectId={project.id}
             marketplaceLabel={MARKETPLACE_LABEL[marketplace] ?? marketplace}
             currency={currency}
-            needsFulfillmentFee={marketplace !== "AMAZON_US"}
+            needsFulfillmentFee={needsFulfillmentFee(marketplace)}
+            extraMarkets={extraMarketplaces(marketplace).map((g) => ({
+              region: g.region,
+              markets: g.marketplaces.map((m) => {
+                const p = MARKETPLACE_PROFILES[m];
+                return { id: m, label: MARKETPLACE_LABEL[m] ?? m, currency: p.currency, region: p.region, needsFulfillment: needsFulfillmentFee(m), tiktok: p.channel === "TIKTOK", vatIncluded: p.vatRate > 0 };
+              }),
+            }))}
             attributes={ATTRIBUTE_FIELDS.map(([k, l]) => [k, l])}
             defaults={defaults}
             hints={{ medianPrice: suggestions.medianPrice ? money(suggestions.medianPrice, currency) : null }}
@@ -271,6 +278,8 @@ function formDefaults(projectName: string, category: string): FormDefaults {
     tiktokTrendGrowth30d: p100(c.signals.tiktokTrendGrowth30d ?? 0),
     avgEngagementRate: p100(c.social!.avgEngagementRate), demoability3s: String(c.social!.demoability3s),
     patentRisk: c.legal.patentRisk,
+    // F13: the SANDBOX niche also comes with the candidate's other 4 markets
+    ...(Object.fromEntries(Object.entries(marketFormValues(c.markets, "AMAZON_US")).filter(([, v]) => v !== undefined)) as FormDefaults),
     defects: c.reviews!.defectClusters.map((d) => `${d.theme}; ${p100(d.shareOfNegativeReviews)}; ${d.solvable ? "si" : "no"}; ${d.fixCostPerUnit}`).join("\n"),
   };
 }

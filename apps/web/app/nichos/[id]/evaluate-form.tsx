@@ -1,11 +1,14 @@
 "use client";
 
-import { startTransition, useActionState, type ReactNode } from "react";
+import { startTransition, useActionState, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { evaluateAction, type FormState } from "../actions";
 
 export type FormDefaults = Record<string, string>;
+
+export interface ExtraMarket { id: string; label: string; currency: string; region: string; needsFulfillment: boolean; tiktok: boolean; vatIncluded: boolean }
+export interface ExtraMarketGroup { region: string; markets: ExtraMarket[] }
 
 interface Props {
   projectId: string;
@@ -16,9 +19,10 @@ interface Props {
   defaults: FormDefaults;
   hints: { medianPrice: string | null };
   blocked: string | null;
+  extraMarkets: ExtraMarketGroup[];
 }
 
-export function EvaluateForm({ projectId, marketplaceLabel, currency, needsFulfillmentFee, attributes, defaults, hints, blocked }: Props) {
+export function EvaluateForm({ projectId, marketplaceLabel, currency, needsFulfillmentFee, attributes, defaults, hints, blocked, extraMarkets }: Props) {
   const [state, action, pending] = useActionState<FormState, FormData>(evaluateAction.bind(null, projectId), undefined);
   const err = state?.errors ?? {};
   // React resets uncontrolled forms after an action: re-seed with what the user sent.
@@ -94,6 +98,8 @@ export function EvaluateForm({ projectId, marketplaceLabel, currency, needsFulfi
         <Field vals={vals} err={err} name="storageCostPerUnitMonth" label={`Almacenaje por unidad y mes (${currency})`} required={false} />
       </Section>
 
+      <ExtraMarkets groups={extraMarkets} vals={vals} err={err} mainLabel={marketplaceLabel} />
+
       <Section title="Señales que Helium 10 no exporta" note="Agente Hunter — histórico de BSR y ventas (Keepa / Product Tracker), conversión PPC.">
         <Field vals={vals} err={err} name="bsr90dAvg" label="BSR medio 90 días" />
         <Field vals={vals} err={err} name="bsr365dAvg" label="BSR medio 365 días" />
@@ -135,11 +141,67 @@ export function EvaluateForm({ projectId, marketplaceLabel, currency, needsFulfi
       </Section>
 
       {state?.message ? <p role="alert" className="text-sm text-critical">{state.message}</p> : null}
-      {Object.keys(err).filter((k) => k.includes(".") || k === "xray" || k === "form").map((k) => (
+      {Object.keys(err).filter((k) => k.includes(".") || k === "xray" || k === "form" || k.startsWith("m_")).map((k) => (
         <p key={k} className="text-sm text-critical">{k}: {err[k]}</p>
       ))}
       <div><Button type="submit" disabled={pending || Boolean(blocked)}>{pending ? "Evaluando…" : "Evaluar con el Gatekeeper"}</Button></div>
     </form>
+  );
+}
+
+/**
+ * F13 · Otros mercados: each one switched on adds its own block. Customs may be left empty (same customs in the whole
+ * region); price, returns, storage and fulfilment are per channel.
+ */
+function ExtraMarkets({ groups, vals, err, mainLabel }: { groups: ExtraMarketGroup[]; vals: FormDefaults; err: Record<string, string>; mainLabel: string }) {
+  const all = groups.flatMap((g) => g.markets);
+  const [on, setOn] = useState<Set<string>>(() => new Set(all.filter((m) => vals[`m_${m.id}_on`] === "on").map((m) => m.id)));
+  const toggle = (id: string) => setOn((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const k = (id: string, f: string) => `m_${id}_${f}`;
+  return (
+    <fieldset className="rounded-lg border border-line p-4" data-testid="extra-markets">
+      <legend className="px-1 text-sm font-semibold">Otros mercados</legend>
+      <p className="mb-3 text-xs text-ink-2">
+        Además de {mainLabel}, marca dónde más venderías: el Gatekeeper calcula la economía de cada uno y la métrica 11 (escalabilidad)
+        deja de marcar «un solo mercado». El arancel puede quedar vacío: se toma del otro mercado de la misma aduana (EE. UU., UE o Reino Unido), nunca de otra.
+      </p>
+      <div className="flex flex-col gap-3">
+        {groups.map((g) => (
+          <div key={g.region} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span className="w-32 text-xs font-medium text-ink-2">{g.region}</span>
+            {g.markets.map((m) => (
+              <label key={m.id} className="flex items-center gap-1.5">
+                <input type="checkbox" name={k(m.id, "on")} checked={on.has(m.id)} onChange={() => toggle(m.id)} data-testid="extra-market-toggle" data-market={m.id} /> {m.label}
+              </label>
+            ))}
+          </div>
+        ))}
+      </div>
+      {all.filter((m) => on.has(m.id)).map((m) => (
+        <div key={m.id} className="mt-4 rounded-md border border-line p-3" data-testid="extra-market" data-market={m.id}>
+          <div className="mb-2 text-sm font-medium">{m.label} <span className="font-normal text-ink-2">({m.currency})</span></div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <Field vals={vals} err={err} name={k(m.id, "sellingPrice")} label={`Precio de venta (${m.currency}${m.vatIncluded ? ", con IVA" : ""})`} />
+            <Field vals={vals} err={err} name={k(m.id, "dutyRate")} label="Arancel (%)" required={false} hint="Vacío = el de la misma aduana." />
+            <Field vals={vals} err={err} name={k(m.id, "additionalTariffRate")} label="Arancel adicional (%)" required={false} hint="Vacío = el de la misma aduana." />
+            <Field vals={vals} err={err} name={k(m.id, "returnRate")} label="Tasa de devolución (%)" />
+            <Field vals={vals} err={err} name={k(m.id, "unsellableReturnShare")} label="Devoluciones no revendibles (%)" />
+            <Field vals={vals} err={err} name={k(m.id, "avgMonthsInStorage")} label="Meses medios en almacén" />
+            <Field vals={vals} err={err} name={k(m.id, "referralRate")} label="Comisión de referencia (%)" required={false} hint="Vacío = valor de referencia." />
+            <Field vals={vals} err={err} name={k(m.id, "fulfillmentFee")} label={`Tarifa de fulfilment (${m.currency})`} required={m.needsFulfillment}
+              hint={m.needsFulfillment ? "Obligatoria fuera de Amazon US." : "Vacío = estimación FBA de referencia."} />
+            <Field vals={vals} err={err} name={k(m.id, "inboundFeePerUnit")} label={`Inbound / placement (${m.currency})`} required={false} />
+            <Field vals={vals} err={err} name={k(m.id, "storageCostPerUnitMonth")} label={`Almacenaje por unidad y mes (${m.currency})`} required={false} />
+            {m.tiktok ? (
+              <>
+                <Field vals={vals} err={err} name={k(m.id, "affiliateCommissionRate")} label="Comisión de afiliados (%)" required={false} hint="Con la cuota de pedidos por afiliados." />
+                <Field vals={vals} err={err} name={k(m.id, "affiliateOrderShare")} label="Pedidos por afiliados (%)" required={false} />
+              </>
+            ) : null}
+          </div>
+        </div>
+      ))}
+    </fieldset>
   );
 }
 

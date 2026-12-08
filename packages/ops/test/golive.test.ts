@@ -55,7 +55,7 @@ describe("Puesta en marcha: ruta al primer nicho real (F12)", () => {
   it("a mismatch blocks readiness and points at the capture; SANDBOX leaves the keys step open", () => {
     const p = goLivePlan({ ...base, readiness: { verified: 3, total: 9, mismatches: ["TIKTOK_SHOP"], checked: 5 } });
     expect(p.steps[2]).toMatchObject({ state: "BLOCKED", action: { command: "pnpm ops:readiness --record" } });
-    expect(p.steps[3].state).toBe("NEXT");
+    expect(p.steps[3]?.state).toBe("NEXT");
     const s = goLivePlan({ ...base, preflight: assessPreflight({ ...healthy, mode: "SANDBOX" }), connections: { ready: [], live: [] } });
     expect(s.steps[1]).toMatchObject({ state: "NEXT", detail: "Estás en SANDBOX." });
   });

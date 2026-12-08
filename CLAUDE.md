@@ -62,6 +62,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Arranque (F12·E1 ✅) | `@evolvix/ops` `runReadiness` + evaluadores puros (`assessAmazonView`, `assessTikTokSettlements`, `assessWalmartItems`, `assessAds`, `assessScrapers`, `assessHelium10`; política `evolvix-readiness-2026.12`) · muestras de solo lectura del gateway (`tiktokSettlementSample`, `walmartSample`, `adsSample`) · `ReadinessCheck` (nombres de campos y hallazgos, nunca valores) · «Comprobar datos» / «Comprobar arranque» en `/conexiones` · `pnpm ops:readiness [FUENTE…]` |
 | Capturas (F12·E2, en curso) | `@evolvix/marketplaces` `capturingTransport` + `anonymizeCapture` (política `evolvix-capture-2026.12`: sin cabeceras ni parámetros de firma, tokens «REDACTED», ids de la cuenta seudonimizados con la misma forma en cuerpos, rutas y consultas, datos personales tapados, volúmenes privados × un factor no guardado, bloqueo `CaptureLeakError` si queda una clave) · opciones `wrap` y `recordings` de las factorías (marketplaces e inteligencia) · `pnpm ops:readiness --record` / `--replay=<carpeta>` |
 | Puesta en marcha (F12·E3) | `@evolvix/ops` `assessPreflight` + `goLivePlan` (puros, política `evolvix-golive-2026.12`) · `@evolvix/db` `createGoLiveRuntime` (BD, migraciones, pgvector, Redis, acceso, LLM, datos de demostración; ruta de 9 pasos hasta el primer nicho real) · acceso por contraseña (`middleware.ts` + `lib/session.ts`: cookie HMAC-SHA256 de 12 h, obligatorio en LIVE) · sala `/puesta-en-marcha` · `pnpm ops:preflight` · `Dockerfile` + `docker-compose.prod.yml` (Postgres, Redis, migraciones, web, worker, herramientas y HTTPS con Caddy) · `pnpm db:seed --essentials` (por defecto en LIVE) |
+| Multimercado (F13) | formulario del nicho con «Otros mercados» (`lib/candidate-form.ts`: campos `m_<MP>_*`, arancel heredado solo dentro de la misma aduana) → un `CandidateInput` con todos los mercados; M11 y la economía por mercado sin cambios en el motor |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -93,7 +94,7 @@ evolvix/
 │       │   └── agentes/actions.ts#   enviar una evaluación a un agente (en cola, F9) · reintentar
 │       ├── lib/agents.ts         #   runtime + AgentRunsRepo, contexto desde la evaluación
 │       ├── lib/jarvis.ts         #   JarvisCore sobre la BD, datos del Command Center, recordDecision
-│       ├── lib/candidate-form.ts #   formulario → CandidateInput (puro, testeado)
+│       ├── lib/candidate-form.ts #   formulario → CandidateInput (puro, testeado) · F13: mercados adicionales
 │       ├── lib/niche.ts          #   servicio: subida a su casilla, vista del nicho, señales
 │       ├── components/           #   ui/ (estilo shadcn), charts/ (Recharts), verdict-badge
 │       └── e2e/smoke.cjs         #   smoke test Playwright contra la app arrancada
@@ -700,6 +701,16 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - 463 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 57 ops ·
       23 integración Postgres/Redis · 14 web) + smoke E2E (incluye «Puesta en marcha»).
 
+- [ ] **Fase 13 — Evaluación multimercado** (terminada 2026-12-08, pendiente de confirmación del CEO)
+  - El formulario del nicho evalúa a la vez el marketplace principal y los que marque el CEO en «Otros mercados» (US, UE, UK, Walmart,
+    TikTok Shop), cada uno con su precio, IVA, tarifas, fulfilment y aranceles de su aduana: la métrica 11 deja de marcar «un solo mercado»
+    y la evaluación muestra la economía de cada mercado (`evaluations.save` ya creaba un listing por mercado).
+  - `lib/candidate-form.ts` (puro): `extraMarketplaces`, `marketFormValues`, `needsFulfillmentFee`; herencia del arancel por región con error
+    explícito si no hay ninguno; afiliados en pareja.
+  - 467 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 58 ops ·
+    22 integración Postgres/Redis · 18 web: el formulario de 5 mercados reproduce exactamente el candidato SANDBOX) + smoke E2E
+    (evaluación con Amazon US + TikTok US + Amazon DE: TikTok hereda el arancel de Amazon US, M11 = 1,00).
+
 ## 10. Decisiones y deuda conocida
 
 - **Tarifas de referencia:** la tabla FBA US y los defaults de referral (TikTok 8 % US / 9 % EU,
@@ -751,8 +762,12 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   principal es la subida manual. **XLSX no soportado** (exportar en CSV).
 - **Re-subida** de un informe: la anterior queda `supersededAt` (auditoría), solo cuenta la activa.
 - **Marcas establecidas** (M02) son una lista manual por nicho; Xray no lo indica.
-- **Formulario de evaluación**: evalúa solo el marketplace principal del nicho (M11 marcará
-  SINGLE_MARKET); multi-mercado llegará con los agentes (F3) y las tarifas reales (F5).
+- **Formulario de evaluación multimercado (F13)**: el marketplace principal del nicho usa los campos de siempre; «Otros mercados»
+  añade cualquier otro (Amazon UK/DE/FR/IT/ES, TikTok Shop US/UK/DE/FR/IT/ES, Walmart US). Por mercado: precio (con IVA en UE/UK),
+  devoluciones, no revendibles, meses en almacén y fulfilment (obligatorio salvo Amazon US); comisión, inbound y almacenaje opcionales
+  (vacío = referencia); afiliados TikTok en pareja (comisión + cuota). El arancel vacío se **hereda solo de la misma aduana**
+  (EE. UU., UE o Reino Unido; primero el principal, luego en el orden de `MARKETPLACES`), nunca de otra región; sin ninguno, error.
+  El nicho SANDBOX llega prerrellenado con TikTok US, Walmart US, Amazon DE y Amazon UK (mismo resultado que el candidato SANDBOX).
 - El formulario se envía sin el reseteo automático de React 19 (`onSubmit` + `startTransition`)
   para no perder valores (sobre todo `<select>`) cuando hay errores de validación.
 - `prisma migrate reset` está bloqueado para agentes de IA: los tests de BD usan `migrate deploy`
