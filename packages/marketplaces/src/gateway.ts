@@ -1,15 +1,15 @@
 import { MARKETPLACE_PROFILES, type MarketplaceId } from "@evolvix/gatekeeper";
-import { AdsReportPendingError, type AdvertisedProductRow, type AmazonAdsClient } from "./amazon/ads.js";
+import { AdsReportPendingError, type AdsProfile, type AdvertisedProductRow, type AmazonAdsClient } from "./amazon/ads.js";
 import { amazonMarketplace, type AmazonMarketplace, type SpApiRegion } from "./amazon/endpoints.js";
 import { amazonFeeQuote, amazonObservation } from "./amazon/map.js";
 import type { CatalogItem, ItemOffersPayload, SpApiClient } from "./amazon/sp-api.js";
 import { rateCardQuote } from "./fees.js";
 import { HttpError, type Clock } from "./http.js";
 import { MARKETPLACES_POLICY, type MarketplacesPolicy } from "./policy.js";
-import type { TikTokOrderStatement, TikTokShopClient } from "./tiktok/client.js";
+import type { TikTokOrderStatement, TikTokShopClient, TikTokSkuTransaction } from "./tiktok/client.js";
 import { settlementSample, tiktokObservation, tiktokSettlementQuote } from "./tiktok/map.js";
-import type { AmazonMarketView, ConnectorChannel, ConnectorMode, FeeQuote, LaunchAdvertising, LaunchSales, LaunchSalesRef, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
-import type { WalmartClient } from "./walmart/client.js";
+import type { AmazonMarketView, ConnectorChannel, ConnectorMode, FeeQuote, LaunchAdvertising, LaunchSales, RawSample, LaunchSalesRef, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
+import type { WalmartClient, WalmartSearchItem } from "./walmart/client.js";
 import { walmartObservation } from "./walmart/map.js";
 
 export interface Connector<C> { client: C; mode: ConnectorMode }
@@ -303,6 +303,57 @@ export class MarketplaceGateway {
     } catch (e) {
       if (e instanceof AdsReportPendingError) return done({ status: "PENDING", detail: `${e.message}: la próxima lectura lo recoge.` });
       return done({ status: "FAILED", detail: msg(e) });
+    }
+  }
+
+  // ─── F12 · raw samples for the go-live check (read-only, through the same clients) ───────────────────────
+
+  /** Settled SKU lines of the last `days` days (every product of the shop), as TikTok Finance returns them. */
+  async tiktokSettlementSample(days: number): Promise<RawSample<{ orders: number; lines: TikTokSkuTransaction[]; truncated: boolean }>> {
+    const conn = this.connectors.tiktok;
+    if (!conn) return { mode: "UNCONFIGURED", configured: false, data: null, error: null, note: this.connectors.unconfigured.TIKTOK ?? null, calls: 0 };
+    const before = conn.client.calls;
+    try {
+      const to = this.clock();
+      const { orders, truncated } = await this.settledOrders(conn.client, new Date(to.getTime() - days * DAY_MS), to);
+      return { mode: conn.mode, configured: true, data: { orders: orders.length, lines: orders.flatMap((o) => o.sku_statement_transactions ?? []), truncated }, error: null, note: null, calls: conn.client.calls - before };
+    } catch (e) {
+      return { mode: conn.mode, configured: true, data: null, error: msg(e), note: null, calls: conn.client.calls - before };
+    }
+  }
+
+  /** Walmart catalog search, as the API returns the items. */
+  async walmartSample(q: string): Promise<RawSample<WalmartSearchItem[]>> {
+    const conn = this.connectors.walmart;
+    if (!conn) return { mode: "UNCONFIGURED", configured: false, data: null, error: null, note: this.connectors.unconfigured.WALMART ?? null, calls: 0 };
+    try {
+      return { mode: conn.mode, configured: true, data: await conn.client.searchCatalog(q), error: null, note: null, calls: 1 };
+    } catch (e) {
+      return { mode: conn.mode, configured: true, data: null, error: msg(e), note: null, calls: 1 };
+    }
+  }
+
+  /**
+   * Amazon Ads of one region: the advertiser profiles and one daily Sponsored Products report of `day` (yesterday),
+   * to check the report columns. A report still being made is a note, not an error.
+   */
+  async adsSample(region: SpApiRegion, day: string): Promise<RawSample<{ profiles: AdsProfile[]; rows: AdvertisedProductRow[] | null; reportProfile: number | null }>> {
+    const conn = this.connectors.ads?.[region];
+    if (!conn) return { mode: "UNCONFIGURED", configured: false, data: null, error: null, note: this.connectors.unconfigured[`ADS_${region}`] ?? null, calls: 0 };
+    const client = conn.client;
+    const before = client.calls;
+    const out = (o: Partial<RawSample<{ profiles: AdsProfile[]; rows: AdvertisedProductRow[] | null; reportProfile: number | null }>>) =>
+      ({ mode: conn.mode, configured: true, data: null, error: null, note: null, ...o, calls: client.calls - before });
+    let profiles: AdsProfile[] = [];
+    try {
+      profiles = await client.profiles();
+      const seller = profiles.find((p) => p.accountInfo?.type === "seller");
+      if (!seller) return out({ data: { profiles, rows: null, reportProfile: null }, note: "sin perfiles de vendedor: no hay informe que comprobar" });
+      const rows = await client.advertisedProductReport(seller.profileId, day, day, this.policy.ads);
+      return out({ data: { profiles, rows, reportProfile: seller.profileId } });
+    } catch (e) {
+      if (e instanceof AdsReportPendingError) return out({ data: { profiles, rows: null, reportProfile: null }, note: `${e.message}: vuelve a comprobar en unos minutos` });
+      return out({ data: profiles.length ? { profiles, rows: null, reportProfile: null } : null, error: msg(e) });
     }
   }
 

@@ -186,3 +186,17 @@ export interface LaunchAdvertising {
   detail: string | null;
   calls: number;
 }
+
+/**
+ * F12 · a raw, read-only sample of what a connector really returns, for the go-live check (field names and
+ * shapes are verified on it). `configured: false` = no credentials in this mode (nothing was called).
+ */
+export interface RawSample<T> {
+  mode: ConnectorMode | "UNCONFIGURED";
+  configured: boolean;
+  data: T | null;
+  error: string | null;
+  /** Why it could not be sampled without it being an error (no profile, report pending…). */
+  note: string | null;
+  calls: number;
+}

@@ -12,3 +12,4 @@ export * from "./matrix.js";
 export * from "./portfolio-watch.js";
 export { CONNECTIONS, connectionStatus, connectionsOverview, type ConnectionCategory, type ConnectionDef, type ConnectionKey, type ConnectionState, type ConnectionStatus, type ConnectionsOverview } from "./connections.js";
 export { probeConnection, type ProbeCheck, type ProbeDeps, type ProbeResult } from "./probes.js";
+export * from "./readiness.js";

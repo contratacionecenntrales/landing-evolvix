@@ -59,6 +59,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Aprendizaje (F10·E2 ✅) | `@evolvix/gatekeeper` `calibratePolicy` (puro: clasificación ganador/marginal/perdedor, AUC por métrica, sesgo de previsión, propuesta de política versionada con contracción y topes, prueba dentro de la muestra) + `shadowEvaluate` · CSV de resultados `@evolvix/connectors` `parseLaunchOutcomes` · `LaunchOutcome`, `CalibrationRun`, `PolicyActivation` · `activeGatekeeperPolicy` (la política en vigor llega a formulario, análisis masivo, sincronización, agentes y Jarvis) · sala `/aprendizaje` · `pnpm ops:calibrate` |
 | Ventas reales (F11·E1 ✅) | `@evolvix/marketplaces` `getOrderMetrics` (SP-API Sales v1) + `gateway.launchSales` (Amazon: unidades, pedidos, ventas y tarifas al precio medio real · TikTok: pedidos liquidados con paginación) · `@evolvix/ops` `buildLaunchReading` (puro: margen con `computeUnitEconomics` del Gatekeeper) + trabajo `launch-sales` (cola `ops`, lunes 07:53 Madrid) · `LaunchTracking`, `SalesReading` · el CEO añade el TACoS → `LaunchOutcome` · recalibra si los resultados cambian · aviso en Jarvis, navegación y webhook · `pnpm ops:sales` |
 | Publicidad real (F11·E2 ✅) | `@evolvix/marketplaces` `AmazonAdsClient` (Amazon Ads API: perfiles + informes v3 `spAdvertisedProduct` diarios en gzip, duplicado 425 → mismo informe, sondeo con tope) + `getDailyOrderMetrics` (Sales API por día en la zona horaria del anunciante) · bloque `advertising` de `launchSales` (últimos 90 días completos o desde el lanzamiento) · `buildLaunchReading` → ACOS en el borrador y TACoS sugerido (gasto / ventas sin IVA de los mismos días) · el CEO confirma con un clic · conexión «Amazon Ads API» con prueba de perfiles |
+| Arranque (F12·E1) | `@evolvix/ops` `runReadiness` + evaluadores puros (`assessAmazonView`, `assessTikTokSettlements`, `assessWalmartItems`, `assessAds`, `assessScrapers`, `assessHelium10`; política `evolvix-readiness-2026.12`) · muestras de solo lectura del gateway (`tiktokSettlementSample`, `walmartSample`, `adsSample`) · `ReadinessCheck` (nombres de campos y hallazgos, nunca valores) · «Comprobar datos» / «Comprobar arranque» en `/conexiones` · `pnpm ops:readiness [FUENTE…]` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -137,6 +138,7 @@ evolvix/
 │   │   ├── src/service.ts        #   OpsService: syncMarketplaces, dailyBriefing
 │   │   ├── src/queue.ts · bull.ts#   JobQueue: InlineQueue / BullQueue + startWorker + job schedulers
 │   │   ├── src/sales.ts          #   F11: buildLaunchReading (ventas → borrador de resultado, procedencia), completeLaunchOutcome
+│   │   ├── src/readiness.ts  #   F12: comprobación de arranque (muestra real por fuente frente al formato esperado; evaluadores puros)
 │   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
 │   │   └── src/store.ts          #   OpsStore (puerto) · memory-store.ts (tests)
@@ -201,12 +203,13 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
 │                                 #   F9: agent-runtime.ts (enqueue, execute, wait, retry, sweepStale, jarvisDispatch)
 │                                 #   F10: connections-runtime.ts (overview, probe, probeAll)
+│                                 #   F12: connections-runtime.ts (readiness, checkReadiness, checkAllReadiness; muestras del pipeline)
 │                                 #   F10·E2: learning.ts (activeGatekeeperPolicy, record, importCsv, loadSandbox, calibrate, decide, revert)
 │                                 #   F11: learning.ts (track, untrack, salesPort, confirmReading, calibrateIfChanged, salesOverview, notice)
 ```
@@ -306,6 +309,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   `SALES_API`) · `OpsJobKind.LAUNCH_SALES`
 - **F11·E2** sin migración: la publicidad leída (estado, ventana, gasto, ventas atribuidas, ACOS, TACoS sugerido) viaja en
   `SalesReading.payload` (`advertising`, `suggestedTacos`); `SalesReading.tacos` sigue siendo el que confirma el CEO
+- **F12·E1** `ReadinessCheck` (comprobación de arranque de una fuente: estado READY/MISMATCH/INCONCLUSIVE/FAILED/NOT_CONFIGURED, modo,
+  `production` = LIVE y READY, resumen, muestra, hallazgos esperado/llegó/arreglo, **nombres** de los campos recibidos, versión de política)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -337,6 +342,7 @@ pnpm ops:calibrate [resultados.csv | --sandbox]   # registra resultados (opciona
 pnpm ops:sales [--queue]   # lee ahora las ventas de los lanzamientos en seguimiento (borradores para tu TACoS; recalibra si cambian los resultados)
 python3 packages/marketplaces/scripts/build-amazon-sales.py   # regenera las grabaciones SANDBOX de la Sales API (conserva las series diarias)
 python3 packages/marketplaces/scripts/build-amazon-ads.py     # regenera las grabaciones SANDBOX de Amazon Ads y las series diarias de la Sales API
+pnpm ops:readiness [AMAZON_NA TIKTOK_SHOP …]   # comprobación de arranque: muestra real de solo lectura por fuente (código 1 si alguna difiere)
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
 npx tsx packages/connectors/scripts/build-launch-fixture.ts   # regenera los lanzamientos SANDBOX
@@ -611,6 +617,30 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
       21 integración Postgres/Redis · 11 web) + smoke E2E (12 conexiones; leer ventas → 2 filas con publicidad leída y 1 manual →
       confirmar con el TACoS precargado → contador 3 → 2).
 
+- [ ] **Fase 12 — Puesta en marcha LIVE** (en curso)
+  - **Etapa 1 · Comprobación de arranque** (terminada 2026-12-08, pendiente de confirmación del CEO)
+    - Con las claves de una fuente puestas, «Comprobar datos» (o «Comprobar arranque» para todas, o `pnpm ops:readiness`) le pide una
+      **muestra real de solo lectura** y compara lo que llega con lo que lee el sistema. Resultado por fuente: **lista** (READY),
+      **difiere, hay que ajustar** (MISMATCH, con el campo, lo esperado, lo que llegó y dónde se corrige), **sin muestra suficiente**
+      (INCONCLUSIVE: ningún pedido liquidado, ningún gasto ese día, ASIN no vendido allí), **falló** o **sin configurar**.
+    - Qué se comprueba (9 fuentes):
+      - **SP-API NA / UE**: catálogo (título, BSR, imágenes), ofertas (Buy Box) y `getMyFeesEstimate` de un ASIN: tarifa real (no estimada),
+        comisión plausible (3-45 %) y FBA > 0; la diferencia con la comisión de referencia (15 %) se muestra como información.
+      - **TikTok Shop**: liquidaciones de 30 días; `revenue_amount` y `referral_fee_amount` en ≥ 95 % de las líneas; tarifas que llegan con
+        un nombre que el sistema no suma («Tarifas sin mapear»: el margen real quedaría optimista).
+      - **Amazon Ads**: perfil de vendedor en cada marketplace con lanzamientos en seguimiento, zona horaria, y las 8 columnas del informe
+        v3 numéricas en un día real.
+      - **Walmart**: id, precio y título en la búsqueda. **Apify / Meta / Bright Data**: el contrato de datos de cada actor con la palabra
+        clave de la última misión real (lotes de ≤ 10 items en LIVE para no gastar créditos). **Helium 10**: exports activos de nichos
+        reales con ≤ 10 % de filas rechazadas y al menos un Xray.
+    - Muestras: `EVOLVIX_READINESS_ASIN` / `EVOLVIX_READINESS_KEYWORD` o, si no, los listings del pipeline y la última misión real.
+    - **Solo cuenta como verificada en producción una fuente LIVE y READY** (KPI «datos verificados en producción x/9»). En SANDBOX la
+      comprobación corre sobre las grabaciones y lo dice: demuestra el mecanismo, no la cuenta.
+    - Se guardan los **nombres** de los campos recibidos (lo que la Etapa 2 usa para ajustar el mapeo), nunca valores ni claves.
+    - 450 tests (121 gatekeeper · 61 connectors · 35 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 51 ops ·
+      22 integración Postgres/Redis · 11 web) + smoke E2E («Comprobar arranque»: 8 fuentes con el formato esperado sobre las grabaciones,
+      Helium 10 sin nicho real, 0/9 verificadas en producción).
+
 ## 10. Decisiones y deuda conocida
 
 - **Tarifas de referencia:** la tabla FBA US y los defaults de referral (TikTok 8 % US / 9 % EU,
@@ -849,6 +879,13 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     `maxPolls × pollMs` (2 min); sin Redis la espera ocurre dentro de la petición «Leer ventas ahora».
   - **Verificar con la primera cuenta real**: los nombres de columnas del informe v3, la zona horaria del perfil y el formato del
     detalle del 425. Si difieren, solo cambian `amazon/ads.ts` y el generador SANDBOX.
+- **Comprobación de arranque (F12·E1)**:
+  - Es de solo lectura y no toca el pipeline: no crea evaluaciones, ni alertas, ni mueve etapas. Una diferencia no bloquea la fuente
+    automáticamente: la sala la marca y el CEO no debe decidir con ella hasta ajustar el mapeo (Etapa 2).
+  - Los nombres de campo que se guardan son los de la respuesta cruda en TikTok, Walmart y Amazon Ads; en SP-API y los scrapers son los
+    del objeto ya normalizado (sus fallos se ven en la cobertura de cada campo del contrato).
+  - Amazon Ads: sin lanzamientos en seguimiento basta una región con gasto; con lanzamientos, deciden las regiones donde los hay.
+  - Umbrales, rangos plausibles y tamaños de muestra en `READINESS_POLICY` (`@evolvix/ops`).
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

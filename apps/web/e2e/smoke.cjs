@@ -282,6 +282,18 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("probe all:", await page.locator('[data-testid="probe-all"] [role="status"]').innerText());
   await page.screenshot({ path: OUT + "24-conexiones.png", fullPage: true });
 
+  // Phase 12 · stage 1: go-live check (real read-only sample per source vs the shape the system expects)
+  await page.locator('[data-testid="readiness-all"] button').click();
+  await page.locator('[data-testid="readiness-all"] [role="status"], [data-testid="readiness-all"] [role="alert"]').waitFor({ timeout: 60000 });
+  console.log("readiness all:", await page.locator('[data-testid="readiness-all"]').innerText().then((t) => t.replace(/\s+/g, " ")));
+  await page.reload();
+  const rdStatuses = await page.getByTestId("readiness-result").evaluateAll((els) => els.map((e) => e.getAttribute("data-status")));
+  console.log("readiness results:", rdStatuses.join(","), "| production", (await page.getByTestId("production-verified").innerText()).replace(/\s+/g, " "));
+  if (rdStatuses.filter((x) => x === "READY").length < 8) errors.push("readiness: expected ≥ 8 sources READY on the SANDBOX recordings");
+  if (rdStatuses.some((x) => x === "MISMATCH" || x === "FAILED")) errors.push("readiness: a SANDBOX source differs from the expected shape");
+  if (!(await page.getByTestId("production-verified").innerText()).startsWith("0/9")) errors.push("readiness: SANDBOX must never count as verified in production");
+  await page.locator('[data-testid="connection"][data-key="TIKTOK_SHOP"]').screenshot({ path: OUT + "25-arranque-tiktok.png" });
+
   // Phase 10 · stage 2: learning loop (calibrate → proposal with backtest and shadow → CEO accepts → policy in force → back to the code policy)
   await page.goto(BASE + "/aprendizaje");
   if (await page.getByTestId("load-sandbox").count()) {

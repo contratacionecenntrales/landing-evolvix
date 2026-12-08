@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
 import { createConnectionsRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
-import { InlineQueue } from "@evolvix/ops";
+import { InlineQueue, READINESS_KEYS, type ConnectionKey } from "@evolvix/ops";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const useQueue = rest.includes("--queue");
@@ -124,6 +124,20 @@ try {
       if (p && p.ok !== null) console.log(`       ${p.ok ? "✓" : "✗"} ${p.detail}`);
     }
     for (const v of o.violations) console.log(`  ⚠ ${v.agentKey}: ${v.message}`);
+  } else if (cmd === "readiness") {
+    const conn = createConnectionsRuntime({ db: rt.db });
+    const keys = rest.filter((a) => !a.startsWith("--")).map((k) => k.toUpperCase());
+    const unknown = keys.filter((k) => !READINESS_KEYS.includes(k as ConnectionKey));
+    if (unknown.length) throw new Error(`Sin comprobación de datos: ${unknown.join(", ")}. Fuentes: ${READINESS_KEYS.join(", ")}`);
+    const results = keys.length ? await Promise.all(keys.map((k) => conn.checkReadiness(k as ConnectionKey, "cli"))) : await conn.checkAllReadiness("cli");
+    const icon: Record<string, string> = { READY: "✓", MISMATCH: "✗", FAILED: "✗", INCONCLUSIVE: "◐", NOT_CONFIGURED: "·", NOT_APPLICABLE: "·" };
+    const o = await conn.readiness();
+    console.log(`Comprobación de arranque · modo ${o.mode} · ${o.verified}/${o.total} verificadas en producción`);
+    for (const r of results) {
+      console.log(`  ${icon[r.status]} ${r.key.padEnd(12)} ${r.status.padEnd(14)} ${r.summary}${r.sample ? `  [${r.sample}]` : ""}`);
+      for (const f of r.findings.filter((x) => x.ok === false)) console.log(`       ✗ ${f.aspect}: esperado ${f.expected}; llegó ${f.observed}${f.fix ? ` → ${f.fix}` : ""}`);
+    }
+    if (results.some((r) => r.status === "MISMATCH" || r.status === "FAILED")) process.exitCode = 1;
   } else if (cmd === "calibrate") {
     const learning = createLearningRuntime({ db: rt.db });
     if (rest.includes("--sandbox")) {
@@ -145,7 +159,7 @@ try {
       console.log("  Nada se aplica hasta que el CEO acepte en /aprendizaje.");
     } else console.log(`  ${c.proposalReason}`);
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|calibrate [--queue|--probe|--sandbox] [productId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate [--queue|--probe|--sandbox] [productId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

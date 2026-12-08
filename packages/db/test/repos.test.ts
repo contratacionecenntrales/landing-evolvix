@@ -509,6 +509,30 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(JSON.stringify(stored)).not.toMatch(/secret-xyz|refresh-xyz/);
   });
 
+  it("F12: comprobación de arranque (muestra real de cada fuente, persistida sin valores, Helium 10 de nichos reales)", async () => {
+    const at = new Date("2026-12-08T10:00:00.000Z");
+    await db!.readinessCheck.deleteMany({ where: { checkedAt: at } }); // earlier runs of this suite on the shared test DB
+    const rt = createConnectionsRuntime({ db: db!, env: { EVOLVIX_MODE: "SANDBOX", EVOLVIX_SANDBOX_LATENCY: "off", EVOLVIX_READINESS_ASIN: "B0C7K2M4QX" }, clock: () => at, now: () => 0 });
+    const all = await rt.checkAllReadiness("cli");
+    const by = Object.fromEntries(all.map((r) => [r.key, r]));
+    for (const k of ["AMAZON_NA", "AMAZON_EU", "TIKTOK_SHOP", "WALMART", "AMAZON_ADS", "APIFY", "META_ADS", "BRIGHTDATA"]) {
+      expect(by[k]!.status, `${k}: ${by[k]!.summary}`).toBe("READY");
+      expect(by[k]!.production).toBe(false); // SANDBOX never verifies production
+    }
+    // the «Contenedores silicona» niche of this suite has real uploads; Xray decides
+    expect(["READY", "MISMATCH"]).toContain(by.HELIUM10!.status);
+    expect(by.AMAZON_NA!.sample).toBe("B0C7K2M4QX en AMAZON_US");
+
+    const o = await rt.readiness();
+    expect([o.verified, o.total]).toEqual([0, 9]);
+    expect(o.last.TIKTOK_SHOP).toMatchObject({ status: "READY", mode: "SANDBOX" });
+    expect(o.last.TIKTOK_SHOP!.observedFields).toContain("referral_fee_amount");
+    const stored = await db!.readinessCheck.findMany({ where: { checkedAt: at } });
+    expect(stored).toHaveLength(9);
+    // names and findings only: no prices or titles from the sample
+    expect(JSON.stringify(stored.map((r) => r.observedFields))).not.toMatch(/Collapsible|\d+\.\d+/);
+  }, 30_000);
+
   it("F10·E2: aprendizaje (lanzamientos reales, calibración con sombra sobre el pipeline, decisión del CEO, política en vigor)", async () => {
     const at = new Date("2026-12-07T12:00:00.000Z");
     const rt = createLearningRuntime({ db: db!, env: { EVOLVIX_MODE: "SANDBOX" }, clock: () => at });

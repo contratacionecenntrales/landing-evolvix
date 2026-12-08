@@ -30,6 +30,7 @@
     "ops:portfolio": "pnpm --filter @evolvix/worker portfolio",
     "ops:watch": "pnpm --filter @evolvix/worker watch",
     "ops:connections": "pnpm --filter @evolvix/worker connections",
+    "ops:readiness": "pnpm --filter @evolvix/worker readiness",
     "ops:calibrate": "pnpm --filter @evolvix/worker calibrate",
     "ops:sales": "pnpm --filter @evolvix/worker sales"
   }

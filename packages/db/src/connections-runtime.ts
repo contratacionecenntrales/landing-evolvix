@@ -1,9 +1,13 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { probeAnthropic } from "@evolvix/agents";
-import { INTEL_POLICY } from "@evolvix/intelligence";
+import { createIntelligenceConnectors, DataContractError, INTEL_POLICY, SourceNotConfiguredError, type IntelPolicy } from "@evolvix/intelligence";
 import { createEmbedder } from "@evolvix/jarvis";
-import { fetchTransport, type Transport } from "@evolvix/marketplaces";
-import { CONNECTIONS, connectionsOverview, probeConnection, type ConnectionKey, type ProbeResult } from "@evolvix/ops";
+import { AMAZON_MARKETPLACES, createMarketplaceGateway, fetchTransport, type Transport } from "@evolvix/marketplaces";
+import {
+  CONNECTIONS, connectionsOverview, fieldNames, probeConnection, READINESS_KEYS, READINESS_POLICY, readinessOverview, runReadiness,
+  type ConnectionKey, type Helium10Import, type ProbeResult, type ReadinessResult, type ReadinessSamples, type ScraperRun,
+} from "@evolvix/ops";
+import type { MarketplaceId } from "@evolvix/gatekeeper";
 import { getPrisma } from "./client.js";
 
 type Env = Record<string, string | undefined>;
@@ -75,6 +79,116 @@ export function createConnectionsRuntime(opts: { db?: PrismaClient; env?: Env; c
     return Promise.all(CONNECTIONS.filter((c) => c.probe).map((c) => probe(c.key, trigger)));
   }
 
-  return { db, overview, probe, probeAll };
+  // ─── F12 · go-live check ──────────────────────────────────────────────────────────────────────────────────
+  const mode = env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX";
+
+  /** Samples: env overrides, else the pipeline (own listings, latest real mission), else the policy default. */
+  async function samples(): Promise<ReadinessSamples> {
+    const listings = await db.marketListing.findMany({
+      where: { externalId: { not: null }, product: { stage: { notIn: ["ARCHIVED"] } } },
+      select: { marketplace: true, externalId: true, product: { select: { name: true } } }, orderBy: { id: "asc" },
+    });
+    const amazon: ReadinessSamples["amazon"] = {};
+    const forced = env.EVOLVIX_READINESS_ASIN?.trim();
+    for (const mp of Object.keys(AMAZON_MARKETPLACES) as MarketplaceId[]) {
+      const own = listings.find((l) => l.marketplace === mp)?.externalId;
+      if (forced || own) amazon[mp] = forced || own!;
+    }
+    const mission = await db.swarmMission.findFirst({ where: { status: { in: ["SUCCEEDED", "PARTIAL"] }, mode }, orderBy: { createdAt: "desc" }, select: { keywords: true } });
+    const keyword = env.EVOLVIX_READINESS_KEYWORD?.trim() || mission?.keywords[0] || READINESS_POLICY.sampleKeyword;
+    const walmart = listings.find((l) => l.marketplace === "WALMART_US");
+    const tracked = await db.launchTracking.findMany({ where: { active: true }, select: { marketplace: true } });
+    const adsMarketplaces = [...new Set(tracked.map((t) => AMAZON_MARKETPLACES[t.marketplace as MarketplaceId]?.id).filter((x): x is string => Boolean(x)))];
+    return { amazon, walmartQuery: walmart?.product.name ?? null, keyword, adsMarketplaces };
+  }
+
+  /** Swarm scrapers with small batches in LIVE (provider credits); SANDBOX keeps the recorded requests. */
+  async function scrapers(key: "APIFY" | "META_ADS" | "BRIGHTDATA", keyword: string): Promise<ScraperRun[]> {
+    const n = READINESS_POLICY.scraperMaxItems;
+    const policy: IntelPolicy | undefined = mode === "LIVE"
+      ? { ...INTEL_POLICY, tiktok: { ...INTEL_POLICY.tiktok, maxItems: n }, factory: { ...INTEL_POLICY.factory, maxItems: n }, meta: { ...INTEL_POLICY.meta, maxPages: 1 } }
+      : undefined;
+    const conn = createIntelligenceConnectors(env, { clock, latency: false, ...(mode === "LIVE" ? { transport } : {}), ...(policy ? { policy } : {}) });
+    const src = conn.forRun(() => {});
+    const cfg = conn.config;
+    const jobs: Array<{ source: string; configured: boolean; run: () => Promise<unknown[]> }> = [];
+    if (key === "APIFY") {
+      const a = cfg.apify?.actors ?? {};
+      jobs.push({ source: "TikTok Shop", configured: Boolean(cfg.apify && a.TIKTOK), run: () => src.tiktok(keyword, "US") });
+      jobs.push({ source: "Meta Ad Library (US)", configured: Boolean(cfg.apify && a.META), run: () => src.metaScraper(keyword, "US") });
+      if (cfg.factoryProvider.ALIBABA === "APIFY") jobs.push({ source: "Alibaba", configured: Boolean(cfg.apify && a.ALIBABA), run: () => src.factory(keyword, "ALIBABA") });
+      if (cfg.factoryProvider["1688"] === "APIFY") jobs.push({ source: "1688", configured: Boolean(cfg.apify && a["1688"]), run: () => src.factory(keyword, "1688") });
+      jobs.push({ source: "Temu", configured: Boolean(cfg.apify && a.TEMU), run: () => src.scraped(keyword, "TEMU_US") });
+      jobs.push({ source: "AliExpress", configured: Boolean(cfg.apify && a.ALIEXPRESS), run: () => src.scraped(keyword, "ALIEXPRESS_US") });
+    } else if (key === "META_ADS") {
+      jobs.push({ source: "Meta Graph ads_archive (UE)", configured: Boolean(cfg.metaToken), run: () => src.metaGraph(keyword, ["DE"]) });
+    } else {
+      for (const p of ["ALIBABA", "1688"] as const) {
+        if (cfg.factoryProvider[p] === "BRIGHTDATA") jobs.push({ source: `${p === "ALIBABA" ? "Alibaba" : "1688"} (Bright Data)`, configured: Boolean(cfg.brightData), run: () => src.factory(keyword, p) });
+      }
+      if (!jobs.length) jobs.push({ source: "Bright Data", configured: false, run: async () => [] });
+    }
+    return Promise.all(jobs.map(async (j): Promise<ScraperRun> => {
+      if (!j.configured) return { source: j.source, configured: false, items: 0, error: `${j.source}: sin configurar`, contract: null, observedFields: [] };
+      try {
+        const items = await j.run();
+        return { source: j.source, configured: true, items: items.length, error: null, contract: null, observedFields: fieldNames(items) };
+      } catch (e) {
+        if (e instanceof SourceNotConfiguredError) return { source: j.source, configured: false, items: 0, error: e.message, contract: null, observedFields: [] };
+        if (e instanceof DataContractError) {
+          return { source: j.source, configured: true, items: e.check.items, error: e.check.reason, observedFields: [],
+            contract: { fields: e.check.fields.map((f) => ({ label: f.label, level: f.level, coverage: f.coverage, min: f.min, ok: f.ok })) } };
+        }
+        return { source: j.source, configured: true, items: 0, error: e instanceof Error ? e.message : String(e), contract: null, observedFields: [] };
+      }
+    }));
+  }
+
+  async function helium10Imports(): Promise<Helium10Import[]> {
+    const imports = await db.dataImport.findMany({
+      where: { supersededAt: null, status: "SUCCEEDED", source: { in: ["HELIUM10_XRAY", "HELIUM10_CEREBRO", "HELIUM10_MAGNET", "HELIUM10_BLACKBOX"] } },
+      select: { source: true, rowsTotal: true, rowsOk: true, rowsRejected: true, project: { select: { name: true } } },
+    });
+    return imports.filter((i) => i.project && !DEMO_PROJECT.test(i.project.name))
+      .map((i) => ({ source: i.source, niche: i.project!.name, rowsTotal: i.rowsTotal, rowsOk: i.rowsOk, rowsRejected: i.rowsRejected }));
+  }
+
+  async function checkReadiness(key: ConnectionKey, trigger: string, s?: ReadinessSamples): Promise<ReadinessResult> {
+    const r = await runReadiness(key, {
+      mode, gateway: createMarketplaceGateway(env, { clock }).gateway, samples: s ?? (await samples()), clock, now, scrapers, helium10: helium10Imports,
+    });
+    if (r.status !== "NOT_APPLICABLE") {
+      await db.readinessCheck.create({
+        data: {
+          key: r.key, status: r.status, mode: r.mode, production: r.production, summary: r.summary, sample: r.sample,
+          findings: r.findings as unknown as Prisma.InputJsonValue, observedFields: r.observedFields, calls: r.calls, latencyMs: r.latencyMs,
+          policyVersion: READINESS_POLICY.version, trigger, checkedAt: clock(),
+        },
+      });
+    }
+    return r;
+  }
+
+  async function checkAllReadiness(trigger: string): Promise<ReadinessResult[]> {
+    const s = await samples();
+    return Promise.all(READINESS_KEYS.map((k) => checkReadiness(k, trigger, s)));
+  }
+
+  async function readiness() {
+    const rows = await db.readinessCheck.findMany({ orderBy: [{ checkedAt: "desc" }, { id: "desc" }], take: 300 });
+    const last = new Map<string, ReadinessResult & { checkedAt: Date; trigger: string }>();
+    for (const r of rows) {
+      if (last.has(r.key)) continue;
+      last.set(r.key, {
+        key: r.key as ConnectionKey, status: r.status as ReadinessResult["status"], mode: r.mode as ReadinessResult["mode"], production: r.production,
+        summary: r.summary, sample: r.sample, findings: r.findings as unknown as ReadinessResult["findings"], observedFields: r.observedFields as string[],
+        calls: r.calls, latencyMs: r.latencyMs, checkedAt: r.checkedAt, trigger: r.trigger,
+      });
+    }
+    const results = [...last.values()];
+    return { ...readinessOverview(results), last: Object.fromEntries(last), mode, samples: await samples() };
+  }
+
+  return { db, overview, probe, probeAll, readiness, checkReadiness, checkAllReadiness };
 }
 export type ConnectionsRuntime = ReturnType<typeof createConnectionsRuntime>;

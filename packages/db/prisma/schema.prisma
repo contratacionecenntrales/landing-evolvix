@@ -962,6 +962,30 @@ model ConnectionCheck {
   @@index([key, checkedAt])
 }
 
+/// F12 · Go-live check: a real read-only sample of a source compared with the shape the system expects.
+/// Stores field NAMES and findings, never values or secrets.
+model ReadinessCheck {
+  id             String   @id @default(cuid())
+  /// Connection key (@evolvix/ops READINESS_KEYS).
+  key            String
+  /// READY · MISMATCH · INCONCLUSIVE · FAILED · NOT_CONFIGURED · NOT_APPLICABLE
+  status         String
+  mode           String
+  /// LIVE + READY: the source's data is verified for production.
+  production     Boolean
+  summary        String
+  sample         String?
+  findings       Json     @default("[]")
+  observedFields Json     @default("[]")
+  calls          Int      @default(0)
+  latencyMs      Int?
+  policyVersion  String
+  trigger        String
+  checkedAt      DateTime @default(now())
+
+  @@index([key, checkedAt])
+}
+
 /// F10·E2 · Real result of a launched product in one marketplace, against what the Gatekeeper predicted.
 /// One row per (candidate, marketplace); recording newer figures replaces the old ones (updatedAt).
 model LaunchOutcome {

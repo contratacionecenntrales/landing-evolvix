@@ -5,6 +5,7 @@ import {
 } from "@evolvix/marketplaces";
 import intelFixture from "../../fixtures/intel.json";
 import type { CallTrace, ConnectorMode } from "../types.js";
+import type { IntelPolicy } from "../policy.js";
 import { buildSources, type IntelSources, type SourceConfig } from "./sources.js";
 
 type Env = Record<string, string | undefined>;
@@ -31,6 +32,8 @@ export interface IntelConnectorOptions {
   transport?: Transport;
   /** Monotonic ms for call durations (default performance.now). */
   now?: () => number;
+  /** Policy override (the go-live check asks LIVE providers for smaller batches). */
+  policy?: IntelPolicy;
 }
 
 /**
@@ -42,7 +45,7 @@ export interface IntelConnectorOptions {
  */
 export function createIntelligenceConnectors(env: Env, opts: IntelConnectorOptions): IntelConnectors {
   const sleep = opts.sleep ?? realSleep;
-  const deps = { clock: opts.clock, sleep, correlationId: randomUUID, ...(opts.now ? { now: opts.now } : {}) };
+  const deps = { clock: opts.clock, sleep, correlationId: randomUUID, ...(opts.now ? { now: opts.now } : {}), ...(opts.policy ? { policy: opts.policy } : {}) };
 
   if (env.EVOLVIX_MODE !== "LIVE") {
     const latency = opts.latency ?? env.EVOLVIX_SANDBOX_LATENCY !== "off";

@@ -234,6 +234,14 @@ de los últimos 90 días completos (o desde el lanzamiento). El ACOS y el TACoS 
 confirma (o los sube si también invierte en Sponsored Brands o Display). Nada se registra sin su confirmación. En TikTok Shop el
 TACoS sigue siendo manual.
 
+## Comprobación de arranque (Fase 12 · etapa 1)
+
+Cuando pongas las claves de una fuente, pulsa **Comprobar datos** en su tarjeta de **Conexiones** (o **Comprobar arranque** para
+todas, o `pnpm ops:readiness`). El sistema pide una muestra real de solo lectura (un ASIN, una búsqueda, las liquidaciones de
+30 días, un día del informe de anuncios, una palabra clave en los scrapers) y comprueba que los campos llegan con el nombre y el
+formato que espera. Cada fuente queda como **lista para producción** o **difiere, hay que ajustar** (con el campo exacto y dónde se
+corrige). Solo se guardan los nombres de los campos, nunca valores ni claves.
+
 ## Uso del Gatekeeper como librería
 
 ```ts
