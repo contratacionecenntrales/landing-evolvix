@@ -813,6 +813,15 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 491 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 79 ops · 24 integración Postgres/Redis ·
     19 web) + smoke E2E (ciclo desde la sala → 2 revisiones + 9 decisiones del CEO delegado con su motivo).
 
+- **Mejoras tras la Fase 16** (2026-12-08, revisión del CTO; el agente de código aún no había dejado ramas):
+  - **Auditor (F14), falso positivo corregido**: una alerta de estado (Amazon Retail, precio por debajo) suma una ocurrencia en cada sincronización
+    mientras sigue activa; el auditor la daba por «repetida 33 veces, la causa vuelve». Ahora, en las de estado cuenta los **episodios** (veces que
+    la clave se abrió: se cerró sola y volvió); en las de evento, las ocurrencias como antes.
+  - **Bandeja: «Aportar datos»** (`PROVIDE_DATA`): cada nicho `Radar · …` abierto desde una oportunidad (por el CEO delegado o a mano) sin un Xray
+    activo pide el export de Helium 10 con enlace al nicho: sin él la validación de 12 puntos no puede correr y no se inventa.
+  - Smoke: la sala de mejora continua ya no supone que quede una mejora abierta en la BD de desarrollo (descarta y vuelve a aceptar una).
+  - 492 tests (… · 80 ops · …) + smoke E2E sin errores.
+
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-16): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
@@ -1108,6 +1117,8 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Las revisiones corren los 6 agentes en el proceso del ciclo (no por la cola `agents`): el turno espera sus informes como en el chat sin Redis.
   - El agente de código (tarea programada de Claude Code, `11 */6 * * *` UTC) se lista en Configuración desde `CODE_AGENT_CRON`; su estado real se ve en
     sus ramas `claude/mejora-continua-*`.
+- **Alertas de estado y el auditor**: `Alert.occurrences` de una alerta de estado = sincronizaciones que la vieron activa (no recurrencias);
+  la recurrencia es el número de filas de su clave (`episodes`).
 - **CEO delegado (F16)**:
   - Son reglas deterministas, no el LLM: **Jarvis sigue proponiendo**; el CEO delegado aplica la delegación del CEO con topes prudentes.
   - Nunca paga, ni publica, ni pide inventario, ni toca claves: el sistema no tiene medios para hacerlo, y eso queda en «Lo que el sistema no puede hacer por ti».

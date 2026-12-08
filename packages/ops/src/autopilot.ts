@@ -171,7 +171,7 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
 
 // ─────────────────────────────── CEO inbox ───────────────────────────────
 
-export type InboxKind = "APPROVE_PRODUCT" | "VALIDATE_OPPORTUNITY" | "ORDER_INVENTORY" | "POLICY_CHANGE" | "CONFIRM_RESULT";
+export type InboxKind = "APPROVE_PRODUCT" | "VALIDATE_OPPORTUNITY" | "ORDER_INVENTORY" | "POLICY_CHANGE" | "CONFIRM_RESULT" | "PROVIDE_DATA";
 
 export interface InboxItem {
   key: string;
@@ -195,9 +195,14 @@ export interface InboxFacts {
   approved: Array<{ productId: string; name: string; stage: string; at: string | null }>;
   calibrationPending: { id: string; version: string | null; at: string } | null;
   awaitingTacos: Array<{ trackingId: string; product: string; marketplace: string; at: string }>;
+  /**
+   * Niches opened from a swarm opportunity (`Radar · …`) still without the Helium 10 Xray export: the 12-point
+   * validation cannot run without it, and only a person with the Helium 10 account can download it.
+   */
+  nichesAwaitingData?: Array<{ projectId: string; name: string; at: string }>;
 }
 
-const KIND_RANK: Record<InboxKind, number> = { APPROVE_PRODUCT: 90, ORDER_INVENTORY: 80, POLICY_CHANGE: 70, VALIDATE_OPPORTUNITY: 60, CONFIRM_RESULT: 50 };
+const KIND_RANK: Record<InboxKind, number> = { APPROVE_PRODUCT: 90, ORDER_INVENTORY: 80, POLICY_CHANGE: 70, VALIDATE_OPPORTUNITY: 60, PROVIDE_DATA: 55, CONFIRM_RESULT: 50 };
 const PROPOSAL_LABEL = { APPROVE: "aprobar", REJECT: "descartar", HOLD: "pedir más datos" } as const;
 
 /** Everything waiting for the CEO because it costs money or cannot be undone. Pure; ordered by priority then key. */
@@ -246,6 +251,15 @@ export function ceoInbox(f: InboxFacts): InboxItem[] {
       detail: "Las ventas reales están leídas: falta tu TACoS para registrar el resultado y aprender de él.",
       why: "El resultado real alimenta la calibración: lo confirma el CEO.",
       href: "/aprendizaje", priority: KIND_RANK.CONFIRM_RESULT,
+    });
+  }
+  for (const n of f.nichesAwaitingData ?? []) {
+    out.push({
+      key: `niche-data:${n.projectId}`, kind: "PROVIDE_DATA", since: n.at,
+      title: `${n.name}: subir el export Xray de Helium 10`,
+      detail: "El nicho está abierto para la validación de 12 puntos; sin el Xray del top 10 de Amazon el Gatekeeper no puede evaluar. Después, flete y aranceles en el formulario.",
+      why: "Solo se descarga con tu cuenta de Helium 10 (no tiene API pública): no se inventa.",
+      href: `/nichos/${n.projectId}`, priority: KIND_RANK.PROVIDE_DATA,
     });
   }
   return out.sort((a, b) => b.priority - a.priority || a.key.localeCompare(b.key));

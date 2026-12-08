@@ -302,7 +302,13 @@ export function createAutopilotRuntime(opts: {
     });
     const evalIds = products.flatMap((p) => p.evaluations.map((e) => e.id));
     const decided = new Set((evalIds.length ? await db.decision.findMany({ where: { evaluationId: { in: evalIds } }, select: { evaluationId: true } }) : []).map((d) => d.evaluationId));
+    // niches opened from swarm opportunities that still lack the Xray export (the 12-point validation needs it)
+    const radarNiches = await db.researchProject.findMany({
+      where: { name: { startsWith: "Radar · " }, imports: { none: { source: "HELIUM10_XRAY", status: "SUCCEEDED", supersededAt: null } } },
+      orderBy: { createdAt: "asc" }, select: { id: true, name: true, createdAt: true },
+    });
     return {
+      nichesAwaitingData: radarNiches.map((n) => ({ projectId: n.id, name: n.name, at: n.createdAt.toISOString() })),
       proposals: products.flatMap((p) => {
         const e = p.evaluations[0];
         const pr = e && !decided.has(e.id) ? proposals.get(e.id) : undefined;

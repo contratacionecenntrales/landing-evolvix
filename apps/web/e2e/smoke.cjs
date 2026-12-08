@@ -372,9 +372,14 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   const items = page.locator('[data-testid="improvement"]');
   const keys = await items.evaluateAll((els) => els.map((e) => e.dataset.key));
   if (!keys.some((k) => k.startsWith("forecast:"))) throw new Error(`mejora continua: ${keys.join(",")}`);
-  const open = page.locator('[data-testid="improvement"][data-status="OPEN"]').first();
-  const key = await open.getAttribute("data-key");
-  await open.locator('[data-testid="improvement-accept"]').click();
+  // the shared dev database keeps earlier runs' decisions: with nothing OPEN, dismiss an accepted one first and accept it again
+  let key = await page.locator('[data-testid="improvement"][data-status="OPEN"]').first().getAttribute("data-key", { timeout: 3000 }).catch(() => null);
+  if (!key) {
+    key = await page.locator('[data-testid="improvement"][data-status="ACCEPTED"]').first().getAttribute("data-key");
+    await page.locator(`[data-testid="improvement"][data-key="${key}"] [data-testid="improvement-dismiss"]`).click();
+    await page.locator(`[data-testid="improvement"][data-key="${key}"][data-status="DISMISSED"]`).waitFor({ timeout: 15000 });
+  }
+  await page.locator(`[data-testid="improvement"][data-key="${key}"] [data-testid="improvement-accept"]`).click();
   await page.locator(`[data-testid="improvement"][data-key="${key}"][data-status="ACCEPTED"]`).waitFor({ timeout: 15000 });
   console.log("mejora continua:", keys.length, "mejoras · aceptada", key);
   await page.screenshot({ path: OUT + "28-mejora-continua.png", fullPage: true });

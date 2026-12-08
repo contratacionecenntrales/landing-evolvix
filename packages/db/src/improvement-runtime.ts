@@ -82,8 +82,12 @@ export function createImprovementRuntime(opts: { db?: PrismaClient; env?: Env; c
 
     const active = await db.alert.findMany({
       where: { status: { in: ["OPEN", "ACKNOWLEDGED"] } },
-      select: { key: true, kind: true, title: true, occurrences: true, severity: true, status: true, firstSeenAt: true },
+      select: { key: true, kind: true, title: true, occurrences: true, severity: true, status: true, firstSeenAt: true, stateful: true },
     });
+    // episodes of each active state alert: every row of its key (one per time it opened)
+    const statefulKeys = active.filter((a) => a.stateful && a.occurrences >= 2).map((a) => a.key);
+    const episodes = new Map((statefulKeys.length ? await db.alert.groupBy({ by: ["key"], where: { key: { in: statefulKeys } }, _count: { _all: true } }) : [])
+      .map((g) => [g.key, g._count._all]));
 
     const ops = await db.opsRun.findMany({ where: { startedAt: { gte: since }, status: { not: "RUNNING" } }, orderBy: { startedAt: "asc" }, select: { kind: true, status: true, error: true } });
     const byJob = new Map<string, { total: number; failed: number; last: string | null }>();
@@ -143,7 +147,10 @@ export function createImprovementRuntime(opts: { db?: PrismaClient; env?: Env; c
       forecast: lastCal && fc ? { calibrationId: lastCal.id, mature: lastCal.mature, bias: Object.fromEntries(FIELDS.map((f) => [f, fc[f]?.bias ?? null])) } : null,
       calibrationPending: pending ? { id: pending.id, createdAt: pending.createdAt.toISOString() } : null,
       alerts: {
-        recurring: active.filter((a) => a.occurrences >= 2).map((a) => ({ key: a.key, kind: a.kind, title: a.title, occurrences: a.occurrences })),
+        recurring: active.filter((a) => a.occurrences >= 2).map((a) => ({
+          key: a.key, kind: a.kind, title: a.title, occurrences: a.occurrences,
+          ...(a.stateful ? { stateful: true, episodes: episodes.get(a.key) ?? 1 } : {}),
+        })),
         openCritical: active.filter((a) => a.severity === "CRITICAL" && a.status === "OPEN").map((a) => ({ key: a.key, kind: a.kind, title: a.title, firstSeenAt: a.firstSeenAt.toISOString() })),
       },
       jobs: [...byJob.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([kind, j]) => ({ kind, total: j.total, failed: j.failed, lastError: j.last })),

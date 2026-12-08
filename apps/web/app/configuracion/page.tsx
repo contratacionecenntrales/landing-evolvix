@@ -23,7 +23,7 @@ const ACTION: Record<string, string> = { MISSION: "Misión del enjambre", REEVAL
 const DELEGATED: Record<string, string> = { PRODUCT: "Producto", OPPORTUNITY: "Oportunidad", POLICY: "Política", RESULT: "Resultado" };
 const INBOX: Record<string, string> = {
   APPROVE_PRODUCT: "Aprobar producto", ORDER_INVENTORY: "Pedir inventario · publicar", POLICY_CHANGE: "Cambiar la política",
-  VALIDATE_OPPORTUNITY: "Validar oportunidad", CONFIRM_RESULT: "Confirmar resultado",
+  VALIDATE_OPPORTUNITY: "Validar oportunidad", CONFIRM_RESULT: "Confirmar resultado", PROVIDE_DATA: "Aportar datos",
 };
 
 export default async function ConfiguracionPage() {

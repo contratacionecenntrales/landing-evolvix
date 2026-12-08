@@ -65,13 +65,18 @@ describe("auditImprovements (F14)", () => {
         awaitingTacos: [{ trackingId: "t2", product: "Ventilador", marketplace: "AMAZON_US", readAt: "2026-12-06T00:00:00.000Z" }],
       },
       alerts: {
-        recurring: [{ key: "PRICE_DROP:p1", kind: "PRICE_DROP", title: "Caída de precio", occurrences: 4 }, { key: "x", kind: "BSR", title: "BSR", occurrences: 2 }],
+        recurring: [
+          { key: "PRICE_DROP:p1", kind: "PRICE_DROP", title: "Caída de precio", occurrences: 4 }, { key: "x", kind: "BSR", title: "BSR", occurrences: 2 },
+          // a state alert seen by 33 syncs in a row is one condition that stays, not a cause that comes back
+          { key: "AMAZON_RETAIL:p1", kind: "AMAZON_RETAIL", title: "Amazon Retail vende", occurrences: 33, stateful: true, episodes: 1 },
+          { key: "UNDERCUT:p2", kind: "UNDERCUT", title: "Precio por debajo", occurrences: 5, stateful: true, episodes: 3 },
+        ],
         openCritical: [{ key: "a", kind: "AMAZON_RETAIL", title: "Amazon vende", firstSeenAt: "2026-11-25T00:00:00.000Z" }],
       },
     };
     const keys = auditImprovements(facts).map((x) => x.key).sort();
     expect(keys).toEqual([
-      "alert-recurring:PRICE_DROP:p1", "alerts:critical-unattended", "decision:calibration",
+      "alert-recurring:PRICE_DROP:p1", "alert-recurring:UNDERCUT:p2", "alerts:critical-unattended", "decision:calibration",
       "missing-data:M04_SEASONALITY", "missing-data:M08_DIFFERENTIATION", "pipeline:stale-evaluations", "sales:t1",
     ]); // the TACoS reading waited 2 days (< 7): not yet
   });

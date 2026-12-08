@@ -68,7 +68,11 @@ export interface ImprovementFacts {
   forecast: null | { calibrationId: string; mature: number; bias: Partial<Record<ForecastField, number | null>> };
   calibrationPending: null | { id: string; createdAt: string };
   alerts: {
-    recurring: Array<{ key: string; kind: string; title: string; occurrences: number }>;
+    /**
+     * Active alerts seen more than once. Event alerts: `occurrences` counts new events. State alerts: `occurrences` only counts
+     * the syncs that saw the same condition still there, so what recurs is `episodes` (times the key was opened: resolved and back).
+     */
+    recurring: Array<{ key: string; kind: string; title: string; occurrences: number; stateful?: boolean; episodes?: number }>;
     openCritical: Array<{ key: string; kind: string; title: string; firstSeenAt: string }>;
   };
   jobs: Array<{ kind: string; total: number; failed: number; lastError?: string | null }>;
@@ -245,14 +249,18 @@ export function auditImprovements(facts: ImprovementFacts, policy = IMPROVEMENT_
 
   // 7 · alerts: recurring causes and unattended criticals
   for (const a of facts.alerts.recurring) {
-    if (a.occurrences < p.recurringOccurrences) continue;
+    // a state alert that simply stays on is one episode, however many syncs saw it (that is not a cause that comes back)
+    const times = a.stateful ? (a.episodes ?? 1) : a.occurrences;
+    if (times < p.recurringOccurrences) continue;
     out.push(finding({
       key: `alert-recurring:${a.key}`, rule: "ALERT_RECURRING", area: "ALERTS", kind: "DATA", severity: "MEDIUM",
-      magnitude: clamp(a.occurrences / 10, 0, 1),
-      title: `Alerta repetida ${a.occurrences} veces: ${a.title}`,
-      detail: `Tipo ${a.kind}. Se marca como vista pero la causa vuelve.`,
+      magnitude: clamp(times / 10, 0, 1),
+      title: `Alerta repetida ${times} veces: ${a.title}`,
+      detail: a.stateful
+        ? `Tipo ${a.kind}. Se ha cerrado sola y ha vuelto ${times - 1} vez/veces: la condición va y viene.`
+        : `Tipo ${a.kind}. Se marca como vista pero la causa vuelve.`,
       recommendation: "Atacar la causa (precio, proveedor, listing) o, si es ruido, proponer subir el umbral de la política de alertas.",
-      owner: "CEO", href: "/alertas", evidence: { occurrences: a.occurrences, kind: a.kind },
+      owner: "CEO", href: "/alertas", evidence: { occurrences: a.occurrences, kind: a.kind, ...(a.stateful ? { episodes: times } : {}) },
     }));
   }
   const stale = facts.alerts.openCritical.filter((a) => days(a.firstSeenAt, facts.now) >= p.staleDecisionDays);

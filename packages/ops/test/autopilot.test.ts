@@ -100,7 +100,7 @@ describe("ceoInbox", () => {
       { productId: "p1", name: "Ventilador", evaluationId: "e1", type: "HOLD", rationale: "REVIEW", score: 62, at: NOW },
       { productId: "p2", name: "Contenedores", evaluationId: "e2", type: "APPROVE", rationale: "PASS", score: 81, at: NOW },
     ],
-    opportunities: [{ missionId: "m1", key: "o1", name: "Fuente para gatos", score: 77, at: NOW }],
+    opportunities: [{ missionId: "m1", key: "o1", name: "Fuente para gatos", score: 0.77, at: NOW }], // screening score in [0, 1]
     approved: [{ productId: "p3", name: "Organizador", stage: "APPROVED", at: NOW }],
     calibrationPending: { id: "c1", version: "evolvix-2026.12-cal.ab12", at: NOW },
     awaitingTacos: [{ trackingId: "t1", product: "Contenedores", marketplace: "AMAZON_US", at: NOW }],
@@ -113,6 +113,15 @@ describe("ceoInbox", () => {
     expect(items.every((i) => i.why.length > 10 && i.href.startsWith("/"))).toBe(true);
     expect(items.find((i) => i.kind === "ORDER_INVENTORY")!.why).toMatch(/nunca/);
     expect(ceoInbox({ proposals: [], opportunities: [], approved: [], calibrationPending: null, awaitingTacos: [] })).toEqual([]);
+  });
+
+  it("asks for the Xray of the niches opened from swarm opportunities, and shows the screening score over 100", () => {
+    const items = ceoInbox({ ...inbox, nichesAwaitingData: [{ projectId: "n1", name: "Radar · Fuente para gatos", at: NOW }] });
+    const data = items.find((i) => i.kind === "PROVIDE_DATA")!;
+    expect(data).toMatchObject({ key: "niche-data:n1", href: "/nichos/n1" });
+    expect(data.title).toMatch(/Xray/);
+    expect(data.why).toMatch(/Helium 10/);
+    expect(items.find((i) => i.kind === "VALIDATE_OPPORTUNITY")!.detail).toMatch(/77\/100/);
   });
 
   it("the daily report sums the cycles and lists the decisions waiting", () => {
