@@ -264,6 +264,10 @@ repite la comprobación sobre esa captura.
 
 Necesitas un servidor Linux con Docker (2 vCPU y 4 GB bastan para empezar) y, para HTTPS, un dominio apuntando a él.
 
+**Hostalia (VPS/Cloud con Ubuntu o Debian):** sigue [`deploy/hostalia/README.md`](deploy/hostalia/README.md). `bash deploy/hostalia/instalar.sh --dominio <dominio>`
+instala Docker y el cortafuegos, genera las contraseñas en el servidor, arranca todo con HTTPS y programa la copia diaria; `actualizar.sh`
+y `copia.sh` cubren el mantenimiento. Lo que sigue es el procedimiento manual equivalente.
+
 1. **Variables (en el servidor, nunca en git ni en el chat).**
    - `cp .env.production.example .env.production` y rellena: `EVOLVIX_MODE=LIVE`, la contraseña de acceso
      (`EVOLVIX_ACCESS_PASSWORD`, ≥ 12 caracteres), el secreto de sesión (`EVOLVIX_SESSION_SECRET`, `openssl rand -base64 48`),

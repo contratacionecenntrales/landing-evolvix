@@ -77,6 +77,7 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── docs/mejora-continua.md       # F14: protocolo del agente de código (cada 6 h, una mejora por pasada en su rama)
 ├── Dockerfile · docker-compose.prod.yml · .env.production.example   # F12·E3: servidor (web, worker, migraciones, HTTPS)
+├── deploy/hostalia/              # instalar.sh (Docker, cortafuegos, secretos generados en el servidor, HTTPS, copia diaria) · actualizar.sh · copia.sh · guía
 ├── .env.example
 ├── apps/
 │   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing, ops:study, ops:swarm, ops:portfolio, ops:watch)
@@ -364,6 +365,8 @@ pnpm ops:readiness --replay=captures/<instante>   # repite la comprobación sobr
 pnpm ops:preflight         # ¿puede este servidor funcionar de verdad? (BD, migraciones, Redis, acceso, LLM) + ruta al primer nicho real; código 1 si algo bloquea
 pnpm db:seed --essentials  # solo organigrama y criterios de Jarvis (por defecto con EVOLVIX_MODE=LIVE; --demo fuerza los datos de demostración)
 docker compose -f docker-compose.prod.yml up -d --build   # servidor completo (ver README «Puesta en marcha en un servidor»)
+bash deploy/hostalia/instalar.sh --dominio <dominio> [--modo SANDBOX]   # VPS de Hostalia: todo en un comando (como root, en el repo clonado)
+bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → reconstruir → migrar → preflight
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
@@ -1008,6 +1011,9 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - El límite de intentos vive en memoria del proceso web (se reinicia con él); detrás de Caddy el cliente sale de `X-Forwarded-For`.
   - La web escucha en 127.0.0.1 por defecto: se publica por Caddy (`--profile https`) u otro proxy con HTTPS.
   - La imagen lleva el monorepo completo (los paquetes son fuentes TS y el worker corre con `tsx`): más grande, pero un único artefacto.
+  - **Hostalia** (`deploy/hostalia/`): VPS sin panel (Ubuntu/Debian, root). El repositorio se clona con una deploy key de solo lectura;
+    `instalar.sh` genera `.env`/`.env.production` (600) con `openssl rand` solo si no existen (nunca los pisa) y muestra la contraseña de
+    acceso una vez. Copia diaria `pg_dump` a `backups/` (14 días, en el mismo servidor: descargarla o contratar backup externo).
 - **Mejora continua (F14)**:
   - El auditor solo lee tablas propias: no llama a fuentes externas ni al LLM, no crea evaluaciones ni mueve etapas. Sin aleatoriedad: los
     mismos hechos dan la misma lista (orden por prioridad y clave). Umbrales en `IMPROVEMENT_POLICY`.
