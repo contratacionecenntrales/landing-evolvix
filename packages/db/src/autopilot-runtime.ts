@@ -12,17 +12,20 @@ import { evaluateCandidate, type CandidateInput } from "@evolvix/gatekeeper";
 import { createEmbedder, createJarvisLlms, JarvisCore, JarvisMemory } from "@evolvix/jarvis";
 import type { JarvisReview } from "@evolvix/intelligence";
 import {
-  AUTOPILOT_POLICY, autopilotReport, automationCatalog, ceoInbox, createNotifier, IMPROVEMENT_POLICY, OPS_POLICY, planAutopilotCycle,
+  AUTOPILOT_POLICY, autopilotReport, DELEGATION_POLICY, planDelegatedDecisions, localClock,
+  type DelegatedDecision, type DelegationFacts, type DelegationPlan, type DelegationPolicy, type LaunchReading, automationCatalog, ceoInbox, createNotifier, IMPROVEMENT_POLICY, OPS_POLICY, planAutopilotCycle,
   type AutopilotAction, type AutopilotFacts, type AutopilotPlan, type AutopilotPolicy, type InboxFacts, type Notifier,
 } from "@evolvix/ops";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { AgentRunsRepo } from "./agent-runs.js";
 import { getPrisma } from "./client.js";
 import { DatasetsRepo } from "./datasets.js";
+import { DecisionsRepo } from "./decisions.js";
+import { ProjectsRepo } from "./projects.js";
 import { EvaluationsRepo } from "./evaluations.js";
 import { ImportsRepo } from "./imports.js";
 import { JarvisDataRepo } from "./jarvis-data.js";
-import { activeGatekeeperPolicy } from "./learning.js";
+import { activeGatekeeperPolicy, createLearningRuntime } from "./learning.js";
 import { MemoryRepo } from "./memory.js";
 import { createSwarmRuntime, type SwarmRuntime } from "./swarm-runtime.js";
 
@@ -36,7 +39,7 @@ const LOST_MISSION_MS = 6 * 3_600_000;
 export const CODE_AGENT_CRON = "11 */6 * * *";
 
 export interface ActionResult {
-  kind: AutopilotAction["kind"];
+  kind: AutopilotAction["kind"] | "DECIDE";
   target: string;
   status: "SUCCEEDED" | "FAILED";
   detail: string;
@@ -55,12 +58,15 @@ export interface AutopilotCycleResult {
   report: ReturnType<typeof autopilotReport> | null;
 }
 
+type DelegationStats = { scoreAuc: number | null; winnersCaught: number | null; losersPassed: number };
+const DECISION_TEXT = { APPROVE: "aprobar", REJECT: "descartar", HOLD: "pedir más datos" } as const;
+
 const shortError = (e: unknown) => (e instanceof Error ? e.message : String(e)).split("\n")[0]!
   .replace(/postgres(ql)?:\/\/\S+/g, "postgresql://…").replace(/(token|key|secret)=\S+/gi, "$1=…").slice(0, 200);
 
 export function createAutopilotRuntime(opts: {
   db?: PrismaClient; env?: Env; clock?: () => Date; notifier?: Notifier; runner?: "web" | "worker" | "cli";
-  swarm?: SwarmRuntime; policy?: AutopilotPolicy;
+  swarm?: SwarmRuntime; policy?: AutopilotPolicy; delegation?: DelegationPolicy;
 } = {}) {
   const db = opts.db ?? getPrisma();
   const env = opts.env ?? process.env;
@@ -74,10 +80,15 @@ export function createAutopilotRuntime(opts: {
   const datasets = new DatasetsRepo(db);
   const agentRuns = new AgentRunsRepo(db);
   const evaluations = new EvaluationsRepo(db);
+  const decisionsRepo = new DecisionsRepo(db);
+  const projects = new ProjectsRepo(db);
+  const delegation = opts.delegation ?? DELEGATION_POLICY;
+  const learning = createLearningRuntime({ db, env, clock });
+  const memory = new JarvisMemory(createEmbedder(env), new MemoryRepo(db));
 
   async function setting() {
     const s = await db.autopilotSetting.findUnique({ where: { id: SETTING_ID } });
-    return { paused: s?.paused ?? false, themes: s?.themes.length ? s.themes : [...policy.defaultThemes], customThemes: Boolean(s?.themes.length), note: s?.note ?? null, changedAt: s?.changedAt ?? null };
+    return { paused: s?.paused ?? false, delegated: s?.delegated ?? true, themes: s?.themes.length ? s.themes : [...policy.defaultThemes], customThemes: Boolean(s?.themes.length), note: s?.note ?? null, changedAt: s?.changedAt ?? null };
   }
 
   async function facts(now: Date): Promise<AutopilotFacts> {
@@ -123,7 +134,7 @@ export function createAutopilotRuntime(opts: {
     const gatekeeper = (await activeGatekeeperPolicy(db)).policy;
     return new JarvisCore({
       llm, agentLlm: agents, store: agentRuns, data: new JarvisDataRepo(db, imports, datasets),
-      memory: new JarvisMemory(createEmbedder(env), new MemoryRepo(db)), clock: monotonicClock(clock), missions: null, agentDispatch: null, gatekeeper,
+      memory, clock: monotonicClock(clock), missions: null, agentDispatch: null, gatekeeper,
     });
   }
 
@@ -168,11 +179,18 @@ export function createAutopilotRuntime(opts: {
       // sequential: missions are detached anyway, and Jarvis turns share the database and the LLM budget
       for (const [i, a] of plan.actions.entries()) results.push(await execute(a, row.id, i, () => (core ??= jarvis())));
       const ok = (k: AutopilotAction["kind"]) => results.filter((r) => r.kind === k && r.status === "SUCCEEDED").length;
+      // F16 · the delegated CEO decides what waited in the inbox (if the CEO delegated it)
+      const decided = (await setting()).delegated ? await decide(row.id) : { plan: null, results: [] as ActionResult[] };
+      results.push(...decided.results);
       const failed = results.filter((r) => r.status === "FAILED").length;
       const status = failed === 0 ? "SUCCEEDED" : failed < results.length ? "PARTIAL" : "FAILED";
       await db.autopilotCycle.update({
         where: { id: row.id },
-        data: { status, results: results as unknown as Prisma.InputJsonValue, missions: ok("MISSION"), reevaluations: ok("REEVALUATE"), reviews: ok("REVIEW"), failed, finishedAt: clock() },
+        data: {
+          status, results: results as unknown as Prisma.InputJsonValue, missions: ok("MISSION"), reevaluations: ok("REEVALUATE"), reviews: ok("REVIEW"),
+          decisions: decided.results.filter((r) => r.status === "SUCCEEDED").length, failed, finishedAt: clock(),
+          ...(decided.plan ? { plan: { ...plan, delegation: decided.plan } as unknown as Prisma.InputJsonValue } : {}),
+        },
       });
       let report: AutopilotCycleResult["report"] = null;
       if (plan.dailyReport) {
@@ -186,6 +204,80 @@ export function createAutopilotRuntime(opts: {
       await db.autopilotCycle.update({ where: { id: row.id }, data: { status: "FAILED", error: shortError(e), finishedAt: clock() } });
       throw e;
     }
+  }
+
+  async function delegationFacts(now: Date): Promise<DelegationFacts> {
+    const f = await inboxFacts();
+    const proposals = await agentRuns.latestProposals();
+    const evalIds = f.proposals.map((p) => p.evaluationId);
+    const verdicts = new Map((evalIds.length ? await db.gatekeeperEvaluation.findMany({ where: { id: { in: evalIds } }, select: { id: true, verdict: true } }) : []).map((e) => [e.id, e.verdict as string]));
+    // the daily cap counts approvals of the local day (policy timezone of the autopilot)
+    const today = localClock(now.toISOString(), policy.timezone).date;
+    const recent = await db.decision.findMany({ where: { type: "APPROVE", decidedAt: { gte: new Date(now.getTime() - 2 * 86_400_000) } }, select: { decidedAt: true } });
+    const approvedToday = recent.filter((d) => localClock(d.decidedAt.toISOString(), policy.timezone).date === today).length;
+    const pending = f.calibrationPending ? await db.calibrationRun.findUnique({ where: { id: f.calibrationPending.id }, select: { result: true } }) : null;
+    const backtest = (pending?.result as { proposal?: { backtest?: { base: DelegationStats; proposed: DelegationStats } } } | null)?.proposal?.backtest ?? null;
+    const readings = await db.salesReading.findMany({
+      where: { status: "READY", confirmedAt: null, tracking: { active: true } },
+      orderBy: [{ readAt: "desc" }, { id: "asc" }],
+      select: { id: true, trackingId: true, payload: true, tracking: { select: { marketplace: true, product: { select: { name: true } } } } },
+    });
+    const seen = new Set<string>();
+    return {
+      proposals: f.proposals.map((p) => ({ ...p, jarvisRunId: proposals.get(p.evaluationId)?.runId ?? null, verdict: verdicts.get(p.evaluationId) ?? null, rationale: p.rationale })),
+      approvedToday,
+      opportunities: f.opportunities.map((o) => ({ missionId: o.missionId, key: o.key, name: o.name, score: o.score })),
+      calibration: f.calibrationPending && backtest ? { id: f.calibrationPending.id, version: f.calibrationPending.version, base: backtest.base, proposed: backtest.proposed } : null,
+      // the newest unconfirmed reading of each launch
+      readings: readings.filter((r) => (seen.has(r.trackingId) ? false : (seen.add(r.trackingId), true))).map((r) => ({
+        readingId: r.id, product: r.tracking.product.name, marketplace: r.tracking.marketplace,
+        suggestedTacos: (r.payload as unknown as LaunchReading | null)?.suggestedTacos ?? null,
+      })),
+    };
+  }
+
+  async function applyDecision(d: DelegatedDecision, cycleId: string): Promise<ActionResult> {
+    const now = clock();
+    const by = delegation.decidedBy;
+    try {
+      if (d.kind === "PRODUCT") {
+        const { decision, productName } = await decisionsRepo.decide({ productId: d.productId, evaluationId: d.evaluationId, type: d.type, rationale: d.rationale, decidedBy: by, decidedAt: now, jarvisRunId: d.jarvisRunId });
+        await memory.remember({
+          kind: "DECISION", productId: d.productId, sourceKey: `decision:${decision.id}`, createdAt: now,
+          content: `${now.toISOString().slice(0, 10)} · Decisión del ${by} sobre ${productName}: ${DECISION_TEXT[d.type]}. ${d.rationale}`,
+          metadata: { decisionId: decision.id, evaluationId: d.evaluationId, jarvisRunId: d.jarvisRunId, cycleId },
+        }).catch(() => undefined);
+        return { kind: "DECIDE", target: d.name, status: "SUCCEEDED", evaluationId: d.evaluationId, proposal: d.type, detail: `${DECISION_TEXT[d.type]} · ${d.rationale}` };
+      }
+      if (d.kind === "POLICY") {
+        const r = await learning.decide(d.runId, d.decision, `${by}: ${d.rationale}`);
+        return { kind: "DECIDE", target: "Calibración de la política", status: "SUCCEEDED", proposal: d.decision, detail: `${r.status === "ACCEPTED" ? `Política ${r.version} en vigor` : "Rechazada"} · ${d.rationale}` };
+      }
+      if (d.kind === "OPPORTUNITY") {
+        const title = `Radar · ${d.name}`;
+        const project = (await projects.list()).find((p) => p.name === title) ?? (await projects.create({ name: title, marketplace: "AMAZON_US", establishedBrands: [] }));
+        const od = await swarm.repo.decideOpportunity({ missionId: d.missionId, opportunityKey: d.key, action: "APPROVE", note: `${by}: ${d.rationale}`, projectId: project.id, decidedAt: now });
+        await memory.remember({
+          kind: "DECISION", productId: null, sourceKey: `opportunity-decision:${od.id}`, createdAt: now,
+          content: `${now.toISOString().slice(0, 10)} · Decisión del ${by} sobre la oportunidad del enjambre «${d.name}»: validar. ${d.rationale}`,
+          metadata: { opportunityDecisionId: od.id, missionId: d.missionId, opportunityKey: d.key, cycleId },
+        }).catch(() => undefined);
+        return { kind: "DECIDE", target: d.name, status: "SUCCEEDED", proposal: "VALIDATE", detail: `Nicho ${title} abierto · ${d.rationale}` };
+      }
+      await learning.confirmReading(d.readingId, { tacos: d.tacos });
+      return { kind: "DECIDE", target: d.name, status: "SUCCEEDED", proposal: "CONFIRM", detail: d.rationale };
+    } catch (e) {
+      const target = d.kind === "POLICY" ? "Calibración de la política" : d.name;
+      return { kind: "DECIDE", target, status: "FAILED", detail: "No se pudo decidir.", error: shortError(e) };
+    }
+  }
+
+  /** F16 · one pass of the delegated CEO: pure plan over the inbox facts, then each decision recorded with its reason. */
+  async function decide(cycleId: string, only?: (d: DelegatedDecision) => boolean): Promise<{ plan: DelegationPlan; results: ActionResult[] }> {
+    const plan = planDelegatedDecisions(await delegationFacts(clock()), delegation);
+    const results: ActionResult[] = [];
+    for (const d of plan.decisions) if (!only || only(d)) results.push(await applyDecision(d, cycleId));
+    return { plan, results };
   }
 
   async function inboxFacts(): Promise<InboxFacts> {
@@ -236,11 +328,12 @@ export function createAutopilotRuntime(opts: {
   }
 
   /** The CEO's switch (and the themes). Pausing stops the cycles only: read-only jobs and the auditor keep running. */
-  async function configure(input: { paused?: boolean; themes?: string[]; note?: string | null }) {
+  async function configure(input: { paused?: boolean; delegated?: boolean; themes?: string[]; note?: string | null }) {
     const themes = input.themes?.map((t) => t.trim()).filter(Boolean).slice(0, 12);
     if (themes && themes.some((t) => t.length > 200)) throw new Error("Cada tema admite como mucho 200 caracteres.");
     const data = {
       ...(input.paused !== undefined ? { paused: input.paused, changedAt: clock() } : {}),
+      ...(input.delegated !== undefined ? { delegated: input.delegated, changedAt: clock() } : {}),
       ...(themes ? { themes } : {}),
       ...(input.note !== undefined ? { note: input.note?.trim() || null } : {}),
     };
@@ -250,13 +343,15 @@ export function createAutopilotRuntime(opts: {
   /** Configuración: the switch, the plan the next cycle would run, the last cycles, the CEO inbox and every automatic task. */
   async function overview() {
     const now = clock();
-    const [s, f, cycles, items, lastOps, lastImprovement] = await Promise.all([
+    const [s, f, cycles, items, lastOps, lastImprovement, delegatedDecisions] = await Promise.all([
       setting(), facts(now),
       db.autopilotCycle.findMany({ orderBy: { startedAt: "desc" }, take: 10 }),
       inbox(),
       db.opsRun.findMany({ orderBy: { startedAt: "desc" }, distinct: ["kind"], select: { kind: true, status: true, startedAt: true } }),
       db.improvementRun.findFirst({ orderBy: { startedAt: "desc" }, select: { status: true, startedAt: true } }),
+      delegatedLog(),
     ]);
+    const lastDelegation = (cycles.find((c) => (c.plan as { delegation?: DelegationPlan } | null)?.delegation)?.plan as { delegation?: DelegationPlan } | undefined)?.delegation ?? null;
     const next = planAutopilotCycle({ ...f, cycleRunning: false }, policy);
     const lastCycle = cycles[0] ?? null;
     const tasks = automationCatalog({ autopilot: policy, improveEveryMinutes: IMPROVEMENT_POLICY.everyMinutes, sweepEveryMinutes: OPS_POLICY.agents.sweepEveryMinutes, codeAgentCron: CODE_AGENT_CRON })
@@ -268,13 +363,49 @@ export function createAutopilotRuntime(opts: {
         return { ...t, last, paused: t.pausable && s.paused };
       });
     const report = cycles.find((c) => c.report)?.report as (ReturnType<typeof autopilotReport> & { delivery?: string }) | undefined;
-    return { policy, mode, setting: s, next, cycles, inbox: items, tasks, report: report ?? null, worker: Boolean(env.REDIS_URL) };
+    return { policy, delegation, mode, setting: s, next, cycles, inbox: items, delegatedDecisions, deferred: lastDelegation?.deferred ?? [], tasks, report: report ?? null, worker: Boolean(env.REDIS_URL) };
+  }
+
+  /** Decisions taken by the delegated CEO (Configuración: what was decided, why, and the way back). */
+  async function delegatedLog(limit = 30) {
+    const [products, opportunities, policies, cycles] = await Promise.all([
+      db.decision.findMany({ where: { decidedBy: delegation.decidedBy }, orderBy: { decidedAt: "desc" }, take: limit, include: { product: { select: { id: true, name: true, stage: true } } } }),
+      db.opportunityDecision.findMany({ where: { note: { startsWith: delegation.decidedBy } }, orderBy: { decidedAt: "desc" }, take: limit, include: { project: { select: { id: true, name: true } } } }),
+      db.calibrationRun.findMany({ where: { decisionNote: { startsWith: delegation.decidedBy } }, orderBy: { decidedAt: "desc" }, take: 5, select: { id: true, status: true, proposedVersion: true, decidedAt: true, decisionNote: true } }),
+      db.autopilotCycle.findMany({ where: { decisions: { gt: 0 } }, orderBy: { startedAt: "desc" }, take: 20, select: { id: true, startedAt: true, results: true } }),
+    ]);
+    // launch results confirmed with the Amazon Ads TACoS live only in the cycle that confirmed them
+    const results = cycles.flatMap((c) => ((c.results ?? []) as unknown as ActionResult[])
+      .filter((r) => r.kind === "DECIDE" && r.proposal === "CONFIRM" && r.status === "SUCCEEDED")
+      .map((r, i) => ({ key: `result:${c.id}:${i}`, kind: "RESULT" as const, at: (c.startedAt).toISOString(), title: `${r.target}: resultado confirmado`, detail: r.detail, href: "/aprendizaje", decisionId: null, productId: null, stageNow: null, stageBefore: null })));
+    return [
+      ...products.map((d) => ({ key: `product:${d.id}`, kind: "PRODUCT" as const, at: d.decidedAt.toISOString(), title: `${d.product?.name ?? d.productId}: ${DECISION_TEXT[d.type as "APPROVE" | "REJECT" | "HOLD"]}`, detail: d.rationale, href: `/productos/${d.productId}`, decisionId: d.id, productId: d.productId, stageNow: (d.product?.stage ?? null) as string | null, stageBefore: d.stageBefore as string | null })),
+      ...opportunities.map((d) => ({ key: `opportunity:${d.id}`, kind: "OPPORTUNITY" as const, at: d.decidedAt.toISOString(), title: `${d.name}: validar`, detail: (d.note ?? "").replace(`${delegation.decidedBy}: `, ""), href: d.project ? `/nichos/${d.project.id}` : "/jarvis", decisionId: null, productId: null, stageNow: null, stageBefore: null })),
+      ...results,
+      ...policies.map((r) => ({ key: `policy:${r.id}`, kind: "POLICY" as const, at: (r.decidedAt ?? new Date(0)).toISOString(), title: `Calibración ${r.proposedVersion ?? ""}: ${r.status === "ACCEPTED" ? "aceptada" : "rechazada"}`, detail: (r.decisionNote ?? "").replace(`${delegation.decidedBy}: `, ""), href: "/aprendizaje", decisionId: null, productId: null, stageNow: null, stageBefore: null })),
+    ].sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key)).slice(0, limit);
+  }
+
+  /**
+   * Undo a product decision of the delegated CEO: the product goes back to the stage it had before (the decision
+   * stays in the history, with a new decision that records the revert).
+   */
+  async function revertDecision(decisionId: string) {
+    const d = await db.decision.findUnique({ where: { id: decisionId } });
+    if (!d || !d.productId || d.decidedBy !== delegation.decidedBy) throw new Error("Solo se deshacen decisiones del CEO delegado.");
+    const productId = d.productId;
+    const now = clock();
+    await db.$transaction([
+      db.product.update({ where: { id: productId }, data: { stage: d.stageBefore ?? "REVIEW" } }),
+      db.decision.create({ data: { productId, evaluationId: d.evaluationId, type: "HOLD", rationale: `Deshecha la decisión ${d.id} del CEO delegado (${d.type}).`, decidedBy: "CEO", decidedAt: now, jarvisRunId: d.jarvisRunId, stageBefore: d.stageAfter, stageAfter: d.stageBefore ?? "REVIEW" } }),
+    ]);
+    return { productId };
   }
 
   /** Navigation counter: decisions waiting for the CEO. */
   const notice = async () => (await inbox()).length;
 
-  return { facts: () => facts(clock()), cycle, configure, overview, inbox, dailyReport, notice, setting, policy };
+  return { facts: () => facts(clock()), cycle, decide, delegatedLog, revertDecision, delegationFacts: () => delegationFacts(clock()), configure, overview, inbox, dailyReport, notice, setting, policy };
 }
 
 export type AutopilotRuntime = ReturnType<typeof createAutopilotRuntime>;

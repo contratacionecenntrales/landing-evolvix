@@ -1,0 +1,119 @@
+/**
+ * F16 · CEO delegado (policy `evolvix-delegation-2026.12`).
+ *
+ * The CEO delegated the decisions that waited in the inbox. Each cycle the autopilot decides them with fixed,
+ * conservative rules, records who decided and why, and every decision can be reverted from the app:
+ * - product: follow Jarvis's proposal when it agrees with the Gatekeeper (APPROVE only with PASS and a minimum
+ *   score; a daily cap keeps the portfolio small); REJECT and HOLD are always followed;
+ * - policy change: accept a calibration only if, in its own back-test, it does not lose winners, does not let more
+ *   losers through and does not worsen the AUC; otherwise reject it;
+ * - swarm opportunity: open the niche for the 12-point validation when Jarvis says VALIDATE above a minimum score;
+ * - launch result: confirm the sales reading with the TACoS read from Amazon Ads (no TACoS read → it waits for data).
+ *
+ * Never delegated (the system cannot do it): paying a supplier, publishing a listing, putting keys on the server.
+ * Jarvis still only proposes: the delegated CEO is this rule set, not the LLM.
+ *
+ * Pure: facts in, decisions out; same facts, same decisions.
+ */
+
+export const DELEGATION_POLICY = {
+  version: "evolvix-delegation-2026.12",
+  decidedBy: "CEO delegado (piloto automático)",
+  product: {
+    /** APPROVE needs the Gatekeeper's PASS and at least this score (PASS starts at 70: a margin over the line). */
+    approveMinScore: 72,
+    /** New products approved per local day at most: each approval is a future purchase. */
+    maxApprovalsPerDay: 2,
+  },
+  opportunity: {
+    /** Jarvis VALIDATE with a screening score (0-1) at least this. */
+    minScore: 0.6,
+    maxPerCycle: 3,
+  },
+  calibration: {
+    /** Accept only when the proposed back-test keeps every one of these (tolerance for the AUC). */
+    aucTolerance: 0.005,
+  },
+} as const;
+import type { PolicyWiden } from "./autopilot.js";
+export type DelegationPolicy = PolicyWiden<typeof DELEGATION_POLICY>;
+
+export interface DelegationFacts {
+  /** Jarvis proposals on undecided evaluations, with the Gatekeeper's verdict of that evaluation. */
+  proposals: Array<{ productId: string; name: string; evaluationId: string; jarvisRunId: string | null; type: "APPROVE" | "REJECT" | "HOLD"; verdict: string | null; score: number; rationale: string }>;
+  /** Products the delegated CEO or the CEO approved today (local date): the daily cap. */
+  approvedToday: number;
+  opportunities: Array<{ missionId: string; key: string; name: string; score: number }>;
+  calibration: null | {
+    id: string; version: string | null;
+    base: { scoreAuc: number | null; winnersCaught: number | null; losersPassed: number };
+    proposed: { scoreAuc: number | null; winnersCaught: number | null; losersPassed: number };
+  };
+  readings: Array<{ readingId: string; product: string; marketplace: string; suggestedTacos: number | null }>;
+}
+
+export type DelegatedDecision =
+  | { kind: "PRODUCT"; productId: string; evaluationId: string; jarvisRunId: string | null; name: string; type: "APPROVE" | "REJECT" | "HOLD"; rationale: string }
+  | { kind: "POLICY"; runId: string; decision: "ACCEPT" | "REJECT"; rationale: string }
+  | { kind: "OPPORTUNITY"; missionId: string; key: string; name: string; rationale: string }
+  | { kind: "RESULT"; readingId: string; name: string; tacos: number; rationale: string };
+
+export interface DelegationPlan {
+  policyVersion: string;
+  decisions: DelegatedDecision[];
+  /** What was left undecided and why (shown in Configuración). */
+  deferred: string[];
+}
+
+const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
+
+export function planDelegatedDecisions(f: DelegationFacts, policy: DelegationPolicy = DELEGATION_POLICY): DelegationPlan {
+  const decisions: DelegatedDecision[] = [];
+  const deferred: string[] = [];
+
+  // 1 · Products: strongest first, so the daily cap keeps the best ones
+  let approvals = f.approvedToday;
+  const products = [...f.proposals].sort((a, b) => b.score - a.score || a.evaluationId.localeCompare(b.evaluationId));
+  for (const p of products) {
+    const base = { kind: "PRODUCT" as const, productId: p.productId, evaluationId: p.evaluationId, jarvisRunId: p.jarvisRunId, name: p.name };
+    if (p.type === "REJECT") { decisions.push({ ...base, type: "REJECT", rationale: `Jarvis propone descartar (Gatekeeper ${p.verdict ?? "—"} ${p.score.toFixed(1)}/100). ${p.rationale}`.trim() }); continue; }
+    if (p.type === "HOLD") { decisions.push({ ...base, type: "HOLD", rationale: `Jarvis pide más datos (Gatekeeper ${p.verdict ?? "—"} ${p.score.toFixed(1)}/100). ${p.rationale}`.trim() }); continue; }
+    // APPROVE: only with the Gatekeeper's PASS and a margin over the line
+    if (p.verdict !== "PASS" || p.score < policy.product.approveMinScore) {
+      decisions.push({ ...base, type: "HOLD", rationale: `Jarvis propone aprobar, pero el Gatekeeper da ${p.verdict ?? "—"} ${p.score.toFixed(1)}/100 (hace falta PASS ≥ ${policy.product.approveMinScore}): más datos antes de comprometer compras.` });
+      continue;
+    }
+    if (approvals >= policy.product.maxApprovalsPerDay) { deferred.push(`${p.name}: aprobación aplazada a mañana (máximo ${policy.product.maxApprovalsPerDay} productos nuevos al día).`); continue; }
+    approvals++;
+    decisions.push({ ...base, type: "APPROVE", rationale: `Gatekeeper PASS ${p.score.toFixed(1)}/100 y Jarvis propone aprobar con el equipo de acuerdo. ${p.rationale}`.trim() });
+  }
+
+  // 2 · Policy change: accept only a calibration that is not worse anywhere in its own back-test
+  const c = f.calibration;
+  if (c) {
+    const reasons: string[] = [];
+    const tol = policy.calibration.aucTolerance;
+    if (c.base.scoreAuc !== null && (c.proposed.scoreAuc === null || c.proposed.scoreAuc < c.base.scoreAuc - tol)) reasons.push(`la AUC baja (${c.base.scoreAuc.toFixed(3)} → ${c.proposed.scoreAuc?.toFixed(3) ?? "—"})`);
+    if ((c.proposed.winnersCaught ?? 0) < (c.base.winnersCaught ?? 0)) reasons.push(`pierde ganadores (${pct(c.base.winnersCaught ?? 0)} → ${pct(c.proposed.winnersCaught ?? 0)})`);
+    if (c.proposed.losersPassed > c.base.losersPassed) reasons.push(`deja pasar más perdedores (${c.base.losersPassed} → ${c.proposed.losersPassed})`);
+    decisions.push(reasons.length
+      ? { kind: "POLICY", runId: c.id, decision: "REJECT", rationale: `Rechazada: en su prueba ${reasons.join(", ")}.` }
+      : { kind: "POLICY", runId: c.id, decision: "ACCEPT", rationale: `Aceptada ${c.version ?? ""}: en su prueba no pierde ganadores, no deja pasar más perdedores y la AUC no empeora.`.replace("  ", " ") });
+  }
+
+  // 3 · Swarm opportunities: open the niche for the 12-point validation
+  const opps = f.opportunities.filter((o) => o.score >= policy.opportunity.minScore).sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));
+  for (const o of opps.slice(0, policy.opportunity.maxPerCycle)) {
+    decisions.push({ kind: "OPPORTUNITY", missionId: o.missionId, key: o.key, name: o.name, rationale: `Jarvis propone validarla y su cribado es ${Math.round(o.score * 100)}/100: se abre el nicho para la validación de 12 puntos.` });
+  }
+  if (opps.length > policy.opportunity.maxPerCycle) deferred.push(`${opps.length - policy.opportunity.maxPerCycle} oportunidad(es) más para el siguiente ciclo.`);
+  for (const o of f.opportunities.filter((x) => x.score < policy.opportunity.minScore)) deferred.push(`${o.name}: cribado ${Math.round(o.score * 100)}/100, por debajo de ${Math.round(policy.opportunity.minScore * 100)}: no se abre nicho.`);
+
+  // 4 · Launch results: confirm with the TACoS read from Amazon Ads
+  for (const r of f.readings) {
+    if (r.suggestedTacos === null) { deferred.push(`${r.product} (${r.marketplace}): falta el TACoS (sin publicidad leída por API): se necesita el gasto en anuncios.`); continue; }
+    decisions.push({ kind: "RESULT", readingId: r.readingId, name: `${r.product} (${r.marketplace})`, tacos: r.suggestedTacos, rationale: `Confirmado con el TACoS de Amazon Ads (${pct(r.suggestedTacos)}).` });
+  }
+
+  return { policyVersion: policy.version, decisions, deferred };
+}

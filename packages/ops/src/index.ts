@@ -16,3 +16,4 @@ export * from "./readiness.js";
 export * from "./golive.js";
 export * from "./improvement.js";
 export * from "./autopilot.js";
+export * from "./delegation.js";

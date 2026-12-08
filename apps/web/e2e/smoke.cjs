@@ -391,12 +391,17 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   if (!(await page.locator('[data-testid="automation"][data-key="autopilot"]').innerText()).includes("En pausa")) throw new Error("la pausa no se ve en la tarea");
   await page.click('[data-testid="autopilot-toggle"]');
   await page.locator('[data-testid="autopilot"][data-paused="false"]').waitFor({ timeout: 15000 });
+  const cyclesBefore = await page.locator('[data-testid="autopilot-cycles"] > li').first().innerText().catch(() => "");
   await page.click('[data-testid="autopilot-run"]');
-  await page.locator('[data-testid="autopilot-cycles"] > li').first().waitFor({ timeout: 120000 });
+  await page.waitForFunction((before) => { const li = document.querySelector('[data-testid="autopilot-cycles"] > li'); return li && li.textContent !== before; }, cyclesBefore, { timeout: 120000 });
   const cycleText = await page.locator('[data-testid="autopilot-cycles"] > li').first().innerText();
   const inboxItems = await page.locator('[data-testid="inbox-item"]').count();
-  if (!inboxItems) throw new Error("bandeja del CEO vacía");
-  console.log("configuración:", sources, "fuentes ·", autos, "tareas · ciclo:", cycleText.split("\n")[0], "· bandeja:", inboxItems);
+  // F16 · the delegated CEO decided in that cycle (each decision with its reason and, for products, «Deshacer»)
+  if ((await page.getAttribute('[data-testid="delegated"]', "data-delegated")) !== "true") throw new Error("decisiones no delegadas por defecto");
+  const delegatedCount = await page.locator('[data-testid="delegated-decision"]').count();
+  if (!delegatedCount) throw new Error("el CEO delegado no decidió nada");
+  if (!/decisión\(es\)/.test(cycleText)) throw new Error("el ciclo no muestra decisiones");
+  console.log("configuración:", sources, "fuentes ·", autos, "tareas · ciclo:", cycleText.split("\n")[0], "· decididas:", delegatedCount, "· te esperan:", inboxItems);
   await page.screenshot({ path: OUT + "29-configuracion.png", fullPage: true });
 
   await page.emulateMedia({ colorScheme: "dark" });

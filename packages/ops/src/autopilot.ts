@@ -8,6 +8,9 @@
  * What costs money or cannot be undone is never done here: approving a product, ordering inventory, publishing a
  * listing or changing the policy go to the CEO's inbox (`ceoInbox`). Jarvis proposes, the CEO decides.
  *
+ * F16: when the CEO delegated the decisions, the delegated CEO (`delegation.ts`, fixed rules) decides the inbox items the
+ * system can decide; paying, publishing and putting keys on the server stay with a person.
+ *
  * Pure: the facts and the clock are injected; same facts, same plan.
  */
 import { OPS_POLICY } from "./policy.js";
@@ -44,7 +47,10 @@ export const AUTOPILOT_POLICY = {
   reportHour: 7,
   timezone: OPS_POLICY.schedule.timezone,
 } as const;
-export type AutopilotPolicy = typeof AUTOPILOT_POLICY;
+type Widen<T> = T extends string ? string : T extends number ? number : T extends boolean ? boolean : T extends readonly unknown[] ? T : T extends object ? { readonly [K in keyof T]: Widen<T[K]> } : T;
+/** The policy's shape with plain number/string values (tests and calibrated variants may change any value). */
+export type AutopilotPolicy = Widen<typeof AUTOPILOT_POLICY>;
+export type { Widen as PolicyWiden };
 
 export interface AutopilotProductFact {
   productId: string;
@@ -228,9 +234,9 @@ export function ceoInbox(f: InboxFacts): InboxItem[] {
     out.push({
       key: `opportunity:${o.missionId}:${o.key}`, kind: "VALIDATE_OPPORTUNITY", since: o.at,
       title: `${o.name}: el enjambre propone validarla`,
-      detail: `Puntuación de cribado ${o.score.toFixed(0)}/100. La validación de 12 puntos necesita datos que solo tú tienes (Xray, flete, aranceles).`,
+      detail: `Puntuación de cribado ${Math.round(o.score * 100)}/100. La validación de 12 puntos necesita datos que solo tú tienes (Xray, flete, aranceles).`,
       why: "Validarla abre un nicho y pide datos reales: no se inventan.",
-      href: "/jarvis", priority: KIND_RANK.VALIDATE_OPPORTUNITY + Math.min(9, Math.floor(o.score / 11)),
+      href: "/jarvis", priority: KIND_RANK.VALIDATE_OPPORTUNITY + Math.min(9, Math.floor((o.score * 100) / 11)),
     });
   }
   for (const t of f.awaitingTacos) {

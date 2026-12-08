@@ -275,6 +275,31 @@ La empresa trabaja sola y te deja las decisiones de dinero:
   qué hacen y qué gastan) y las 12 conexiones con los nombres de sus variables (nunca los valores).
 - En la terminal: `pnpm ops:autopilot` (un ciclo ahora), `--plan` (qué haría y la bandeja), `--pause` / `--resume`.
 
+## CEO delegado (Fase 16)
+
+El CEO ha delegado las decisiones. En cada ciclo del piloto automático, después de que Jarvis revise los productos con los 6 agentes,
+el **CEO delegado** decide lo que antes esperaba en la bandeja. Lo hace con reglas fijas y prudentes (`evolvix-delegation-2026.12`,
+en `packages/ops/src/delegation.ts`):
+
+| Qué | Regla |
+|---|---|
+| Producto | Sigue a Jarvis cuando descarta o pide datos. Aprueba solo con PASS ≥ 72 y, como mucho, 2 productos nuevos al día (los mejores primero). |
+| Política | Acepta una calibración solo si en su prueba no pierde ganadores, no deja pasar más perdedores y la AUC no empeora. |
+| Oportunidad del enjambre | Si Jarvis dice VALIDAR y el cribado es ≥ 60/100, abre el nicho `Radar · …` para la validación de 12 puntos. |
+| Resultado de lanzamiento | Confirma la lectura de ventas con el TACoS leído de Amazon Ads. Sin ese dato, espera. |
+
+Cada decisión guarda su motivo y queda en la sala **Configuración → CEO delegado**. Las decisiones de producto se deshacen con
+«Deshacer». El interruptor «Volver a decidir yo» devuelve las decisiones a la bandeja.
+
+El sistema **no puede** pagar al proveedor, publicar el listing ni poner las claves en el servidor. Eso aparece en «Lo que el sistema
+no puede hacer por ti».
+
+```bash
+pnpm ops:autopilot --delegate      # delegar (por defecto)
+pnpm ops:autopilot --no-delegate   # volver a decidir tú
+pnpm ops:autopilot --plan          # plan del próximo ciclo, últimas decisiones delegadas y lo aplazado
+```
+
 ## Puesta en marcha en un servidor (Fase 12)
 
 Necesitas un servidor Linux con Docker (2 vCPU y 4 GB bastan para empezar) y, para HTTPS, un dominio apuntando a él.

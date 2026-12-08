@@ -5,7 +5,7 @@ import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICON
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
 import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
-import { AUTOPILOT_POLICY, OPS_POLICY } from "@evolvix/ops";
+import { AUTOPILOT_POLICY, DELEGATION_POLICY, OPS_POLICY } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
 import { NECK_FAN, SANDBOX_CANDIDATES } from "@evolvix/gatekeeper";
@@ -727,6 +727,9 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     const swarm = createSwarmRuntime({ db: db!, env, clock: () => at, runner: "cli" });
     const policy = { ...AUTOPILOT_POLICY, maxReevaluationsPerCycle: 1, maxReviewsPerCycle: 1 };
     const rt = createAutopilotRuntime({ db: db!, env, clock: () => at, runner: "cli", swarm, policy });
+    // the cycle's mission is dated 2030: newer than every other test's, it would push them out of «latest missions»
+    const ownMissions = { createdAt: { gte: at, lt: new Date(at.getTime() + 86_400_000) } };
+    await db!.swarmMission.deleteMany({ where: ownMissions });
     await db!.autopilotCycle.deleteMany({});
     await db!.autopilotSetting.deleteMany({});
     try {
@@ -735,7 +738,8 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect(skipped).toMatchObject({ status: "SKIPPED", cycleId: null });
       expect(await db!.autopilotCycle.count()).toBe(0);
       expect((await rt.overview()).tasks.find((t) => t.key === "autopilot")).toMatchObject({ paused: true });
-      await rt.configure({ paused: false });
+      // F16 is tested below on the reviewed product only (the shared test database holds other tests' proposals)
+      await rt.configure({ paused: false, delegated: false });
 
       const r = await rt.cycle("test");
       expect(r.plan.actions.map((a) => a.kind)).toEqual(["MISSION", "REEVALUATE", "REVIEW"]);
@@ -775,9 +779,27 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect(ov.cycles).toHaveLength(2);
       expect(ov.report).toMatchObject({ date: "2030-05-06" });
       expect(ov.tasks.map((t) => t.key)).toContain("code-agent");
+
+      // F16 · the delegated CEO decides the reviewed product with the rules, records why, and can be undone
+      if (reviewed.kind !== "REVIEW") throw new Error("unreachable");
+      const stageBefore = (await db!.product.findUniqueOrThrow({ where: { id: reviewed.productId } })).stage;
+      const facts = await rt.delegationFacts();
+      expect(facts.proposals.find((p) => p.evaluationId === reviewed.evaluationId)).toMatchObject({ verdict: expect.any(String), jarvisRunId: turn.id });
+      const d = await rt.decide(r.cycleId!, (x) => x.kind === "PRODUCT" && x.evaluationId === reviewed.evaluationId);
+      expect(d.results).toHaveLength(1);
+      expect(d.results[0]).toMatchObject({ kind: "DECIDE", status: "SUCCEEDED" });
+      const decision = await db!.decision.findFirstOrThrow({ where: { evaluationId: reviewed.evaluationId }, include: { product: true } });
+      expect(decision).toMatchObject({ decidedBy: DELEGATION_POLICY.decidedBy, jarvisRunId: turn.id, stageBefore });
+      expect(decision.rationale.length).toBeGreaterThan(10);
+      expect((await rt.inbox()).some((i) => i.key === `product:${reviewed.evaluationId}`)).toBe(false);
+      expect((await rt.delegatedLog()).some((l) => l.decisionId === decision.id)).toBe(true);
+      await rt.revertDecision(decision.id);
+      expect((await db!.product.findUniqueOrThrow({ where: { id: reviewed.productId } })).stage).toBe(stageBefore);
+      await expect(rt.revertDecision((await db!.decision.findFirstOrThrow({ where: { evaluationId: reviewed.evaluationId, decidedBy: "CEO" } })).id)).rejects.toThrow(/CEO delegado/);
     } finally {
       await db!.autopilotCycle.deleteMany({});
       await db!.autopilotSetting.deleteMany({});
+      await db!.swarmMission.deleteMany({ where: ownMissions });
     }
   }, 120_000);
 });

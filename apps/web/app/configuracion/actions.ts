@@ -21,3 +21,18 @@ export async function runCycleAction(): Promise<void> {
   revalidatePath("/configuracion");
   revalidatePath("/", "layout");
 }
+
+/** F16 · the CEO delegates (or takes back) the inbox decisions. */
+export async function setDelegatedAction(delegated: boolean): Promise<void> {
+  await getAutopilot().configure({ delegated });
+  revalidatePath("/configuracion");
+  revalidatePath("/", "layout");
+}
+
+/** Undo a product decision of the delegated CEO (the product returns to its previous stage; the history keeps both). */
+export async function revertDecisionAction(decisionId: string): Promise<void> {
+  await getAutopilot().revertDecision(decisionId);
+  revalidatePath("/configuracion");
+  revalidatePath("/jarvis");
+  revalidatePath("/", "layout");
+}

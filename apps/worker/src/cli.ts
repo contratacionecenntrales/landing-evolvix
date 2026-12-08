@@ -9,7 +9,7 @@
  * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; recalibrates if results changed).
  * pnpm ops:preflight                — F12: can this server run for real (database, migrations, Redis, access, LLM) and the route to the first real niche. Exit 1 if something blocks.
  * pnpm ops:improve                  — F14: audit the system now (continuous improvement): prioritised backlog of what keeps failing or drifting. --json for the code agent.
- * pnpm ops:autopilot [--plan|--pause|--resume] — F15: run one autopilot cycle now (missions, re-evaluations, Jarvis reviews), only show the plan, or flip the switch.
+ * pnpm ops:autopilot [--plan|--pause|--resume|--delegate|--no-delegate] — F15: run one autopilot cycle now (missions, re-evaluations, Jarvis reviews and, F16, the delegated CEO's decisions), only show the plan, or flip the switches.
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -211,7 +211,10 @@ try {
     }
   } else if (cmd === "autopilot") {
     const ap = createAutopilotRuntime({ db: rt.db, runner: "cli" });
-    if (rest.includes("--pause") || rest.includes("--resume")) {
+    if (rest.includes("--delegate") || rest.includes("--no-delegate")) {
+      const s = await ap.configure({ delegated: rest.includes("--delegate") });
+      console.log(s.delegated ? "Decisiones delegadas: el CEO delegado decide cada ciclo (Configuración → CEO delegado)." : "Decisiones de vuelta al CEO: la bandeja espera tu decisión.");
+    } else if (rest.includes("--pause") || rest.includes("--resume")) {
       const s = await ap.configure({ paused: rest.includes("--pause") });
       console.log(`Piloto automático ${s.paused ? "en pausa" : "en marcha"}.`);
     } else if (rest.includes("--plan")) {
@@ -220,6 +223,9 @@ try {
       if (ov.next.skipped) console.log(`  ${ov.next.skipped}`);
       for (const a of ov.next.actions) console.log(`  → ${a.kind.padEnd(10)} ${a.kind === "MISSION" ? a.query : a.name} — ${a.reason}`);
       for (const n of ov.next.notes) console.log(`  · ${n}`);
+      console.log(`\nDecisiones ${ov.setting.delegated ? "delegadas" : "del CEO"} · últimas tomadas por el CEO delegado: ${ov.delegatedDecisions.length}`);
+      for (const d of ov.delegatedDecisions.slice(0, 10)) console.log(`  ⚖ ${d.title} — ${d.detail}`);
+      for (const d of ov.deferred) console.log(`  · ${d}`);
       console.log(`\nBandeja del CEO · ${ov.inbox.length}`);
       for (const i of ov.inbox) console.log(`  • ${i.title} (${i.href})`);
     } else {
@@ -231,7 +237,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|autopilot [--queue|--probe|--sandbox|--record|--replay=<carpeta>] [productId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

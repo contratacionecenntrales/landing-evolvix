@@ -1175,6 +1175,8 @@ model ImprovementFinding {
 model AutopilotSetting {
   id        String    @id @default("autopilot")
   paused    Boolean   @default(false)
+  /// F16 · the CEO delegated the inbox decisions to the autopilot (rules of `evolvix-delegation-2026.12`).
+  delegated Boolean   @default(true)
   /// Rotating research themes of the swarm missions (empty = the policy's defaults).
   themes    String[]
   note      String?
@@ -1195,6 +1197,8 @@ model AutopilotCycle {
   missions      Int       @default(0)
   reevaluations Int       @default(0)
   reviews       Int       @default(0)
+  /// F16 · decisions taken by the delegated CEO in this cycle.
+  decisions     Int       @default(0)
   failed        Int       @default(0)
   /// Local date (policy timezone) of the daily report sent at the end of this cycle.
   reportDate    String?

@@ -20,10 +20,17 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 **F15 · Piloto automático:** la empresa investiga, evalúa, analiza y propone sola cada hora; lo que cuesta dinero o es
 irreversible (aprobar producto, pedir inventario, publicar listing, cambiar la política) espera en la **bandeja del CEO**.
 
+**F16 · CEO delegado:** el CEO delegó las decisiones (2026-12-08: «No me mandes aprobar yo nada, aprueba tú»). Cada ciclo el
+**CEO delegado** (reglas fijas y prudentes, `evolvix-delegation-2026.12`; no es Jarvis ni el LLM) decide productos, calibraciones,
+oportunidades y resultados, deja el motivo y se puede deshacer. Solo queda para una persona lo que el sistema no puede hacer:
+**pagar** al proveedor, **publicar** el listing, **poner las claves** en el servidor y aportar datos que no llegan por API.
+
 ## 2. Reglas de ejecución (obligatorias)
 
-1. **Desarrollo por fases estrictas (5).** Terminar una fase → compila (`pnpm typecheck`),
-   pasa tests (`pnpm test`) → **pedir confirmación al usuario** antes de empezar la siguiente.
+1. **Desarrollo por fases estrictas.** Terminar una fase → compila (`pnpm typecheck`),
+   pasa tests (`pnpm test`) → commit y push. **Desde 2026-12-08 el CEO no quiere aprobar nada**: el CTO decide como CEO
+   experto, da la fase por cerrada si todo pasa y sigue con la siguiente; solo se le pide lo que nadie más puede hacer
+   (claves reales en su servidor, pagos, cuentas).
 2. **Zero Mock Logic en el core.** Fórmulas financieras, scoring y orquestación son reales,
    deterministas y auditables. Nada de `Math.random()`, `Date.now()` ni I/O dentro del motor:
    el tiempo (`evaluatedAt`) y los datos se inyectan.
@@ -68,6 +75,7 @@ irreversible (aprobar producto, pedir inventario, publicar listing, cambiar la p
 | Multimercado (F13 ✅) | formulario del nicho con «Otros mercados» (`lib/candidate-form.ts`: campos `m_<MP>_*`, arancel heredado solo dentro de la misma aduana) → un `CandidateInput` con todos los mercados; M11 y la economía por mercado sin cambios en el motor |
 | Mejora continua (F14 ✅) | `@evolvix/ops` `auditImprovements` + `reconcileImprovements` (puros, política `evolvix-improve-2026.12`: agentes y scouts que fallan, contratos de datos, formatos reales que difieren, sesgo de previsión, decisiones esperando, alertas repetidas, trabajos que fallan, datos que faltan, evaluaciones antiguas) · `@evolvix/db` `createImprovementRuntime` · `ImprovementFinding`, `ImprovementRun` · el worker audita cada 15 min · sala `/mejora-continua` · `pnpm ops:improve [--json]` · agente de código cada 6 h (`docs/mejora-continua.md`): una mejora por pasada en una rama, nunca fusiona |
 | Piloto automático (F15 ✅) | `@evolvix/ops` `planAutopilotCycle` + `ceoInbox` + `autopilotReport` + `automationCatalog` (puros, política `evolvix-autopilot-2026.12`) · `@evolvix/db` `createAutopilotRuntime` (misión del enjambre en rotación, re-evaluación, turno de Jarvis con los 6 agentes) · `AutopilotSetting`, `AutopilotCycle` · el worker corre un ciclo cada 60 min · sala `/configuracion` (interruptor, temas, bandeja del CEO, tareas automáticas, 12 conexiones) · `pnpm ops:autopilot [--plan\|--pause\|--resume]` |
+| CEO delegado (F16 ✅) | `@evolvix/ops` `planDelegatedDecisions` (puro, política `evolvix-delegation-2026.12`) · `createAutopilotRuntime` `decide` / `delegatedLog` / `revertDecision` · `AutopilotSetting.delegated` (por defecto sí), `AutopilotCycle.decisions` · sección «CEO delegado» en `/configuracion` (reglas, decisiones con motivo, «Deshacer», aplazadas) · `pnpm ops:autopilot --delegate\|--no-delegate` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -157,6 +165,7 @@ evolvix/
 │   │   ├── src/golive.ts         #   F12·E3: assessPreflight (servidor) + goLivePlan (ruta al primer nicho real), puros
 │   │   ├── src/improvement.ts    #   F14: auditImprovements + reconcileImprovements (mejora continua), puros
 │   │   ├── src/autopilot.ts      #   F15: planAutopilotCycle, ceoInbox, autopilotReport, automationCatalog (puros)
+│   │   ├── src/delegation.ts     #   F16: planDelegatedDecisions (CEO delegado: reglas de producto, política, oportunidad, resultado)
 │   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
 │   │   └── src/store.ts          #   OpsStore (puerto) · memory-store.ts (tests)
@@ -337,6 +346,9 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   modo, cifras nuevas/reabiertas/resueltas, error)
 - **F15** `AutopilotSetting` (una fila `autopilot`: interruptor, temas de investigación, nota) · `AutopilotCycle` (cada ciclo: plan puro,
   resultado por acción con ids de misión/evaluación/turno de Jarvis, cifras, informe diario con su fecha local)
+- **F16** `AutopilotSetting.delegated` (el CEO delegó las decisiones; por defecto sí) · `AutopilotCycle.decisions` (decisiones del CEO
+  delegado en el ciclo; el plan de delegación y lo aplazado van en `plan.delegation`). Las decisiones se guardan donde siempre (`Decision`
+  con `decidedBy = "CEO delegado (piloto automático)"`, `OpportunityDecision`, `CalibrationRun`, `SalesReading` → `LaunchOutcome`)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -376,7 +388,8 @@ pnpm db:seed --essentials  # solo organigrama y criterios de Jarvis (por defecto
 docker compose -f docker-compose.prod.yml up -d --build   # servidor completo (ver README «Puesta en marcha en un servidor»)
 bash deploy/hostalia/instalar.sh --dominio <dominio> [--modo SANDBOX]   # VPS de Hostalia: todo en un comando (como root, en el repo clonado)
 bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → reconstruir → migrar → preflight
-pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis), solo el plan y la bandeja del CEO, o el interruptor
+pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
+pnpm ops:autopilot --delegate | --no-delegate  # F16: delegar las decisiones en el CEO delegado (por defecto) o volver a decidir tú
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
@@ -780,6 +793,23 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 486 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 74 ops ·
     24 integración Postgres/Redis · 19 web) + smoke E2E (12 fuentes, 9 tareas, pausar/reanudar, ciclo desde la sala → misión + 2 revisiones, bandeja).
 
+- [x] **Fase 16 — CEO delegado** (completada 2026-12-08; el CEO pidió no aprobar nada: «aprueba tú, actúa como experta CEO»)
+  - **CEO delegado** (`planDelegatedDecisions`, puro, política `evolvix-delegation-2026.12`): cada ciclo del piloto automático, después de las
+    revisiones de Jarvis, decide lo que esperaba en la bandeja:
+    - **producto**: sigue a Jarvis cuando descarta o pide datos; **aprueba solo con PASS ≥ 72** (PASS empieza en 70) y como mucho **2 productos nuevos
+      al día** (los mejores primero; el resto, al día siguiente); si Jarvis aprueba sin PASS suficiente → más datos;
+    - **política**: acepta una calibración solo si en su prueba no pierde ganadores, no deja pasar más perdedores y la AUC no empeora (±0,005); si no, la rechaza;
+    - **oportunidad del enjambre**: Jarvis VALIDATE con cribado ≥ 60/100 → abre el nicho `Radar · …` (máx. 3 por ciclo);
+    - **resultado de lanzamiento**: confirma la lectura de ventas con el TACoS leído de Amazon Ads; sin él (TikTok) queda esperando el dato.
+  - Cada decisión queda donde siempre con `decidedBy = "CEO delegado (piloto automático)"`, su motivo y la memoria de Jarvis; las de producto se
+    **deshacen** con un clic (el producto vuelve a su etapa; el historial guarda las dos). Interruptor «Volver a decidir yo» / «Delegar las decisiones».
+  - La bandeja pasa a ser «Lo que el sistema no puede hacer por ti»: pagar el lote, publicar y aportar datos que no llegan por API.
+  - **Errores corregidos**: la bandeja mostraba el cribado de las oportunidades como «1/100» (escala 0-1); el test de F15 dejaba una misión fechada en
+    2030 en cada ejecución, que expulsaba la del test de F6 de «últimas misiones» (ahora la borra); `AutopilotPolicy` era un tipo literal y los tests
+    no podían cambiar sus topes.
+  - 491 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 79 ops · 24 integración Postgres/Redis ·
+    19 web) + smoke E2E (ciclo desde la sala → 2 revisiones + 9 decisiones del CEO delegado con su motivo).
+
 ## 10. Decisiones y deuda conocida
 
 - **Tarifas de referencia:** la tabla FBA US y los defaults de referral (TikTok 8 % US / 9 % EU,
@@ -1066,6 +1096,12 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Las revisiones corren los 6 agentes en el proceso del ciclo (no por la cola `agents`): el turno espera sus informes como en el chat sin Redis.
   - El agente de código (tarea programada de Claude Code, `11 */6 * * *` UTC) se lista en Configuración desde `CODE_AGENT_CRON`; su estado real se ve en
     sus ramas `claude/mejora-continua-*`.
+- **CEO delegado (F16)**:
+  - Son reglas deterministas, no el LLM: **Jarvis sigue proponiendo**; el CEO delegado aplica la delegación del CEO con topes prudentes.
+  - Nunca paga, ni publica, ni pide inventario, ni toca claves: el sistema no tiene medios para hacerlo, y eso queda en «Lo que el sistema no puede hacer por ti».
+  - Aprobar un producto lo pasa a `APPROVED` (compras): por eso el tope diario y el PASS con margen. Una calibración aceptada se revierte con
+    «Volver a la política del código» en `/aprendizaje`.
+  - Umbrales en `DELEGATION_POLICY` (versionada); el CEO puede quitar la delegación en cualquier momento (Configuración o CLI).
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

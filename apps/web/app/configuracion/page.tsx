@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Ban, CirclePause, CirclePlay, Inbox, Play, Plane, Settings2 } from "lucide-react";
+import { Ban, CirclePause, CirclePlay, Gavel, Inbox, Play, Plane, Settings2, Undo2 } from "lucide-react";
 import type { ConnectionState } from "@evolvix/ops";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { StatTile } from "@/components/stat-tile";
 import { getAutopilot } from "@/lib/autopilot";
 import { getConnections } from "@/lib/connections";
-import { runCycleAction, saveThemesAction, setAutopilotAction } from "./actions";
+import { revertDecisionAction, runCycleAction, saveThemesAction, setAutopilotAction, setDelegatedAction } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,8 @@ const STATE: Record<ConnectionState, { label: string; cls: string }> = {
   MANUAL: { label: "Subida manual", cls: "" },
 };
 const CYCLE: Record<string, string> = { SUCCEEDED: "correcto", PARTIAL: "con fallos", FAILED: "falló", RUNNING: "en curso" };
-const ACTION: Record<string, string> = { MISSION: "Misión del enjambre", REEVALUATE: "Re-evaluación", REVIEW: "Revisión de Jarvis + 6 agentes" };
+const ACTION: Record<string, string> = { MISSION: "Misión del enjambre", REEVALUATE: "Re-evaluación", REVIEW: "Revisión de Jarvis + 6 agentes", DECIDE: "CEO delegado" };
+const DELEGATED: Record<string, string> = { PRODUCT: "Producto", OPPORTUNITY: "Oportunidad", POLICY: "Política", RESULT: "Resultado" };
 const INBOX: Record<string, string> = {
   APPROVE_PRODUCT: "Aprobar producto", ORDER_INVENTORY: "Pedir inventario · publicar", POLICY_CHANGE: "Cambiar la política",
   VALIDATE_OPPORTUNITY: "Validar oportunidad", CONFIRM_RESULT: "Confirmar resultado",
@@ -28,6 +29,7 @@ const INBOX: Record<string, string> = {
 export default async function ConfiguracionPage() {
   const [ov, conn] = await Promise.all([getAutopilot().overview(), getConnections().overview()]);
   const paused = ov.setting.paused;
+  const delegated = ov.setting.delegated;
   type Result = { kind: string; target: string; status: string; detail: string; error?: string };
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -36,13 +38,20 @@ export default async function ConfiguracionPage() {
           <h1 className="flex items-center gap-2 text-xl font-semibold"><Settings2 aria-hidden className="size-5" />Configuración</h1>
           <p className="max-w-3xl text-sm text-ink-2">
             La empresa en piloto automático: los scouts buscan nichos, los managers consolidan, el Gatekeeper evalúa y Jarvis revisa cada producto
-            con los 6 agentes. Todo lo que cuesta dinero o no tiene vuelta atrás te espera en la bandeja: Jarvis propone, tú decides.
+            con los 6 agentes. {delegated
+              ? "Has delegado las decisiones: el CEO delegado las toma cada ciclo con reglas fijas y prudentes, deja el motivo y puedes deshacerlas. Solo te espera lo que el sistema no puede hacer: pagar y publicar."
+              : "Jarvis propone y tú decides: todo lo que cuesta dinero o no tiene vuelta atrás te espera en la bandeja."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <form action={setAutopilotAction.bind(null, !paused)}>
             <Button type="submit" variant={paused ? "default" : "outline"} data-testid="autopilot-toggle">
               {paused ? <><CirclePlay aria-hidden className="size-4" />Reanudar piloto automático</> : <><CirclePause aria-hidden className="size-4" />Pausar piloto automático</>}
+            </Button>
+          </form>
+          <form action={setDelegatedAction.bind(null, !delegated)}>
+            <Button type="submit" variant={delegated ? "outline" : "default"} data-testid="delegation-toggle">
+              <Gavel aria-hidden className="size-4" />{delegated ? "Volver a decidir yo" : "Delegar las decisiones"}
             </Button>
           </form>
           <form action={runCycleAction}>
@@ -53,7 +62,7 @@ export default async function ConfiguracionPage() {
 
       <div className="grid gap-3 sm:grid-cols-4">
         <StatTile label="Piloto automático" value={paused ? "En pausa" : "En marcha"} hint={ov.setting.changedAt ? `cambiado ${when(ov.setting.changedAt)}` : `${ov.policy.version}`} />
-        <StatTile label="Te esperan" value={String(ov.inbox.length)} hint="decisiones con dinero o irreversibles" />
+        <StatTile label="Decisiones" value={delegated ? "Delegadas" : "Las tomas tú"} hint={delegated ? `${ov.delegatedDecisions.length} tomadas · ${ov.inbox.length} pendientes` : `${ov.inbox.length} te esperan`} />
         <StatTile label="Último ciclo" value={when(ov.cycles[0]?.startedAt)} hint={ov.cycles[0] ? `${CYCLE[ov.cycles[0].status] ?? ov.cycles[0].status} · ${ov.cycles[0].trigger}` : "Aún no ha corrido"} />
         <StatTile label="Ritmo" value={`cada ${ov.policy.cycleEveryMinutes} min`} hint={ov.worker ? "en el worker" : "sin worker: usa «Ejecutar un ciclo ahora» o pnpm ops:autopilot"} />
       </div>
@@ -95,10 +104,50 @@ export default async function ConfiguracionPage() {
         </CardContent>
       </Card>
 
+      <Card data-testid="delegated" data-delegated={String(delegated)}>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Gavel aria-hidden className="size-4" />CEO delegado</CardTitle>
+          <CardDescription>
+            Reglas {ov.delegation.version}: sigue a Jarvis cuando descarta o pide datos; aprueba solo con PASS ≥ {ov.delegation.product.approveMinScore} y
+            como mucho {ov.delegation.product.maxApprovalsPerDay} productos nuevos al día; acepta una calibración solo si en su prueba no pierde ganadores ni deja pasar más
+            perdedores; abre nicho a las oportunidades con cribado ≥ {Math.round(ov.delegation.opportunity.minScore * 100)}; confirma resultados con el TACoS de Amazon Ads.
+            Nunca paga, ni publica, ni pone claves.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-sm">
+          {!delegated ? <p className="text-ink-2">Desactivado: decides tú en la bandeja.</p> : null}
+          {ov.deferred.length ? (
+            <div><p className="text-xs font-medium">Aplazado en el último ciclo</p>
+              <ul className="ml-4 list-disc text-xs text-ink-2">{ov.deferred.slice(0, 10).map((d, i) => <li key={i}>{d}</li>)}</ul></div>
+          ) : null}
+          {ov.delegatedDecisions.length === 0 ? <p className="text-ink-2">Aún no ha decidido nada.</p> : (
+            <ul className="flex flex-col divide-y divide-line">
+              {ov.delegatedDecisions.map((d) => (
+                <li key={d.key} data-testid="delegated-decision" data-kind={d.kind} className="flex flex-col gap-1 py-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge>{DELEGATED[d.kind]}</Badge>
+                    <Link href={d.href} className="font-medium underline-offset-2 hover:underline">{d.title}</Link>
+                    <span className="text-xs text-ink-2">{when(d.at)}</span>
+                    {d.decisionId ? (
+                      <form action={revertDecisionAction.bind(null, d.decisionId)} className="ml-auto">
+                        <Button type="submit" size="sm" variant="ghost" data-testid="delegated-revert"><Undo2 aria-hidden className="size-3" />Deshacer</Button>
+                      </form>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-ink-2">{d.detail}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
       <Card data-testid="ceo-inbox">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Inbox aria-hidden className="size-4" />Bandeja del CEO</CardTitle>
-          <CardDescription>Lo que cuesta dinero o no se puede deshacer. El sistema nunca lo hace solo: aprobar un producto, pedir inventario, publicar un listing, cambiar la política.</CardDescription>
+          <CardTitle className="flex items-center gap-2"><Inbox aria-hidden className="size-4" />{delegated ? "Lo que el sistema no puede hacer por ti" : "Bandeja del CEO"}</CardTitle>
+          <CardDescription>{delegated
+            ? "Pagar al proveedor, publicar el listing y aportar datos que no llegan por API (p. ej. el gasto en anuncios de TikTok). Lo aplazado por los topes se decide en el siguiente ciclo."
+            : "Lo que cuesta dinero o no se puede deshacer: aprobar un producto, pedir inventario, publicar un listing, cambiar la política."}</CardDescription>
         </CardHeader>
         <CardContent>
           {ov.inbox.length === 0 ? <p className="text-sm text-ink-2">No hay nada esperándote.</p> : (
@@ -175,7 +224,7 @@ export default async function ConfiguracionPage() {
             <ul className="flex flex-col gap-2 text-xs" data-testid="autopilot-cycles">
               {ov.cycles.map((c) => (
                 <li key={c.id}>
-                  <span className="font-medium">{when(c.startedAt)} · {CYCLE[c.status] ?? c.status}</span> <span className="text-ink-2">· {c.trigger} · {c.missions} misión · {c.reevaluations} re-evaluación(es) · {c.reviews} revisión(es){c.failed ? ` · ${c.failed} fallo(s)` : ""}{c.error ? ` · ${c.error}` : ""}</span>
+                  <span className="font-medium">{when(c.startedAt)} · {CYCLE[c.status] ?? c.status}</span> <span className="text-ink-2">· {c.trigger} · {c.missions} misión · {c.reevaluations} re-evaluación(es) · {c.reviews} revisión(es) · {c.decisions} decisión(es){c.failed ? ` · ${c.failed} fallo(s)` : ""}{c.error ? ` · ${c.error}` : ""}</span>
                   <ul className="ml-4 text-ink-2">
                     {(c.results as unknown as Result[]).map((r, i) => <li key={i}>{r.status === "SUCCEEDED" ? "✓" : "✗"} {ACTION[r.kind] ?? r.kind}: {r.target} — {r.error ?? r.detail}</li>)}
                   </ul>
