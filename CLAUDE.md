@@ -58,7 +58,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Conexiones (F10·E1 ✅) | `@evolvix/ops` `CONNECTIONS` + `connectionsOverview` (puro, solo nombres de variables) + `probeConnection` (comprobación de solo lectura) · contratos de datos `@evolvix/intelligence` `checkContract`/`enforceContract` · `SettlementFieldsError` (TikTok) · `ConnectionCheck` · sala `/conexiones` · `pnpm ops:connections [--probe]` |
 | Aprendizaje (F10·E2 ✅) | `@evolvix/gatekeeper` `calibratePolicy` (puro: clasificación ganador/marginal/perdedor, AUC por métrica, sesgo de previsión, propuesta de política versionada con contracción y topes, prueba dentro de la muestra) + `shadowEvaluate` · CSV de resultados `@evolvix/connectors` `parseLaunchOutcomes` · `LaunchOutcome`, `CalibrationRun`, `PolicyActivation` · `activeGatekeeperPolicy` (la política en vigor llega a formulario, análisis masivo, sincronización, agentes y Jarvis) · sala `/aprendizaje` · `pnpm ops:calibrate` |
 | Ventas reales (F11·E1 ✅) | `@evolvix/marketplaces` `getOrderMetrics` (SP-API Sales v1) + `gateway.launchSales` (Amazon: unidades, pedidos, ventas y tarifas al precio medio real · TikTok: pedidos liquidados con paginación) · `@evolvix/ops` `buildLaunchReading` (puro: margen con `computeUnitEconomics` del Gatekeeper) + trabajo `launch-sales` (cola `ops`, lunes 07:53 Madrid) · `LaunchTracking`, `SalesReading` · el CEO añade el TACoS → `LaunchOutcome` · recalibra si los resultados cambian · aviso en Jarvis, navegación y webhook · `pnpm ops:sales` |
-| Publicidad real (F11·E2 ✅ pendiente de confirmar) | `@evolvix/marketplaces` `AmazonAdsClient` (Amazon Ads API: perfiles + informes v3 `spAdvertisedProduct` diarios en gzip, duplicado 425 → mismo informe, sondeo con tope) + `getDailyOrderMetrics` (Sales API por día en la zona horaria del anunciante) · bloque `advertising` de `launchSales` (últimos 90 días completos o desde el lanzamiento) · `buildLaunchReading` → ACOS en el borrador y TACoS sugerido (gasto / ventas sin IVA de los mismos días) · el CEO confirma con un clic · conexión «Amazon Ads API» con prueba de perfiles |
+| Publicidad real (F11·E2 ✅) | `@evolvix/marketplaces` `AmazonAdsClient` (Amazon Ads API: perfiles + informes v3 `spAdvertisedProduct` diarios en gzip, duplicado 425 → mismo informe, sondeo con tope) + `getDailyOrderMetrics` (Sales API por día en la zona horaria del anunciante) · bloque `advertising` de `launchSales` (últimos 90 días completos o desde el lanzamiento) · `buildLaunchReading` → ACOS en el borrador y TACoS sugerido (gasto / ventas sin IVA de los mismos días) · el CEO confirma con un clic · conexión «Amazon Ads API» con prueba de perfiles |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -555,7 +555,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - 415 tests (121 gatekeeper · 61 connectors · 23 marketplaces · 46 intelligence · 60 agents · 42 jarvis · 32 ops ·
       19 integración Postgres/Redis · 11 web) + smoke E2E (calibrar → propuesta → aceptar → panel con la versión calibrada → volver).
 
-- [ ] **Fase 11 — Resultados reales sin teclear**
+- [x] **Fase 11 — Resultados reales sin teclear** (completada 2026-12-08, confirmada por el CEO)
   - **Etapa 1 · Ventas reales sin teclear** (terminada 2026-12-07, confirmada por el CEO)
     - El CEO **sigue** un lanzamiento en `/aprendizaje` (producto, marketplace Amazon o TikTok Shop, fecha, ASIN o id propio; por defecto
       el del listing). Walmart se rechaza con el motivo: aún no hay lectura de ventas.
@@ -580,7 +580,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
       (contenedores en Amazon US y TikTok US, ventilador de cuello en Amazon US) y los lee.
     - 427 tests (121 gatekeeper · 61 connectors · 27 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 37 ops ·
       21 integración Postgres/Redis · 11 web) + smoke E2E (leer ventas → 3 listos para el TACoS → confirmar uno → contador 3 → 2).
-  - **Etapa 2 · Publicidad real** (terminada 2026-12-07, **pendiente de confirmación del CEO**)
+  - **Etapa 2 · Publicidad real** (terminada 2026-12-07, confirmada por el CEO)
     - **Amazon Ads API** (`AmazonAdsClient`): su propia app LWA (`AMAZON_ADS_CLIENT_ID`, `AMAZON_ADS_CLIENT_SECRET`) y un refresh token
       por región (`AMAZON_ADS_REFRESH_TOKEN_NA` / `_EU`); cabeceras `Amazon-Advertising-API-ClientId` y `-Scope` (perfil de vendedor
       del marketplace, de `GET /v2/profiles`).
