@@ -265,6 +265,8 @@ export interface ReadinessSamples {
 
 export interface ReadinessDeps {
   mode: "LIVE" | "SANDBOX";
+  /** SANDBOX over an anonymised capture of a real account (F12·E2) instead of the versioned recordings. */
+  replayOfCapture?: string;
   gateway: MarketplaceGateway;
   samples: ReadinessSamples;
   clock: () => Date;
@@ -354,7 +356,8 @@ export async function runReadiness(key: ConnectionKey, deps: ReadinessDeps): Pro
   }
 
   const summary = deps.mode === "SANDBOX" && !["NOT_APPLICABLE", "NOT_CONFIGURED"].includes(a.status) && key !== "HELIUM10"
-    ? `SANDBOX (grabaciones, no tu cuenta): ${a.summary}` : a.summary;
+    ? deps.replayOfCapture ? `Captura anonimizada ${deps.replayOfCapture} (no es una llamada en vivo): ${a.summary}` : `SANDBOX (grabaciones, no tu cuenta): ${a.summary}`
+    : a.summary;
   return {
     key, status: a.status, mode: deps.mode, production: deps.mode === "LIVE" && a.status === "READY", summary, sample, findings: a.findings,
     observedFields: a.observedFields, calls, latencyMs: a.status === "NOT_APPLICABLE" ? null : Math.round(deps.now() - t0),

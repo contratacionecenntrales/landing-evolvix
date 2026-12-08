@@ -11,3 +11,4 @@ __pycache__/
 .venv/
 *.tsbuildinfo
 dump.rdb
+captures/

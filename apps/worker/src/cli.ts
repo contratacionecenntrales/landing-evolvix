@@ -9,11 +9,12 @@
  * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; recalibrates if results changed).
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
  */
-import { readFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createConnectionsRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
-import { InlineQueue, READINESS_KEYS, type ConnectionKey } from "@evolvix/ops";
+import { createConnectionsRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime, type ReadinessRunOptions } from "@evolvix/db";
+import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
+import { InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const useQueue = rest.includes("--queue");
@@ -125,18 +126,49 @@ try {
     }
     for (const v of o.violations) console.log(`  ⚠ ${v.agentKey}: ${v.message}`);
   } else if (cmd === "readiness") {
-    const conn = createConnectionsRuntime({ db: rt.db });
     const keys = rest.filter((a) => !a.startsWith("--")).map((k) => k.toUpperCase());
     const unknown = keys.filter((k) => !READINESS_KEYS.includes(k as ConnectionKey));
     if (unknown.length) throw new Error(`Sin comprobación de datos: ${unknown.join(", ")}. Fuentes: ${READINESS_KEYS.join(", ")}`);
-    const results = keys.length ? await Promise.all(keys.map((k) => conn.checkReadiness(k as ConnectionKey, "cli"))) : await conn.checkAllReadiness("cli");
+    const root = process.env.INIT_CWD ?? process.cwd();
+    const replayArg = rest.find((a) => a.startsWith("--replay="))?.slice("--replay=".length);
+    const record = rest.includes("--record");
+    // one instant for the whole check: a replay of its capture runs at the same instant (report windows, "yesterday")
+    const capturedAt = new Date();
+    let conn = createConnectionsRuntime({ db: rt.db, clock: () => capturedAt });
+    let run: ReadinessRunOptions = { capture: record };
+    let only = keys as ConnectionKey[];
+    if (replayArg) {
+      // F12·E2: the readiness check over anonymised captures of a real account (same samples, same instant)
+      const dir = resolve(root, replayArg);
+      const files = readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => parseCaptureFile(readFileSync(join(dir, f), "utf8"), f));
+      if (!files.length) throw new Error(`Sin capturas en ${dir}`);
+      const at = new Date(files[0]!.capturedAt);
+      conn = createConnectionsRuntime({ db: rt.db, clock: () => at });
+      run = { replay: { label: basename(dir), recordings: files.flatMap((f) => f.recordings) }, samples: files[0]!.samples as ReadinessSamples };
+      if (!only.length) only = files.map((f) => f.key as ConnectionKey);
+    }
+    const results = only.length ? await Promise.all(only.map((k) => conn.checkReadiness(k, "cli", undefined, run))) : await conn.checkAllReadiness("cli", run);
     const icon: Record<string, string> = { READY: "✓", MISMATCH: "✗", FAILED: "✗", INCONCLUSIVE: "◐", NOT_CONFIGURED: "·", NOT_APPLICABLE: "·" };
     const o = await conn.readiness();
-    console.log(`Comprobación de arranque · modo ${o.mode} · ${o.verified}/${o.total} verificadas en producción`);
+    console.log(`Comprobación de arranque · ${replayArg ? `captura ${basename(replayArg)}` : `modo ${o.mode}`} · ${o.verified}/${o.total} verificadas en producción`);
+    const samplesUsed = record ? await conn.samples() : null;
+    const stamp = capturedAt.toISOString().replace(/[:.]/g, "-");
     for (const r of results) {
       console.log(`  ${icon[r.status]} ${r.key.padEnd(12)} ${r.status.padEnd(14)} ${r.summary}${r.sample ? `  [${r.sample}]` : ""}`);
       for (const f of r.findings.filter((x) => x.ok === false)) console.log(`       ✗ ${f.aspect}: esperado ${f.expected}; llegó ${f.observed}${f.fix ? ` → ${f.fix}` : ""}`);
+      if (!record || !r.capture) continue;
+      if ("error" in r.capture) { console.log(`       ⚠ captura no guardada: ${r.capture.error}`); continue; }
+      const dir = join(root, "captures", stamp);
+      mkdirSync(dir, { recursive: true });
+      const file: CaptureFile = {
+        format: "evolvix-capture", version: r.capture.report.version, capturedAt: capturedAt.toISOString(),
+        key: r.key, mode: r.mode, samples: samplesUsed, report: r.capture.report, recordings: r.capture.recordings,
+      };
+      writeFileSync(join(dir, `${r.key}.json`), JSON.stringify(file, null, 1));
+      const c = r.capture.report;
+      console.log(`       ⤓ captura anonimizada: captures/${stamp}/${r.key}.json (${c.recordings} respuestas · ${c.pseudonymised} ids seudonimizados · ${c.redacted} datos personales o credenciales tapados · ${c.scaledValues} volúmenes escalados)`);
     }
+    if (record) console.log("  Las capturas quedan fuera de git (captures/). Revísalas antes de compartirlas: no llevan claves, ids de tu cuenta ni datos de clientes.");
     if (results.some((r) => r.status === "MISMATCH" || r.status === "FAILED")) process.exitCode = 1;
   } else if (cmd === "calibrate") {
     const learning = createLearningRuntime({ db: rt.db });
@@ -159,7 +191,7 @@ try {
       console.log("  Nada se aplica hasta que el CEO acepte en /aprendizaje.");
     } else console.log(`  ${c.proposalReason}`);
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate [--queue|--probe|--sandbox] [productId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate [--queue|--probe|--sandbox|--record|--replay=<carpeta>] [productId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

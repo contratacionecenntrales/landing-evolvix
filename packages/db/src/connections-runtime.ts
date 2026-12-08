@@ -2,7 +2,10 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { probeAnthropic } from "@evolvix/agents";
 import { createIntelligenceConnectors, DataContractError, INTEL_POLICY, SourceNotConfiguredError, type IntelPolicy } from "@evolvix/intelligence";
 import { createEmbedder } from "@evolvix/jarvis";
-import { AMAZON_MARKETPLACES, createMarketplaceGateway, fetchTransport, type Transport } from "@evolvix/marketplaces";
+import {
+  AMAZON_MARKETPLACES, anonymizeCapture, CaptureLeakError, capturingTransport, createMarketplaceGateway, fetchTransport, recordingGroups, secretValues,
+  type AnonymisedCapture, type CapturedExchange, type Recording, type Transport,
+} from "@evolvix/marketplaces";
 import {
   CONNECTIONS, connectionsOverview, fieldNames, probeConnection, READINESS_KEYS, READINESS_POLICY, readinessOverview, runReadiness,
   type ConnectionKey, type Helium10Import, type ProbeResult, type ReadinessResult, type ReadinessSamples, type ScraperRun,
@@ -19,6 +22,17 @@ const DEMO_PROJECT = /sandbox|demo|e2e|prueba/i;
  * Composition root of the Conexiones room (F10): status from the environment's variable names, read-only
  * credential checks persisted as ConnectionCheck, and the data-contract violations the swarm has met.
  */
+export interface ReadinessRunOptions {
+  /** Keep an anonymised capture of every exchange (F12·E2: the real formats the mapping is adjusted to). */
+  capture?: boolean;
+  /** Run in SANDBOX over an anonymised capture instead of the versioned recordings (its label, its recordings). */
+  replay?: { label: string; recordings: Recording[] };
+  /** Samples to use instead of the pipeline's (a replay uses the ones the capture was taken with). */
+  samples?: ReadinessSamples;
+}
+
+export type ReadinessRun = ReadinessResult & { capture?: AnonymisedCapture | { error: string } };
+
 export function createConnectionsRuntime(opts: { db?: PrismaClient; env?: Env; clock?: () => Date; transport?: Transport; now?: () => number } = {}) {
   const db = opts.db ?? getPrisma();
   const env = opts.env ?? process.env;
@@ -103,12 +117,15 @@ export function createConnectionsRuntime(opts: { db?: PrismaClient; env?: Env; c
   }
 
   /** Swarm scrapers with small batches in LIVE (provider credits); SANDBOX keeps the recorded requests. */
-  async function scrapers(key: "APIFY" | "META_ADS" | "BRIGHTDATA", keyword: string): Promise<ScraperRun[]> {
+  async function scrapers(key: "APIFY" | "META_ADS" | "BRIGHTDATA", keyword: string, run: { wrap?: (t: Transport) => Transport; recordings?: Recording[] } = {}): Promise<ScraperRun[]> {
     const n = READINESS_POLICY.scraperMaxItems;
     const policy: IntelPolicy | undefined = mode === "LIVE"
       ? { ...INTEL_POLICY, tiktok: { ...INTEL_POLICY.tiktok, maxItems: n }, factory: { ...INTEL_POLICY.factory, maxItems: n }, meta: { ...INTEL_POLICY.meta, maxPages: 1 } }
       : undefined;
-    const conn = createIntelligenceConnectors(env, { clock, latency: false, ...(mode === "LIVE" ? { transport } : {}), ...(policy ? { policy } : {}) });
+    const conn = createIntelligenceConnectors(run.recordings ? { ...env, EVOLVIX_MODE: "SANDBOX" } : env, {
+      clock, latency: false, ...(mode === "LIVE" && !run.recordings ? { transport } : {}), ...(policy && !run.recordings ? { policy } : {}),
+      ...(run.wrap ? { wrap: run.wrap } : {}), ...(run.recordings ? { recordings: run.recordings } : {}),
+    });
     const src = conn.forRun(() => {});
     const cfg = conn.config;
     const jobs: Array<{ source: string; configured: boolean; run: () => Promise<unknown[]> }> = [];
@@ -153,25 +170,40 @@ export function createConnectionsRuntime(opts: { db?: PrismaClient; env?: Env; c
       .map((i) => ({ source: i.source, niche: i.project!.name, rowsTotal: i.rowsTotal, rowsOk: i.rowsOk, rowsRejected: i.rowsRejected }));
   }
 
-  async function checkReadiness(key: ConnectionKey, trigger: string, s?: ReadinessSamples): Promise<ReadinessResult> {
+  async function checkReadiness(key: ConnectionKey, trigger: string, s?: ReadinessSamples, run: ReadinessRunOptions = {}): Promise<ReadinessRun> {
+    const sink: CapturedExchange[] = [];
+    const wrap = run.capture ? (t: Transport) => capturingTransport(t, sink, now) : undefined;
+    const replayEnv = run.replay ? { ...env, EVOLVIX_MODE: "SANDBOX" } : env;
+    const gateway = createMarketplaceGateway(replayEnv, {
+      clock, ...(wrap ? { wrap } : {}), ...(run.replay ? { recordings: recordingGroups(run.replay.recordings) } : {}),
+    }).gateway;
     const r = await runReadiness(key, {
-      mode, gateway: createMarketplaceGateway(env, { clock }).gateway, samples: s ?? (await samples()), clock, now, scrapers, helium10: helium10Imports,
+      mode: run.replay ? "SANDBOX" : mode, gateway, samples: run.samples ?? s ?? (await samples()), clock, now, helium10: helium10Imports,
+      scrapers: (k, kw) => scrapers(k, kw, { ...(wrap ? { wrap } : {}), ...(run.replay ? { recordings: run.replay.recordings } : {}) }),
+      ...(run.replay ? { replayOfCapture: run.replay.label } : {}),
     });
     if (r.status !== "NOT_APPLICABLE") {
       await db.readinessCheck.create({
         data: {
-          key: r.key, status: r.status, mode: r.mode, production: r.production, summary: r.summary, sample: r.sample,
+          key: r.key, status: r.status, mode: run.replay ? "CAPTURE" : r.mode, production: r.production, summary: r.summary, sample: r.sample,
           findings: r.findings as unknown as Prisma.InputJsonValue, observedFields: r.observedFields, calls: r.calls, latencyMs: r.latencyMs,
           policyVersion: READINESS_POLICY.version, trigger, checkedAt: clock(),
         },
       });
     }
-    return r;
+    if (!run.capture) return r;
+    if (!sink.length) return { ...r, capture: { error: "Sin llamadas que capturar (fuente sin configurar o sin muestra)." } };
+    try {
+      return { ...r, capture: anonymizeCapture(sink, { recordedAt: clock().toISOString(), secrets: secretValues(env) }) };
+    } catch (e) {
+      if (e instanceof CaptureLeakError) return { ...r, capture: { error: e.message } };
+      throw e;
+    }
   }
 
-  async function checkAllReadiness(trigger: string): Promise<ReadinessResult[]> {
-    const s = await samples();
-    return Promise.all(READINESS_KEYS.map((k) => checkReadiness(k, trigger, s)));
+  async function checkAllReadiness(trigger: string, run: ReadinessRunOptions = {}): Promise<ReadinessRun[]> {
+    const s = run.samples ?? (await samples());
+    return Promise.all(READINESS_KEYS.map((k) => checkReadiness(k, trigger, s, run)));
   }
 
   async function readiness() {
@@ -189,6 +221,6 @@ export function createConnectionsRuntime(opts: { db?: PrismaClient; env?: Env; c
     return { ...readinessOverview(results), last: Object.fromEntries(last), mode, samples: await samples() };
   }
 
-  return { db, overview, probe, probeAll, readiness, checkReadiness, checkAllReadiness };
+  return { db, overview, probe, probeAll, readiness, samples, checkReadiness, checkAllReadiness };
 }
 export type ConnectionsRuntime = ReturnType<typeof createConnectionsRuntime>;

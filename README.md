@@ -242,6 +242,11 @@ todas, o `pnpm ops:readiness`). El sistema pide una muestra real de solo lectura
 formato que espera. Cada fuente queda como **lista para producción** o **difiere, hay que ajustar** (con el campo exacto y dónde se
 corrige). Solo se guardan los nombres de los campos, nunca valores ni claves.
 
+Para ajustar el sistema a tu formato real sin compartir nada sensible, ejecuta `pnpm ops:readiness --record`: guarda en
+`captures/<instante>/` una captura anonimizada por fuente (sin claves, sin ids de tu cuenta ni datos de clientes, con los volúmenes
+privados escalados). Si quedara cualquier clave en el resultado, no se escribe nada. `pnpm ops:readiness --replay=captures/<instante>`
+repite la comprobación sobre esa captura.
+
 ## Uso del Gatekeeper como librería
 
 ```ts

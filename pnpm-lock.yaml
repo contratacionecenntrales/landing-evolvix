@@ -104,6 +104,9 @@ importers:
       '@evolvix/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@evolvix/marketplaces':
+        specifier: workspace:*
+        version: link:../../packages/marketplaces
       '@evolvix/ops':
         specifier: workspace:*
         version: link:../../packages/ops

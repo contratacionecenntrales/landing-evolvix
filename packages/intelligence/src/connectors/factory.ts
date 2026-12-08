@@ -32,6 +32,10 @@ export interface IntelConnectorOptions {
   transport?: Transport;
   /** Monotonic ms for call durations (default performance.now). */
   now?: () => number;
+  /** Wraps the transport in both modes (F12: anonymised capture of a go-live check). */
+  wrap?: (t: Transport) => Transport;
+  /** SANDBOX only: replay these recordings instead of the versioned fixtures (an anonymised real capture). */
+  recordings?: Recording[];
   /** Policy override (the go-live check asks LIVE providers for smaller batches). */
   policy?: IntelPolicy;
 }
@@ -50,7 +54,7 @@ export function createIntelligenceConnectors(env: Env, opts: IntelConnectorOptio
   if (env.EVOLVIX_MODE !== "LIVE") {
     const latency = opts.latency ?? env.EVOLVIX_SANDBOX_LATENCY !== "off";
     // Intel recordings last: they win ties with the F5 Amazon/Walmart recordings
-    const replay = new ReplayTransport([...SANDBOX_RECORDINGS.amazon, ...SANDBOX_RECORDINGS.walmart, ...INTEL_RECORDINGS], opts.clock, latency ? sleep : undefined);
+    const replay = new ReplayTransport(opts.recordings ?? [...SANDBOX_RECORDINGS.amazon, ...SANDBOX_RECORDINGS.walmart, ...INTEL_RECORDINGS], opts.clock, latency ? sleep : undefined);
     const config: SourceConfig = {
       mode: "SANDBOX",
       apify: {
@@ -71,11 +75,13 @@ export function createIntelligenceConnectors(env: Env, opts: IntelConnectorOptio
       walmart: { clientId: "sandbox", clientSecret: "sandbox" },
       unconfigured: {},
     };
-    return { mode: "SANDBOX", config, replay, forRun: (sink) => buildSources(config, replay.transport, sink, { ...deps, correlationId: () => "sandbox-correlation" }) };
+    const replayed = opts.wrap ? opts.wrap(replay.transport) : replay.transport;
+    return { mode: "SANDBOX", config, replay, forRun: (sink) => buildSources(config, replayed, sink, { ...deps, correlationId: () => "sandbox-correlation" }) };
   }
 
   const p = MARKETPLACES_POLICY.http;
-  const transport = opts.transport ?? withRetry(fetchTransport(), { ...p, sleep });
+  const base = opts.transport ?? withRetry(fetchTransport(), { ...p, sleep });
+  const transport = opts.wrap ? opts.wrap(base) : base;
   const unconfigured: Record<string, string> = {};
   const actors: NonNullable<SourceConfig["apify"]>["actors"] = {};
   const actorEnv = { TIKTOK: "TIKTOK_SHOP", META: "META_ADS", ALIBABA: "ALIBABA", "1688": "1688", TEMU: "TEMU", ALIEXPRESS: "ALIEXPRESS" } as const;

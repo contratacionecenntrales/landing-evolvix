@@ -20,6 +20,7 @@
   "dependencies": {
     "@evolvix/connectors": "workspace:*",
     "@evolvix/db": "workspace:*",
+    "@evolvix/marketplaces": "workspace:*",
     "@evolvix/ops": "workspace:*"
   },
   "devDependencies": {

@@ -60,6 +60,7 @@ La interfaz es un **War Room de 5 salas** con un monitor del enjambre en tiempo 
 | Ventas reales (F11·E1 ✅) | `@evolvix/marketplaces` `getOrderMetrics` (SP-API Sales v1) + `gateway.launchSales` (Amazon: unidades, pedidos, ventas y tarifas al precio medio real · TikTok: pedidos liquidados con paginación) · `@evolvix/ops` `buildLaunchReading` (puro: margen con `computeUnitEconomics` del Gatekeeper) + trabajo `launch-sales` (cola `ops`, lunes 07:53 Madrid) · `LaunchTracking`, `SalesReading` · el CEO añade el TACoS → `LaunchOutcome` · recalibra si los resultados cambian · aviso en Jarvis, navegación y webhook · `pnpm ops:sales` |
 | Publicidad real (F11·E2 ✅) | `@evolvix/marketplaces` `AmazonAdsClient` (Amazon Ads API: perfiles + informes v3 `spAdvertisedProduct` diarios en gzip, duplicado 425 → mismo informe, sondeo con tope) + `getDailyOrderMetrics` (Sales API por día en la zona horaria del anunciante) · bloque `advertising` de `launchSales` (últimos 90 días completos o desde el lanzamiento) · `buildLaunchReading` → ACOS en el borrador y TACoS sugerido (gasto / ventas sin IVA de los mismos días) · el CEO confirma con un clic · conexión «Amazon Ads API» con prueba de perfiles |
 | Arranque (F12·E1 ✅) | `@evolvix/ops` `runReadiness` + evaluadores puros (`assessAmazonView`, `assessTikTokSettlements`, `assessWalmartItems`, `assessAds`, `assessScrapers`, `assessHelium10`; política `evolvix-readiness-2026.12`) · muestras de solo lectura del gateway (`tiktokSettlementSample`, `walmartSample`, `adsSample`) · `ReadinessCheck` (nombres de campos y hallazgos, nunca valores) · «Comprobar datos» / «Comprobar arranque» en `/conexiones` · `pnpm ops:readiness [FUENTE…]` |
+| Capturas (F12·E2, en curso) | `@evolvix/marketplaces` `capturingTransport` + `anonymizeCapture` (política `evolvix-capture-2026.12`: sin cabeceras ni parámetros de firma, tokens «REDACTED», ids de la cuenta seudonimizados con la misma forma en cuerpos, rutas y consultas, datos personales tapados, volúmenes privados × un factor no guardado, bloqueo `CaptureLeakError` si queda una clave) · opciones `wrap` y `recordings` de las factorías (marketplaces e inteligencia) · `pnpm ops:readiness --record` / `--replay=<carpeta>` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -122,7 +123,8 @@ evolvix/
 │   │   ├── src/fees.ts           #   rateCardQuote + applyFeeQuotes (precedencia: real > tabla > input vacío)
 │   │   ├── src/gateway.ts        #   MarketplaceGateway.sync(listing) → observación + tarifa + errores por paso;
 │   │   │                         #   amazonMarketView(asin, mp) → presencia, imágenes, ofertas, tarifas a la Buy Box
-│   │   ├── src/factory.ts        #   LIVE (credenciales por canal) / SANDBOX (ReplayTransport)
+│   │   ├── src/factory.ts        #   LIVE (credenciales por canal) / SANDBOX (ReplayTransport); `wrap` y `recordings` (F12)
+│   │   ├── src/capture.ts        #   F12·E2: captura anonimizada de respuestas reales → grabaciones reproducibles
 │   │   ├── fixtures/             #   respuestas grabadas con la forma de la API (2 días: 05-12 y 06-12)
 │   │   │                         #   + amazon-global.json (4 ASIN × 6 Amazon; generado por scripts/build-amazon-global.py,
 │   │   │                         #   que también dibuja las imágenes SANDBOX en apps/web/public/sandbox/amazon/)
@@ -343,6 +345,8 @@ pnpm ops:sales [--queue]   # lee ahora las ventas de los lanzamientos en seguimi
 python3 packages/marketplaces/scripts/build-amazon-sales.py   # regenera las grabaciones SANDBOX de la Sales API (conserva las series diarias)
 python3 packages/marketplaces/scripts/build-amazon-ads.py     # regenera las grabaciones SANDBOX de Amazon Ads y las series diarias de la Sales API
 pnpm ops:readiness [AMAZON_NA TIKTOK_SHOP …]   # comprobación de arranque: muestra real de solo lectura por fuente (código 1 si alguna difiere)
+pnpm ops:readiness --record                # … y guarda en captures/<instante>/ una captura anonimizada por fuente (fuera de git)
+pnpm ops:readiness --replay=captures/<instante>   # repite la comprobación sobre una captura (mismas muestras, mismo instante)
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
 npx tsx packages/connectors/scripts/build-launch-fixture.ts   # regenera los lanzamientos SANDBOX
@@ -640,6 +644,31 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - 450 tests (121 gatekeeper · 61 connectors · 35 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 51 ops ·
       22 integración Postgres/Redis · 11 web) + smoke E2E («Comprobar arranque»: 8 fuentes con el formato esperado sobre las grabaciones,
       Helium 10 sin nicho real, 0/9 verificadas en producción).
+  - **Etapa 2 · Ajuste con las primeras respuestas reales** (en curso: herramienta lista, falta la primera captura con claves reales)
+    - `pnpm ops:readiness --record` guarda, además del veredicto, una **captura anonimizada** por fuente en `captures/<instante>/<FUENTE>.json`
+      (fuera de git): las grabaciones con la forma exacta de la API, las muestras usadas y un informe (respuestas, ids seudonimizados, datos
+      tapados, volúmenes escalados).
+    - Anonimización (`anonymizeCapture`, determinista):
+      - nunca se guardan cabeceras ni el cuerpo de las peticiones de token; sus respuestas conservan la forma con «REDACTED»;
+      - se quitan los parámetros de firma y credenciales (`sign`, `access_token`, `app_key`, `X-Amz-*`…) y la consulta de las URL prefirmadas;
+      - los ids de la cuenta (vendedor, tienda, `cipher`, perfil, pedido, extracto, informe…) pasan a un seudónimo **de la misma forma**
+        (dígitos → dígitos, UUID → UUID) aplicado igual en cuerpos, rutas y consultas: la captura se reproduce de principio a fin;
+      - datos personales (comprador, destinatario, e-mail, teléfono, dirección) y el nombre de la tienda o del perfil, tapados;
+      - en los endpoints privados (liquidaciones, pedidos, Sales API, Amazon Ads) importes y recuentos se multiplican por **un mismo factor**
+        derivado de los propios datos y no guardado: se conservan las tasas (comisión, ACOS, TACoS) y los precios unitarios, no los volúmenes;
+      - los datos públicos (catálogo, ofertas, búsqueda de Walmart, scrapers) quedan tal cual;
+      - antes de devolver nada se busca cada valor de las variables de credenciales, e-mails y tokens LWA/Bearer: si aparece uno, `CaptureLeakError`
+        (nombra la variable, nunca el valor) y no se escribe ningún archivo.
+    - `pnpm ops:readiness --replay=<carpeta>` repite la comprobación sobre la captura (SANDBOX, mismas muestras y mismo instante): así se ajusta el
+      mapeo aquí con el formato real de la cuenta, sin claves, hasta que todas las fuentes salgan READY. Las factorías aceptan `recordings` para
+      convertir una captura en grabaciones SANDBOX.
+    - Verificado en SANDBOX: grabar → anonimizar → reproducir da el mismo veredicto en las 8 fuentes con llamadas; la comisión TikTok y el ACOS se
+      conservan y los ids cambian.
+    - 453 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 51 ops ·
+      22 integración Postgres/Redis · 11 web).
+    - **Falta (requiere al CEO)**: claves reales en el servidor, `EVOLVIX_MODE=LIVE`, `pnpm ops:readiness --record` y compartir la carpeta
+      `captures/<instante>/` revisada. Con ella: corregir los mapeos que difieran, sustituir las grabaciones de demostración por las
+      capturas y repetir hasta 9/9.
 
 ## 10. Decisiones y deuda conocida
 
@@ -886,6 +915,15 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     del objeto ya normalizado (sus fallos se ven en la cobertura de cada campo del contrato).
   - Amazon Ads: sin lanzamientos en seguimiento basta una región con gasto; con lanzamientos, deciden las regiones donde los hay.
   - Umbrales, rangos plausibles y tamaños de muestra en `READINESS_POLICY` (`@evolvix/ops`).
+- **Capturas anonimizadas (F12·E2)**:
+  - Se escriben solo desde el CLI (borde de E/S), nunca desde la web; `captures/` está en `.gitignore`: compartir una captura es una
+    decisión del CEO tras revisarla.
+  - El factor de escala se deriva del hash de los cuerpos privados y no se guarda; es determinista (misma respuesta, misma captura), sin
+    aleatoriedad. Escala igual importes y recuentos, así que los ratios sobreviven; los importes por unidad (`price`, `rate`…) no se tocan.
+  - Un POST que se repite con cuerpos distintos (informes de Ads por tramos, actores de Apify) guarda su cuerpo anonimizado como
+    `bodyIncludes`; un parámetro presente solo en algunas páginas queda como `null` en las demás (primera página frente a cursor).
+  - En SP-API y los scrapers los nombres observados son los del objeto normalizado; la captura sí guarda la respuesta cruda, que es la que
+    se usa para ajustar el mapeo.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

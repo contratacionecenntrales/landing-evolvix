@@ -531,6 +531,16 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(stored).toHaveLength(9);
     // names and findings only: no prices or titles from the sample
     expect(JSON.stringify(stored.map((r) => r.observedFields))).not.toMatch(/Collapsible|\d+\.\d+/);
+
+    // F12·E2: an anonymised capture of the check replays to the same verdict (what the Etapa 2 adjusts the mapping with)
+    const captured = await rt.checkReadiness("TIKTOK_SHOP", "cli", undefined, { capture: true });
+    expect(captured.capture && "recordings" in captured.capture).toBe(true);
+    const recordings = (captured.capture as { recordings: Array<{ host: string }> }).recordings;
+    expect(recordings.every((r) => r.host.includes("tiktok"))).toBe(true);
+    const replayed = await rt.checkReadiness("TIKTOK_SHOP", "cli", undefined, { replay: { label: "prueba", recordings: recordings as never } });
+    expect(replayed.status).toBe("READY");
+    expect(replayed.summary).toMatch(/^Captura anonimizada prueba/);
+    expect(replayed.observedFields).toEqual(captured.observedFields);
   }, 30_000);
 
   it("F10·E2: aprendizaje (lanzamientos reales, calibración con sombra sobre el pipeline, decisión del CEO, política en vigor)", async () => {

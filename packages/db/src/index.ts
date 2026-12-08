@@ -40,5 +40,5 @@ export { createOpsRuntime, type OpsRuntime } from "./ops-runtime.js";
 export { createSwarmRuntime, type SwarmRuntime } from "./swarm-runtime.js";
 export { createPortfolioRuntime, type PortfolioRuntime } from "./portfolio-runtime.js";
 export { createAgentRuntime, type AgentRuntimeHandle, type AgentRunRequest, type DispatchMode } from "./agent-runtime.js";
-export { createConnectionsRuntime, type ConnectionsRuntime } from "./connections-runtime.js";
+export { createConnectionsRuntime, type ConnectionsRuntime, type ReadinessRun, type ReadinessRunOptions } from "./connections-runtime.js";
 export { createLearningRuntime, activeGatekeeperPolicy, LaunchNotRecordedError, type LearningRuntime, type ActivePolicy, type RecordLaunchInput, type ReadingConfirmation, type LearningNotice } from "./learning.js";

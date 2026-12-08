@@ -32,6 +32,10 @@ export interface GatewayOptions {
   transport?: Transport;
   sleep?: Sleep;
   correlationId?: () => string;
+  /** Wraps every channel's transport, in both modes (F12: anonymised capture of a go-live check). */
+  wrap?: (t: Transport) => Transport;
+  /** SANDBOX only: replay these recordings instead of the versioned fixtures (an anonymised real capture). */
+  recordings?: Partial<Record<"amazon" | "tiktok" | "walmart", Recording[]>>;
 }
 
 /**
@@ -44,7 +48,12 @@ export function createMarketplaceGateway(env: Env, opts: GatewayOptions): { gate
   const { clock } = opts;
   const correlationId = opts.correlationId ?? randomUUID;
   if (env.EVOLVIX_MODE !== "LIVE") {
-    const replays = { amazon: new ReplayTransport(SANDBOX_RECORDINGS.amazon, clock), tiktok: new ReplayTransport(SANDBOX_RECORDINGS.tiktok, clock), walmart: new ReplayTransport(SANDBOX_RECORDINGS.walmart, clock) };
+    const rec = { ...SANDBOX_RECORDINGS, ...opts.recordings };
+    const replayOf = (r: Recording[]) => {
+      const replay = new ReplayTransport(r, clock);
+      return { replay, transport: opts.wrap ? opts.wrap(replay.transport) : replay.transport };
+    };
+    const replays = { amazon: replayOf(rec.amazon), tiktok: replayOf(rec.tiktok), walmart: replayOf(rec.walmart) };
     const lwa = new LwaTokenProvider({ clientId: "sandbox", clientSecret: "sandbox", refreshToken: "sandbox" }, replays.amazon.transport, clock);
     const tiktokCreds = { appKey: "sandbox", appSecret: "sandbox", accessToken: "sandbox" };
     const connectors: MarketplaceConnectors = {
@@ -60,11 +69,12 @@ export function createMarketplaceGateway(env: Env, opts: GatewayOptions): { gate
       walmart: { client: new WalmartClient({ clientId: "sandbox", clientSecret: "sandbox" }, replays.walmart.transport, clock, () => "sandbox-correlation"), mode: "SANDBOX" },
       unconfigured: {},
     };
-    return { gateway: new MarketplaceGateway(connectors, clock), replay: Object.values(replays) };
+    return { gateway: new MarketplaceGateway(connectors, clock), replay: Object.values(replays).map((r) => r.replay) };
   }
 
   const p = MARKETPLACES_POLICY.http;
-  const transport = opts.transport ?? withRetry(fetchTransport(), { ...p, sleep: opts.sleep ?? realSleep });
+  const base = opts.transport ?? withRetry(fetchTransport(), { ...p, sleep: opts.sleep ?? realSleep });
+  const transport = opts.wrap ? opts.wrap(base) : base;
   const connectors: MarketplaceConnectors = { amazon: {}, ads: {}, tiktok: null, walmart: null, unconfigured: {} };
 
   for (const region of ["NA", "EU"] as SpApiRegion[]) {
