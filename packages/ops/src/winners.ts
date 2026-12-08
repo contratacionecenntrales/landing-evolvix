@@ -39,6 +39,12 @@ export const WINNERS_POLICY = {
     /** Stages that are not candidates (decided against or archived). */
     excludedStages: ["REJECTED", "ARCHIVED"] as readonly string[],
   },
+  /**
+   * Learning from real launches (F17·E2): when ≥ minMature launches show the forecasts were optimistic, a pick must still clear the
+   * Gatekeeper's margin and ROI knockouts with that bias taken off, and keep the minimum price cushion from the realistic price.
+   * Only an optimistic bias counts: a prudent forecast never loosens the gates.
+   */
+  learning: { minMature: 5 },
   /** Ranking of the qualified ones (sums to 1). */
   weights: { portfolio: 0.45, competition: 0.25, demand: 0.15, differentiation: 0.15 },
   confidence: {
@@ -106,6 +112,24 @@ export interface TopPick {
   risks: string[];
 }
 
+/** Forecast bias of real launches (last calibration): actual − predicted; price is relative, margin and ROI are absolute fractions. */
+export interface ForecastLearning {
+  calibrationId: string;
+  mature: number;
+  bias: { netMargin: number | null; roi: number | null; price: number | null };
+  /** Knockouts of the Gatekeeper policy in force. */
+  minNetMargin: number;
+  minRoi: number;
+}
+
+export interface LearningAdjustment {
+  applied: boolean;
+  mature: number;
+  /** What is taken off each pick (≥ 0). */
+  haircut: { netMargin: number; roi: number; price: number };
+  note: string;
+}
+
 export interface TopPicksReport {
   policyVersion: string;
   date: string;
@@ -116,6 +140,8 @@ export interface TopPicksReport {
   evaluated: number;
   /** Set when fewer than `picksPerDay` qualify: the list is not filled with weak products. */
   shortfall: string | null;
+  /** F17·E2: the bias of real launches applied to the gates (absent in reports older than it). */
+  learning?: LearningAdjustment;
 }
 
 const pct = (x: number) => `${(x * 100).toFixed(0)} %`;
@@ -123,8 +149,33 @@ const round = (x: number, d = 3) => Math.round(x * 10 ** d) / 10 ** d;
 
 type Gate = { key: string; label: string; ok: (e: PortfolioEntry, f: WinnerProductFact | undefined) => boolean };
 
-function gates(p: WinnersPolicy): Gate[] {
+const pp = (x: number) => `${(x * 100).toFixed(1).replace(".", ",")} pp`;
+
+/** The haircut real launches ask for: only optimistic biases (actual below forecast) count, and only with enough mature launches. */
+export function learningAdjustment(l: ForecastLearning | null | undefined, policy: WinnersPolicy = WINNERS_POLICY): LearningAdjustment {
+  const none = { netMargin: 0, roi: 0, price: 0 };
+  if (!l) return { applied: false, mature: 0, haircut: none, note: "Sin lanzamientos reales calibrados: los filtros usan la previsión tal cual." };
+  if (l.mature < policy.learning.minMature) return { applied: false, mature: l.mature, haircut: none, note: `Solo ${l.mature} lanzamiento(s) maduro(s) (hacen falta ${policy.learning.minMature}): los filtros usan la previsión tal cual.` };
+  const off = (b: number | null) => (b !== null && b < 0 ? -b : 0);
+  const haircut = { netMargin: off(l.bias.netMargin), roi: off(l.bias.roi), price: Math.min(0.9, off(l.bias.price)) };
+  const parts = [haircut.netMargin && `margen −${pp(haircut.netMargin)}`, haircut.roi && `ROI −${pp(haircut.roi)}`, haircut.price && `precio −${pct(haircut.price)}`].filter(Boolean);
+  return {
+    applied: parts.length > 0, mature: l.mature, haircut,
+    note: parts.length ? `Aprendido de ${l.mature} lanzamientos reales: la previsión fue optimista (${parts.join(", ")}); cada elegido debe aguantarlo.` : `${l.mature} lanzamientos reales: la previsión no fue optimista, los filtros no cambian.`,
+  };
+}
+
+/** Price cut a pick can still take from the realistic price (forecast price × (1 − haircut)). */
+const realisticCushion = (cushion: number, haircut: number) => 1 - (1 - cushion) / (1 - haircut);
+
+function gates(p: WinnersPolicy, learn?: { adj: LearningAdjustment; minNetMargin: number; minRoi: number }): Gate[] {
   const g = p.gates;
+  const learned: Gate[] = learn?.adj.applied ? [{
+    key: "learning",
+    label: "No aguanta el sesgo de los lanzamientos reales",
+    ok: (e) => e.base.netMargin - learn.adj.haircut.netMargin >= learn.minNetMargin && e.base.roi - learn.adj.haircut.roi >= learn.minRoi
+      && realisticCushion(e.breakingPoints.maxPriceDrop, learn.adj.haircut.price) >= g.minPriceCushion,
+  }] : [];
   return [
     { key: "stage", label: "Descartado o archivado", ok: (_e, f) => !f || !g.excludedStages.includes(f.stage) },
     { key: "duplicate", label: "Duplicado de otro candidato", ok: (e) => !e.duplicateOf },
@@ -134,13 +185,17 @@ function gates(p: WinnersPolicy): Gate[] {
     { key: "cushion", label: `Colchón de precio < ${pct(g.minPriceCushion)} o de coste < ${pct(g.minCostCushion)}`, ok: (e) => e.breakingPoints.maxPriceDrop >= g.minPriceCushion && e.breakingPoints.maxCostIncrease >= g.minCostCushion },
     { key: "competition", label: "Competencia difícil de batir (M02)", ok: (e) => (e.metricScores.M02_COMPETITION ?? 0) >= g.minCompetition },
     { key: "alerts", label: "Alerta abierta: Amazon Retail o precio por debajo", ok: (_e, f) => !f || !f.openAlerts.some((a) => g.blockingAlerts.includes(a)) },
+    ...learned,
   ];
 }
 
 /** The day's picks. `entries` are a pipeline round of `evaluatePortfolio` (candidate id = product id). */
-export function dailyTopPicks(entries: readonly PortfolioEntry[], facts: readonly WinnerProductFact[], date: string, policy: WinnersPolicy = WINNERS_POLICY): TopPicksReport & { qualifiedEntries: PortfolioEntry[] } {
+export function dailyTopPicks(
+  entries: readonly PortfolioEntry[], facts: readonly WinnerProductFact[], date: string, policy: WinnersPolicy = WINNERS_POLICY, learning: ForecastLearning | null = null,
+): TopPicksReport & { qualifiedEntries: PortfolioEntry[] } {
   const byId = new Map(facts.map((f) => [f.productId, f]));
-  const gs = gates(policy);
+  const adj = learningAdjustment(learning, policy);
+  const gs = gates(policy, learning ? { adj, minNetMargin: learning.minNetMargin, minRoi: learning.minRoi } : undefined);
   const excluded = new Map<string, number>();
   const qualified: PortfolioEntry[] = [];
   for (const e of entries) {
@@ -187,6 +242,7 @@ export function dailyTopPicks(entries: readonly PortfolioEntry[], facts: readonl
         `Margen neto ${pct(e.base.netMargin)} y ROI ${pct(e.base.roi)}; soporta una bajada de precio del ${pct(bp.maxPriceDrop)}${bp.maxPriceDropCapped ? " o más" : ""} y una subida de coste del ${pct(bp.maxCostIncrease)}${bp.maxCostIncreaseCapped ? " o más" : ""}.`,
         `Competencia batible: M02 ${pct(e.metricScores.M02_COMPETITION ?? 0)}${strengths.length ? ` · puntos fuertes: ${strengths.join(", ")}` : ""}.`,
         `${e.base.viableMarkets} de ${e.base.markets} mercado(s) viables.`,
+        ...(adj.applied ? [`Aguanta el sesgo de ${adj.mature} lanzamientos reales: margen ${pct(e.base.netMargin - adj.haircut.netMargin)}, ROI ${pct(e.base.roi - adj.haircut.roi)} y colchón de precio ${pct(realisticCushion(bp.maxPriceDrop, adj.haircut.price))} desde el precio realista.`] : []),
       ],
       risks: [
         `Punto más débil: ${metricLabel(e.weakestMetric)} (${pct(e.metricScores[e.weakestMetric] ?? 0)}).`,
@@ -200,7 +256,7 @@ export function dailyTopPicks(entries: readonly PortfolioEntry[], facts: readonl
     ? `Solo ${picks.length} producto(s) superan todos los filtros hoy${diversified ? ` (y ${diversified} más de categorías ya cubiertas)` : ""}: no se rellena con productos flojos. Más nichos con Xray y evaluación = más candidatos.`
     : null;
   return {
-    policyVersion: policy.version, date, picks, qualified: qualified.length, evaluated: entries.length, shortfall, qualifiedEntries: qualified,
+    policyVersion: policy.version, date, picks, qualified: qualified.length, evaluated: entries.length, shortfall, qualifiedEntries: qualified, learning: adj,
     excluded: [...excluded.entries()].map(([gate, count]) => ({ gate, count })).sort((a, b) => b.count - a.count || a.gate.localeCompare(b.gate)),
   };
 }
@@ -320,6 +376,7 @@ export function winnersLines(r: TopPicksReport, brands: readonly BrandProposal[]
   const lines = [`Top ${r.picks.length} de ${r.date} (${r.qualified} de ${r.evaluated} productos superan todos los filtros):`];
   for (const p of r.picks) lines.push(`${p.rank}. ${p.name} — ${p.totalScore}/100 · confianza ${p.confidence} · aguanta ${pct(p.robustness)} del estrés · colchón de precio ${pct(p.priceCushion)}`);
   if (r.shortfall) lines.push(r.shortfall);
+  if (r.learning?.applied) lines.push(r.learning.note);
   const proposed = brands.filter((b) => b.status === "PROPUESTA");
   if (proposed.length) lines.push(`Marcas propuestas: ${proposed.map((b) => `${b.codename} (${b.sector}, ${b.products.length} productos)`).join(" · ")}`);
   return lines;

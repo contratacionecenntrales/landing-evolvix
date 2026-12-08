@@ -856,11 +856,20 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 500 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 88 ops · 24 integración Postgres/Redis ·
     19 web), estrés de 672 variantes sin problemas y smoke E2E sin errores (incluye `/ganadores` y el departamento en el organigrama).
 
+  - **Etapa 2 · El Top 5 aprende de los lanzamientos reales** (2026-12-08, a partir del auditor de mejora continua: la previsión de ROI salía
+    35,8 pp optimista): con ≥ 5 lanzamientos maduros en la última calibración, un filtro más, «No aguanta el sesgo de los lanzamientos reales»:
+    cada elegido debe superar los knockouts de margen y ROI de la política en vigor **con el sesgo descontado** y conservar el colchón de precio
+    mínimo **desde el precio realista** (1 − (1 − colchón) / (1 − sesgo de precio)). Solo cuenta el sesgo optimista: una previsión prudente nunca
+    relaja nada (`learningAdjustment`, `WINNERS_POLICY.learning`). La nota va en el informe, en la sala y en la evidencia de cada elegido.
+    En los datos de demostración (24 lanzamientos: margen −5,5 pp, ROI −35,8 pp, precio −6,1 %) los contenedores siguen dentro (33,8 %, 144 %,
+    colchón 12,8 %). 503 tests (… · 91 ops · …).
+
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
-  Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático y CEO delegado. 491 tests,
-  barrido de estrés de 672 variantes sin problemas, smoke E2E de las 16 salas sin errores.
+  Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 503 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores.
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
@@ -1162,6 +1171,8 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **Top 5 y marcas (F17)**:
   - **Informa, no decide**: no crea evaluaciones ni mueve etapas; aprobar sigue siendo del CEO delegado (o del CEO). Filtros, pesos y mapa de
     sectores en `WINNERS_POLICY` (versionada); el informe guarda la versión de la política y la del Gatekeeper con que se calculó.
+  - El sesgo de previsión sale de la **última** calibración (`CalibrationRun.result.forecast`), aunque no se aceptara: mide la previsión, no la
+    política. Los knockouts con los que se compara son los de la política en vigor (`activeGatekeeperPolicy`).
   - Robustez y colchones salen de `evaluatePortfolio` (mismas reglas que el análisis masivo). Con datos de demostración casi nada pasa: no se
     relajan los filtros para llenar la lista.
   - El código `EVX-XXXX` de una marca es provisional; el nombre y su registro son de una persona.

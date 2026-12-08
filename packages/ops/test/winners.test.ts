@@ -73,6 +73,36 @@ describe("dailyTopPicks (Analista Top 5, pure)", () => {
   });
 });
 
+describe("learning from real launches (F17·E2)", () => {
+  // the SANDBOX calibration: 24 mature launches, margin −5,5 pp, ROI −35,8 pp, price −6,1 % (actual − forecast)
+  const learning = { calibrationId: "cal-1", mature: 24, bias: { netMargin: -0.055, roi: -0.358, price: -0.061 }, minNetMargin: 0.3, minRoi: 1 };
+
+  it("a pick must still clear the knockouts with the bias taken off and keep its cushion from the realistic price", () => {
+    const r = dailyTopPicks(base.entries, [], "2026-12-07", WINNERS_POLICY, learning);
+    expect(r.learning).toMatchObject({ applied: true, mature: 24, haircut: { netMargin: 0.055, roi: 0.358, price: 0.061 } });
+    expect(r.learning!.note).toBe("Aprendido de 24 lanzamientos reales: la previsión fue optimista (margen −5,5 pp, ROI −35,8 pp, precio −6 %); cada elegido debe aguantarlo.");
+    // silicone: margin 39,3 % − 5,5 = 33,8 % ≥ 30 · ROI 180 % − 35,8 = 144 % ≥ 100 · cushion from 0,939 × price: 1 − 0,819 / 0,939 = 12,8 % ≥ 12
+    expect(r.picks.map((p) => p.productId)).toEqual(["sbx-silicone-containers"]);
+    expect(r.picks[0]!.evidence.at(-1)).toBe("Aguanta el sesgo de 24 lanzamientos reales: margen 34 %, ROI 144 % y colchón de precio 13 % desde el precio realista.");
+    expect(winnersLines(r, [])).toContain(r.learning!.note);
+  });
+
+  it("a worse bias rules out what the forecast alone would pick, with its own reason", () => {
+    const r = dailyTopPicks(base.entries, [], "2026-12-07", WINNERS_POLICY, { ...learning, bias: { netMargin: -0.1, roi: -0.358, price: -0.061 } });
+    expect(r.picks).toEqual([]);
+    expect(r.excluded).toContainEqual({ gate: "No aguanta el sesgo de los lanzamientos reales", count: 1 });
+  });
+
+  it("never loosens: a prudent forecast or too few launches leave the gates as they are", () => {
+    const prudent = dailyTopPicks(base.entries, [], "2026-12-07", WINNERS_POLICY, { ...learning, bias: { netMargin: 0.02, roi: 0.1, price: 0.01 } });
+    expect(prudent.learning).toMatchObject({ applied: false, haircut: { netMargin: 0, roi: 0, price: 0 } });
+    const few = dailyTopPicks(base.entries, [], "2026-12-07", WINNERS_POLICY, { ...learning, mature: 4, bias: { netMargin: -0.5, roi: -5, price: -0.5 } });
+    expect(few.learning).toMatchObject({ applied: false, mature: 4 });
+    expect(few.picks.map((p) => p.productId)).toEqual(["sbx-silicone-containers"]);
+    expect(dailyTopPicks(base.entries, [], "2026-12-07").learning).toMatchObject({ applied: false, mature: 0 });
+  });
+});
+
 describe("brandArchitecture (Arquitecto de marcas, pure)", () => {
   const p = (id: string, name: string, category: string, totalScore: number, source: BrandProductInput["source"] = "WINNER", marketplaces = ["AMAZON_US"]): BrandProductInput => ({
     productId: id, name, category, totalScore, sellingPrice: 20 + totalScore / 10, currency: "USD", marketplaces,

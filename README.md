@@ -317,6 +317,9 @@ puntuación ≥ 72, aguanta ≥ 71 % del estrés, colchón de precio ≥ 12 % y 
 ni precio por debajo, sin repetir producto y como mucho 2 por categoría. **Si no hay 5 buenos, la lista sale más corta** y dice por qué.
 Cada elegido lleva su confianza (alta o media), por qué entra y sus riesgos.
 
+**Aprende de los lanzamientos reales:** con 5 o más lanzamientos medidos, si la previsión salió optimista (por ejemplo, ROI real 36 puntos por
+debajo del previsto), cada elegido debe seguir siendo rentable con ese error descontado. Una previsión prudente nunca relaja los filtros.
+
 Una marca se propone con ≥ 2 productos fuertes del mismo sector y una media ≥ 72; si no, queda en observación. Elegir el nombre,
 registrarlo (EUIPO, USPTO, OEPM), activar Brand Registry y comprar los códigos GS1 lo hace una persona.
 

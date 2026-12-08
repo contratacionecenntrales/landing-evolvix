@@ -84,6 +84,7 @@ export default async function GanadoresPage() {
                   ))}
                 </ol>
               ) : null}
+              {r.learning ? <p data-testid="winners-learning" className={r.learning.applied ? "rounded-md border border-accent px-3 py-2 text-sm" : "text-xs text-ink-2"}>{r.learning.note}</p> : null}
               {r.shortfall ? <p data-testid="winners-shortfall" className="rounded-md border border-warning px-3 py-2 text-sm">{r.shortfall}</p> : null}
               {r.excluded.length ? (
                 <div className="text-xs text-ink-2">

@@ -11,6 +11,7 @@ import { evaluatePortfolio, type CandidateInput, type PortfolioEntry } from "@ev
 import {
   AUTOPILOT_POLICY, brandArchitecture, dailyTopPicks, localClock, WINNERS_POLICY, winnersLines,
   type BrandProductInput, type BrandProposal, type TopPicksReport, type WinnersPolicy,
+  type ForecastLearning,
 } from "@evolvix/ops";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { getPrisma } from "./client.js";
@@ -49,7 +50,7 @@ export function createWinnersRuntime(opts: { db?: PrismaClient; env?: Env; clock
       ids.length ? db.alert.findMany({ where: { productId: { in: ids }, status: { in: ["OPEN", "ACKNOWLEDGED"] } }, select: { productId: true, kind: true } }) : [],
     ]);
     const facts = products.map((p) => ({ productId: p.id, stage: p.stage as string, openAlerts: alerts.filter((a) => a.productId === p.id).map((a) => a.kind as string) }));
-    const { qualifiedEntries, ...report } = dailyTopPicks(entries, facts, reportDate, policy);
+    const { qualifiedEntries, ...report } = dailyTopPicks(entries, facts, reportDate, policy, await forecastLearning(gatekeeper));
 
     const stageOf = new Map(facts.map((f) => [f.productId, f.stage]));
     const toBrand = (e: PortfolioEntry, source: BrandProductInput["source"]): BrandProductInput => ({
@@ -67,6 +68,18 @@ export function createWinnersRuntime(opts: { db?: PrismaClient; env?: Env; clock
     };
     await db.winnersReport.upsert({ where: { reportDate }, create: { reportDate, ...data }, update: data });
     return { reportDate, report, brands, lines };
+  }
+
+  /** F17·E2 · forecast bias of real launches from the last calibration, with the knockouts of the Gatekeeper policy in force. */
+  async function forecastLearning(gatekeeper: { unitEconomics: { minNetMargin: number; minRoi: number } }): Promise<ForecastLearning | null> {
+    const cal = await db.calibrationRun.findFirst({ orderBy: { createdAt: "desc" }, select: { id: true, mature: true, result: true } });
+    const fc = (cal?.result as { forecast?: Record<string, { bias: number | null } | undefined> } | null)?.forecast;
+    if (!cal || !fc) return null;
+    return {
+      calibrationId: cal.id, mature: cal.mature,
+      bias: { netMargin: fc.netMargin?.bias ?? null, roi: fc.roi?.bias ?? null, price: fc.price?.bias ?? null },
+      minNetMargin: gatekeeper.unitEconomics.minNetMargin, minRoi: gatekeeper.unitEconomics.minRoi,
+    };
   }
 
   /** Today's report (local date), or null when it has not run yet today. */
