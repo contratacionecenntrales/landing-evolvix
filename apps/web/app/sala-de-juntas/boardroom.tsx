@@ -210,7 +210,7 @@ function OrgChart({ org, state, active }: { org: AgentNode[]; state: MissionLive
       <div className="flex flex-col items-center gap-4 rounded-lg border border-line bg-surface p-4">
         <div className="flex justify-center">{jarvis.map((n) => <OrgNode key={n.key} node={n} live={state.agents[n.key]} active={active} wide />)}</div>
         <div className="h-4 w-px bg-line" aria-hidden />
-        <div className="grid w-full gap-4 md:grid-cols-3">
+        <div className="grid w-full gap-4 md:grid-cols-2 xl:grid-cols-4">
           {managers.map((m) => (
             <div key={m.key} className="flex flex-col items-stretch gap-2">
               <OrgNode node={m} live={state.agents[m.key]} active={active} />
@@ -226,7 +226,8 @@ function OrgChart({ org, state, active }: { org: AgentNode[]; state: MissionLive
 }
 
 function OrgNode({ node, live, active, wide, small }: { node: AgentNode; live?: AgentLive; active: boolean; wide?: boolean; small?: boolean }) {
-  const stage = node.swarm ? null : STAGE_OF[node.department] ?? "Próximamente";
+  const allDay = node.department === "PLATFORM";
+  const stage = node.swarm || allDay ? null : STAGE_OF[node.department] ?? "Próximamente";
   const status: TaskStatus = live?.status ?? "QUEUED";
   return (
     <div className={cn("rounded-md border border-line bg-surface-2/50 px-3 py-2", wide && "min-w-72 text-center", stage && "opacity-50", status === "RUNNING" && "border-accent")}
@@ -234,7 +235,7 @@ function OrgNode({ node, live, active, wide, small }: { node: AgentNode; live?: 
       <div className={cn("flex items-center gap-2", wide && "justify-center")}>
         {node.swarm && active && live ? <span className={cn("size-2 shrink-0 rounded-full", DOT[status])} aria-label={STATUS_LABEL[status]} /> : null}
         <span className={cn("font-medium", small ? "text-xs" : "text-sm")}>{node.name}</span>
-        {stage ? <Badge className="ml-auto text-[10px]">{stage}</Badge> : node.department === "PRODUCT_SUPPLY" || node.department === "GROWTH" ? <Badge className="ml-auto text-[10px]" title="Trabaja sobre productos evaluados cuando Jarvis delega desde el Command Center">por producto</Badge> : null}
+        {stage ? <Badge className="ml-auto text-[10px]">{stage}</Badge> : allDay ? <Badge className="ml-auto text-[10px]" title="Trabaja día y noche dentro del piloto automático">24/7</Badge> : node.department === "PRODUCT_SUPPLY" || node.department === "GROWTH" ? <Badge className="ml-auto text-[10px]" title="Trabaja sobre productos evaluados cuando Jarvis delega desde el Command Center">por producto</Badge> : null}
       </div>
       {!small ? <p className="mt-0.5 text-xs text-ink-2">{node.title}</p> : null}
       {node.swarm && active && live ? (

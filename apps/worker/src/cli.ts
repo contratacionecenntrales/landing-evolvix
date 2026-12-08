@@ -9,13 +9,14 @@
  * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; recalibrates if results changed).
  * pnpm ops:preflight                — F12: can this server run for real (database, migrations, Redis, access, LLM) and the route to the first real niche. Exit 1 if something blocks.
  * pnpm ops:improve                  — F14: audit the system now (continuous improvement): prioritised backlog of what keeps failing or drifting. --json for the code agent.
+ * pnpm ops:winners [--json]           — F17: the day's Top 5 (at most 5 products that pass every gate) and the brand plans by sector.
  * pnpm ops:autopilot [--plan|--pause|--resume|--delegate|--no-delegate] — F15: run one autopilot cycle now (missions, re-evaluations, Jarvis reviews and, F16, the delegated CEO's decisions), only show the plan, or flip the switches.
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime, type ReadinessRunOptions } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime, createWinnersRuntime, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
@@ -209,6 +210,16 @@ try {
       console.log(`Mejora continua · ${r.found} mejora(s) · ${r.created} nueva(s) · ${r.reopened} reabierta(s) · ${r.resolved} resuelta(s) sola(s)`);
       console.log(improvementDigest(r.findings, 20));
     }
+  } else if (cmd === "winners") {
+    const w = await createWinnersRuntime({ db: rt.db }).run("cli");
+    if (rest.includes("--json")) console.log(JSON.stringify({ report: w.report, brands: w.brands }, null, 2));
+    else {
+      console.log(w.lines.join("\n"));
+      if (w.report.excluded.length) {
+        console.log("\nPor qué no entran los demás (primer filtro que falla):");
+        for (const x of w.report.excluded) console.log(`  ${String(x.count).padStart(4)}  ${x.gate}`);
+      }
+    }
   } else if (cmd === "autopilot") {
     const ap = createAutopilotRuntime({ db: rt.db, runner: "cli" });
     if (rest.includes("--delegate") || rest.includes("--no-delegate")) {
@@ -221,7 +232,7 @@ try {
       const ov = await ap.overview();
       console.log(`Piloto automático · ${ov.setting.paused ? "en pausa" : "en marcha"} · ${ov.policy.version}`);
       if (ov.next.skipped) console.log(`  ${ov.next.skipped}`);
-      for (const a of ov.next.actions) console.log(`  → ${a.kind.padEnd(10)} ${a.kind === "MISSION" ? a.query : a.name} — ${a.reason}`);
+      for (const a of ov.next.actions) console.log(`  → ${a.kind.padEnd(10)} ${a.kind === "MISSION" ? a.query : a.kind === "WINNERS" ? `Top 5 de ${a.date}` : a.name} — ${a.reason}`);
       for (const n of ov.next.notes) console.log(`  · ${n}`);
       console.log(`\nDecisiones ${ov.setting.delegated ? "delegadas" : "del CEO"} · últimas tomadas por el CEO delegado: ${ov.delegatedDecisions.length}`);
       for (const d of ov.delegatedDecisions.slice(0, 10)) console.log(`  ⚖ ${d.title} — ${d.detail}`);
@@ -237,7 +248,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|winners|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

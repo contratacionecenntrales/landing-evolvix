@@ -12,7 +12,7 @@ export default async function SalaDeJuntasPage({ searchParams }: { searchParams:
     const { repo } = getSwarm();
     const [rows, missions, projects] = await Promise.all([repo.hierarchy(), repo.listMissions(15), getRepos().projects.list()]);
     // The code org chart is the source of truth; the table is its mirror (seeded). Fallback if not seeded yet.
-    const org: AgentNode[] = rows.length ? rows.map((r) => ({ ...r, level: r.level as 1 | 2 | 3 } as AgentNode)) : ORG;
+    const org: AgentNode[] = rows.length === ORG.length ? rows.map((r) => ({ ...r, level: r.level as 1 | 2 | 3 } as AgentNode)) : ORG;
     const missionId = sp.mission ?? missions[0]?.id ?? null;
     const view = missionId ? await repo.missionView(missionId) : null;
     return (

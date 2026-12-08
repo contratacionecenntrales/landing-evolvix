@@ -18,9 +18,9 @@ import { OPS_POLICY } from "./policy.js";
 export const AUTOPILOT_POLICY = {
   version: "evolvix-autopilot-2026.12",
   /** How often the worker runs a cycle (minutes). */
-  cycleEveryMinutes: 60,
+  cycleEveryMinutes: 30, // F17: day and night (was 60)
   /** One swarm mission at most this often (scraper credits in LIVE). */
-  missionEveryHours: 24,
+  missionEveryHours: 12, // F17: two missions a day (was 24)
   /**
    * Rotating research themes (the CEO edits them in Configuración). In SANDBOX only the recorded niches answer:
    * a theme without recordings fails explicitly, never with invented data.
@@ -38,13 +38,15 @@ export const AUTOPILOT_POLICY = {
   reviewVerdicts: ["PASS", "REVIEW"] as readonly string[],
   /** Jarvis reviews with the six agents: LLM usage in LIVE, so capped per cycle and per day. */
   maxReviewsPerCycle: 2,
-  maxReviewsPerDay: 8,
+  maxReviewsPerDay: 12, // F17 (was 8)
   /** The order Jarvis receives (focused on the evaluation): it names the six departments so all of them work. */
   reviewMessage:
     "Analiza este producto con todo el equipo: demanda y competencia, proveedor y landed, compliance y certificaciones, " +
     "listing y keywords, campaña PPC y afiliados, margen y caja. Propón una decisión.",
   /** Daily report: the first cycle from this local hour sends it (webhook in LIVE; always in the app). */
   reportHour: 7,
+  /** F17 · the Analista Top 5 and the Arquitecto de marcas run in the first cycle of each local day from this hour. */
+  winnersHour: 6,
   timezone: OPS_POLICY.schedule.timezone,
 } as const;
 type Widen<T> = T extends string ? string : T extends number ? number : T extends boolean ? boolean : T extends readonly unknown[] ? T : T extends object ? { readonly [K in keyof T]: Widen<T[K]> } : T;
@@ -85,12 +87,15 @@ export interface AutopilotFacts {
   products: AutopilotProductFact[];
   /** Local date (policy timezone) of the last daily report sent, YYYY-MM-DD. */
   lastReportDate: string | null;
+  /** F17 · local date of the last Top 5 report; undefined = the runtime does not schedule it (pure tests of F15). */
+  lastWinnersDate?: string | null;
 }
 
 export type AutopilotAction =
   | { kind: "MISSION"; query: string; theme: number; reason: string }
   | { kind: "REEVALUATE"; productId: string; evaluationId: string; name: string; reason: string }
-  | { kind: "REVIEW"; productId: string; evaluationId: string; name: string; reason: string };
+  | { kind: "REVIEW"; productId: string; evaluationId: string; name: string; reason: string }
+  | { kind: "WINNERS"; date: string; reason: string };
 
 export interface AutopilotPlan {
   policyVersion: string;
@@ -150,6 +155,13 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
   }
   if (stale.length > policy.maxReevaluationsPerCycle) notes.push(`${stale.length - policy.maxReevaluationsPerCycle} evaluación(es) antiguas más esperan al siguiente ciclo.`);
   const reevaluating = new Set(stale.slice(0, policy.maxReevaluationsPerCycle).map((p) => p.productId));
+
+  // 2b · F17 · Plataforma y Resultados: the day's Top 5 and brand plans, once a day, after the re-evaluations
+  if (f.lastWinnersDate !== undefined) {
+    if (f.lastWinnersDate === local.date) notes.push(`Top 5 y marcas de hoy (${local.date}) ya calculados.`);
+    else if (local.hour < policy.winnersHour) notes.push(`Top 5 del día: a partir de las ${String(policy.winnersHour).padStart(2, "0")}:00.`);
+    else actions.push({ kind: "WINNERS", date: local.date, reason: "Primer ciclo del día: el Analista Top 5 y el Arquitecto de marcas." });
+  }
 
   // 3 · Jarvis + the six agents: products with a fresh evaluation and no proposal yet (a re-evaluated one waits a cycle)
   const budget = Math.max(0, Math.min(policy.maxReviewsPerCycle, policy.maxReviewsPerDay - f.reviewsLast24h));
@@ -315,7 +327,7 @@ export interface AutomationEntry {
   /** The autopilot switch stops it. */
   pausable: boolean;
   /** Where its runs are recorded (OpsRun kind, ImprovementRun, AutopilotCycle…). */
-  record: "AUTOPILOT" | "IMPROVEMENT" | "OPS" | "NONE";
+  record: "AUTOPILOT" | "IMPROVEMENT" | "OPS" | "WINNERS" | "NONE";
   opsKind?: string;
 }
 
@@ -328,6 +340,8 @@ export function automationCatalog(o: { autopilot?: AutopilotPolicy; improveEvery
     { key: "autopilot", name: "Piloto automático", cadence: `cada ${a.cycleEveryMinutes} min`, cron: null, timezone: null, where: "worker", record: "AUTOPILOT", pausable: true,
       does: `Misión del enjambre (una cada ${a.missionEveryHours} h, temas en rotación), re-evaluación de lo que tiene más de ${a.reevaluateAfterDays} días y revisión de Jarvis con los 6 agentes (máx. ${a.maxReviewsPerDay}/día). Propone: nunca decide.`,
       spends: "LIVE: créditos de scrapers y uso de Claude (con topes)" },
+    { key: "winners", name: "Top 5 diario y marcas (Plataforma y Resultados)", cadence: `cada día desde las ${String(a.winnersHour).padStart(2, "0")}:00`, cron: null, timezone: tz, where: "worker", record: "WINNERS", pausable: true,
+      does: "Estresa todo el pipeline, elige como mucho 5 productos que superan todos los filtros con colchón y agrupa los ganadores en marcas por sector y sub-nicho.", spends: "nada" },
     { key: "briefing", name: "Briefing diario", cadence: "cada día 06:40", cron: s.briefingCron, timezone: tz, where: "worker", record: "OPS", opsKind: "DAILY_BRIEFING", pausable: false,
       does: "Oportunidades, alertas y siguientes pasos por responsable (webhook en LIVE).", spends: "nada" },
     { key: "sync", name: "Sincronización de marketplaces", cadence: "cada 6 h", cron: s.syncCron, timezone: tz, where: "worker", record: "OPS", opsKind: "MARKETPLACE_SYNC", pausable: false,

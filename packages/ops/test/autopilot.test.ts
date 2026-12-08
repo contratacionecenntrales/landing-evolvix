@@ -21,16 +21,16 @@ describe("planAutopilotCycle", () => {
     expect(planAutopilotCycle(facts({ cycleRunning: true })).skipped).toMatch(/sigue en marcha/);
   });
 
-  it("rotates the research themes and launches one mission every 24 h", () => {
+  it("rotates the research themes and launches one mission every 12 h", () => {
     const first = planAutopilotCycle(facts());
     expect(first.actions).toEqual([expect.objectContaining({ kind: "MISSION", theme: 0, query: AUTOPILOT_POLICY.defaultThemes[0] })]);
-    // 3 missions so far → theme 3 % 2 = 1; the last one 25 h ago
-    const later = planAutopilotCycle(facts({ autopilotMissions: 3, lastMissionAt: "2026-12-07T08:00:00.000Z" }));
+    // 3 missions so far → theme 3 % 2 = 1; the last one 13 h ago
+    const later = planAutopilotCycle(facts({ autopilotMissions: 3, lastMissionAt: "2026-12-07T20:00:00.000Z" }));
     expect(later.actions[0]).toMatchObject({ kind: "MISSION", theme: 1 });
-    // 23 h ago: not yet
-    const early = planAutopilotCycle(facts({ autopilotMissions: 3, lastMissionAt: "2026-12-07T10:00:00.000Z" }));
+    // 11 h ago: not yet
+    const early = planAutopilotCycle(facts({ autopilotMissions: 3, lastMissionAt: "2026-12-07T22:00:00.000Z" }));
     expect(early.actions).toEqual([]);
-    expect(early.notes.join(" ")).toMatch(/una cada 24 h/);
+    expect(early.notes.join(" ")).toMatch(/una cada 12 h/);
     // a mission in flight waits; no themes → a note, never an invented query
     expect(planAutopilotCycle(facts({ missionInFlight: true })).actions).toEqual([]);
     expect(planAutopilotCycle(facts({ themes: ["  "] })).notes.join(" ")).toMatch(/Sin temas/);
@@ -81,6 +81,25 @@ describe("planAutopilotCycle", () => {
     expect(planAutopilotCycle(facts({ now: "2026-12-08T05:30:00.000Z" })).dailyReport).toBe(false);
     expect(planAutopilotCycle(facts()).dailyReport).toBe(true);
     expect(planAutopilotCycle(facts({ lastReportDate: "2026-12-08" })).dailyReport).toBe(false);
+  });
+
+  it("F17 · plans the Top 5 and brand plans once per local day from 06:00 (Madrid), after the re-evaluations", () => {
+    const kinds = (p: ReturnType<typeof planAutopilotCycle>) => p.actions.map((a) => a.kind);
+    expect(kinds(planAutopilotCycle(facts({ lastMissionAt: NOW })))).toEqual([]); // the runtime did not ask (F15 facts)
+    expect(planAutopilotCycle(facts({ lastMissionAt: NOW, lastWinnersDate: "2026-12-07" })).actions).toEqual([{ kind: "WINNERS", date: "2026-12-08", reason: expect.stringMatching(/Analista Top 5/) }]);
+    const done = planAutopilotCycle(facts({ lastMissionAt: NOW, lastWinnersDate: "2026-12-08" }));
+    expect(done.actions).toEqual([]);
+    expect(done.notes.join(" ")).toMatch(/ya calculados/);
+    // 04:30 in Madrid: not yet
+    const early = planAutopilotCycle(facts({ now: "2026-12-08T03:30:00.000Z", lastMissionAt: "2026-12-08T03:00:00.000Z", lastWinnersDate: null }));
+    expect(kinds(early)).toEqual([]);
+    expect(early.notes.join(" ")).toMatch(/a partir de las 06:00/);
+    // order: mission, re-evaluations, Top 5, then Jarvis reviews (they read today's evaluations)
+    const all = planAutopilotCycle(facts({
+      lastWinnersDate: null,
+      products: [product({ productId: "old", evaluatedAt: "2026-11-01T00:00:00.000Z" }), product({ productId: "fresh", verdict: "PASS", totalScore: 80 })],
+    }));
+    expect(kinds(all)).toEqual(["MISSION", "REEVALUATE", "WINNERS", "REVIEW"]);
   });
 
   it("is deterministic", () => {
@@ -138,8 +157,8 @@ describe("ceoInbox", () => {
 describe("automationCatalog", () => {
   it("lists every automatic task; only the autopilot is paused by the switch", () => {
     const c = automationCatalog({ improveEveryMinutes: 15, sweepEveryMinutes: 5, codeAgentCron: "11 */6 * * *" });
-    expect(c.map((e) => e.key)).toEqual(["autopilot", "briefing", "sync", "study", "portfolio-watch", "launch-sales", "improvement", "sweep", "code-agent"]);
-    expect(c.filter((e) => e.pausable).map((e) => e.key)).toEqual(["autopilot"]);
+    expect(c.map((e) => e.key)).toEqual(["autopilot", "winners", "briefing", "sync", "study", "portfolio-watch", "launch-sales", "improvement", "sweep", "code-agent"]);
+    expect(c.filter((e) => e.pausable).map((e) => e.key)).toEqual(["autopilot", "winners"]);
     expect(c.find((e) => e.key === "code-agent")).toMatchObject({ where: "Claude Code", timezone: "UTC" });
   });
 });

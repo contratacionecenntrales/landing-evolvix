@@ -45,3 +45,4 @@ export { createConnectionsRuntime, type ConnectionsRuntime, type ReadinessRun, t
 export { createLearningRuntime, activeGatekeeperPolicy, LaunchNotRecordedError, type LearningRuntime, type ActivePolicy, type RecordLaunchInput, type ReadingConfirmation, type LearningNotice } from "./learning.js";
 export { createImprovementRuntime, type ImprovementRuntime, type ImprovementAuditResult } from "./improvement-runtime.js";
 export { createAutopilotRuntime, CODE_AGENT_CRON, type AutopilotRuntime, type AutopilotCycleResult, type ActionResult } from "./autopilot-runtime.js";
+export * from "./winners-runtime.js";

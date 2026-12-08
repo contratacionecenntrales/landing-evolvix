@@ -4,8 +4,8 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSwarmRuntime } from "../src/index.js";
-import { AUTOPILOT_POLICY, DELEGATION_POLICY, OPS_POLICY } from "@evolvix/ops";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSwarmRuntime, createWinnersRuntime } from "../src/index.js";
+import { AUTOPILOT_POLICY, DELEGATION_POLICY, OPS_POLICY, WINNERS_POLICY, type TopPicksReport } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
 import { NECK_FAN, SANDBOX_CANDIDATES } from "@evolvix/gatekeeper";
@@ -282,7 +282,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
   });
 
   it("F6: misión del enjambre sobre Postgres (organigrama, tareas, eventos en serie, informes, brief, Hunter con Helium 10)", async () => {
-    expect(await repos.swarm.syncHierarchy()).toBe(14);
+    expect(await repos.swarm.syncHierarchy()).toBe(19);
     const head = await db!.agentHierarchy.findUniqueOrThrow({ where: { key: "HEAD_MARKET_INTEL" }, include: { subordinates: true } });
     expect(head).toMatchObject({ level: 2, reportsTo: "JARVIS" });
     expect(head.subordinates.map((s) => s.key).sort()).toEqual(["HUNTER", "SCOUT_ARBITRAGE", "SCOUT_FACTORY", "SCOUT_META", "SCOUT_TIKTOK"]);
@@ -732,6 +732,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     await db!.swarmMission.deleteMany({ where: ownMissions });
     await db!.autopilotCycle.deleteMany({});
     await db!.autopilotSetting.deleteMany({});
+    await db!.winnersReport.deleteMany({ where: { reportDate: "2030-05-06" } });
     try {
       await rt.configure({ paused: true });
       const skipped = await rt.cycle("test");
@@ -742,7 +743,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       await rt.configure({ paused: false, delegated: false });
 
       const r = await rt.cycle("test");
-      expect(r.plan.actions.map((a) => a.kind)).toEqual(["MISSION", "REEVALUATE", "REVIEW"]);
+      expect(r.plan.actions.map((a) => a.kind)).toEqual(["MISSION", "REEVALUATE", "WINNERS", "REVIEW"]);
       expect(r.results.every((x) => x.status === "SUCCEEDED")).toBe(true);
       const row = await db!.autopilotCycle.findUniqueOrThrow({ where: { id: r.cycleId! } });
       expect(row).toMatchObject({ status: "SUCCEEDED", missions: 1, reevaluations: 1, reviews: 1, failed: 0, reportDate: "2030-05-06" });
@@ -759,12 +760,23 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect(re.kind === "REEVALUATE" && ev.productId === re.productId).toBe(true);
       expect(AUTOPILOT_POLICY.activeStages).toContain(ev.product.stage);
 
+      // F17 · the Analista Top 5 and the Arquitecto de marcas left today's report: at most 5 picks, each passing every gate
+      const w = await db!.winnersReport.findUniqueOrThrow({ where: { reportDate: "2030-05-06" } });
+      expect(w).toMatchObject({ trigger: `autopilot:${r.cycleId}`, mode: "SANDBOX", policyVersion: WINNERS_POLICY.version });
+      const picks = (w.picks as unknown as TopPicksReport).picks;
+      expect(picks.length).toBeLessThanOrEqual(5);
+      expect(picks.every((p) => p.totalScore >= WINNERS_POLICY.gates.minScore && p.robustness >= WINNERS_POLICY.gates.minRobustness)).toBe(true);
+      expect(new Set(picks.map((p) => p.name)).size).toBe(picks.length);
+      expect(r.results[2]).toMatchObject({ kind: "WINNERS", status: "SUCCEEDED", detail: expect.stringMatching(/Top 5/) });
+      expect(r.report!.lines.some((l) => l.startsWith("Top "))).toBe(true);
+      expect((await createWinnersRuntime({ db: db!, env, clock: () => at }).today())?.reportDate).toBe("2030-05-06");
+
       // Jarvis reviewed one product with the six agents and left a proposal: nothing decided, the CEO's inbox has it
-      const turn = await db!.agentRun.findUniqueOrThrow({ where: { id: r.results[2]!.runId! }, include: { children: true } });
+      const turn = await db!.agentRun.findUniqueOrThrow({ where: { id: r.results[3]!.runId! }, include: { children: true } });
       expect(turn.agent).toBe("JARVIS");
       expect(turn.children.map((c) => c.agent).sort()).toEqual(["CFO", "COMPLIANCE", "HUNTER", "LISTING", "MEDIA_BUYER", "SOURCING"]);
-      const reviewed = r.plan.actions[2]!;
-      expect(r.results[2]!.proposal).toMatch(/APPROVE|REJECT|HOLD/);
+      const reviewed = r.plan.actions[3]!;
+      expect(r.results[3]!.proposal).toMatch(/APPROVE|REJECT|HOLD/);
       const inbox = await rt.inbox();
       expect(reviewed.kind === "REVIEW" && inbox.some((i) => i.key === `product:${reviewed.evaluationId}`)).toBe(true);
       expect(await db!.decision.count({ where: { evaluationId: reviewed.kind === "REVIEW" ? reviewed.evaluationId : "" } })).toBe(0);
@@ -774,6 +786,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       const again = await rt.cycle("test");
       expect(again.plan.actions.some((a) => a.kind === "MISSION")).toBe(false);
       expect(again.plan.dailyReport).toBe(false);
+      expect(again.plan.actions.some((a) => a.kind === "WINNERS")).toBe(false);
       expect(again.plan.actions.some((a) => a.kind === "REVIEW" && reviewed.kind === "REVIEW" && a.evaluationId === reviewed.evaluationId)).toBe(false);
       const ov = await rt.overview();
       expect(ov.cycles).toHaveLength(2);
@@ -800,6 +813,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       await db!.autopilotCycle.deleteMany({});
       await db!.autopilotSetting.deleteMany({});
       await db!.swarmMission.deleteMany({ where: ownMissions });
+      await db!.winnersReport.deleteMany({ where: { reportDate: "2030-05-06" } });
     }
   }, 120_000);
 });

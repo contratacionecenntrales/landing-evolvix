@@ -19,7 +19,7 @@ const STATE: Record<ConnectionState, { label: string; cls: string }> = {
   MANUAL: { label: "Subida manual", cls: "" },
 };
 const CYCLE: Record<string, string> = { SUCCEEDED: "correcto", PARTIAL: "con fallos", FAILED: "falló", RUNNING: "en curso" };
-const ACTION: Record<string, string> = { MISSION: "Misión del enjambre", REEVALUATE: "Re-evaluación", REVIEW: "Revisión de Jarvis + 6 agentes", DECIDE: "CEO delegado" };
+const ACTION: Record<string, string> = { MISSION: "Misión del enjambre", REEVALUATE: "Re-evaluación", REVIEW: "Revisión de Jarvis + 6 agentes", WINNERS: "Top 5 y marcas", DECIDE: "CEO delegado" };
 const DELEGATED: Record<string, string> = { PRODUCT: "Producto", OPPORTUNITY: "Oportunidad", POLICY: "Política", RESULT: "Resultado" };
 const INBOX: Record<string, string> = {
   APPROVE_PRODUCT: "Aprobar producto", ORDER_INVENTORY: "Pedir inventario · publicar", POLICY_CHANGE: "Cambiar la política",
@@ -84,7 +84,7 @@ export default async function ConfiguracionPage() {
             {!ov.next.skipped && ov.next.actions.length === 0 ? <p className="text-ink-2">Nada pendiente: todo está evaluado y revisado.</p> : null}
             <ul className="flex flex-col gap-1 text-xs" data-testid="autopilot-next">
               {ov.next.actions.map((a, i) => (
-                <li key={i}>→ <span className="font-medium">{ACTION[a.kind]}</span>: {a.kind === "MISSION" ? a.query : a.name} <span className="text-ink-2">— {a.reason}</span></li>
+                <li key={i}>→ <span className="font-medium">{ACTION[a.kind]}</span>: {a.kind === "MISSION" ? a.query : a.kind === "WINNERS" ? `Top 5 de ${a.date}` : a.name} <span className="text-ink-2">— {a.reason}</span></li>
               ))}
               {ov.next.notes.map((n) => <li key={n} className="text-ink-2">· {n}</li>)}
             </ul>

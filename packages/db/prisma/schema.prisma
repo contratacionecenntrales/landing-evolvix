@@ -1210,3 +1210,20 @@ model AutopilotCycle {
   @@index([startedAt])
   @@index([reportDate])
 }
+
+/// F17 · the day's report of the «Plataforma y Resultados» department: Top 5 picks (Analista Top 5) and brand proposals
+/// by sector and sub-niche (Arquitecto de marcas). One per local date (Europe/Madrid); recomputing the same day replaces it.
+model WinnersReport {
+  id                      String   @id @default(cuid())
+  reportDate              String   @unique
+  trigger                 String
+  mode                    String
+  policyVersion           String
+  /// Gatekeeper policy in force when the pipeline was stressed.
+  gatekeeperPolicyVersion String
+  picks                   Json
+  brands                  Json
+  stats                   Json
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}

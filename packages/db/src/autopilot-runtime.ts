@@ -4,7 +4,8 @@
  * One cycle: gather the facts → `planAutopilotCycle` (pure) → run each action → record everything in AutopilotCycle:
  * - MISSION: a swarm mission on the next theme (the same engine as the War Room: queue or this process);
  * - REEVALUATE: the Gatekeeper on the stored input with today's date and the policy in force (never moves the stage);
- * - REVIEW: a Jarvis turn focused on the evaluation with the six agents → a proposal for the CEO (Jarvis never decides).
+ * - REVIEW: a Jarvis turn focused on the evaluation with the six agents → a proposal for the CEO (Jarvis never decides);
+ * - WINNERS (F17): the Analista Top 5 and the Arquitecto de marcas, once a day (WinnersReport).
  * The daily report and the CEO inbox (money and irreversible decisions) are read from the same tables.
  */
 import { monotonicClock } from "@evolvix/agents";
@@ -28,6 +29,7 @@ import { JarvisDataRepo } from "./jarvis-data.js";
 import { activeGatekeeperPolicy, createLearningRuntime } from "./learning.js";
 import { MemoryRepo } from "./memory.js";
 import { createSwarmRuntime, type SwarmRuntime } from "./swarm-runtime.js";
+import { createWinnersRuntime } from "./winners-runtime.js";
 
 type Env = Record<string, string | undefined>;
 const SETTING_ID = "autopilot";
@@ -85,6 +87,7 @@ export function createAutopilotRuntime(opts: {
   const delegation = opts.delegation ?? DELEGATION_POLICY;
   const learning = createLearningRuntime({ db, env, clock });
   const memory = new JarvisMemory(createEmbedder(env), new MemoryRepo(db));
+  const winners = createWinnersRuntime({ db, env, clock });
 
   async function setting() {
     const s = await db.autopilotSetting.findUnique({ where: { id: SETTING_ID } });
@@ -94,7 +97,7 @@ export function createAutopilotRuntime(opts: {
   async function facts(now: Date): Promise<AutopilotFacts> {
     const s = await setting();
     const day = new Date(now.getTime() - 86_400_000);
-    const [running, missionAgg, lastMission, inFlight, reviewsAgg, lastReport, products, proposals] = await Promise.all([
+    const [running, missionAgg, lastMission, inFlight, reviewsAgg, lastReport, products, proposals, lastWinners, brandThemes] = await Promise.all([
       db.autopilotCycle.count({ where: { status: "RUNNING", startedAt: { gte: new Date(now.getTime() - LOST_CYCLE_MS) } } }),
       db.autopilotCycle.aggregate({ _sum: { missions: true } }),
       db.autopilotCycle.findFirst({ where: { missions: { gt: 0 } }, orderBy: { startedAt: "desc" }, select: { startedAt: true } }),
@@ -110,13 +113,17 @@ export function createAutopilotRuntime(opts: {
         orderBy: { name: "asc" },
       }),
       agentRuns.latestProposals(),
+      db.winnersReport.findFirst({ orderBy: { reportDate: "desc" }, select: { reportDate: true } }),
+      // F17 · in LIVE the brand plans' sub-niches join the rotation (in SANDBOX only the recorded niches answer)
+      mode === "LIVE" ? winners.brandThemes() : Promise.resolve([] as string[]),
     ]);
     const evalIds = products.flatMap((p) => p.evaluations.map((e) => e.id));
     const decided = new Set((evalIds.length ? await db.decision.findMany({ where: { evaluationId: { in: evalIds } }, select: { evaluationId: true } }) : []).map((d) => d.evaluationId));
     return {
-      now: now.toISOString(), mode, paused: s.paused, themes: s.themes, cycleRunning: running > 0,
+      now: now.toISOString(), mode, paused: s.paused, themes: [...new Set([...s.themes, ...brandThemes])], cycleRunning: running > 0,
       autopilotMissions: missionAgg._sum.missions ?? 0, lastMissionAt: lastMission?.startedAt.toISOString() ?? null,
       missionInFlight: inFlight > 0, reviewsLast24h: reviewsAgg._sum.reviews ?? 0, lastReportDate: lastReport?.reportDate ?? null,
+      lastWinnersDate: lastWinners?.reportDate ?? null,
       products: products.map((p) => {
         const e = p.evaluations[0];
         return {
@@ -154,6 +161,11 @@ export function createAutopilotRuntime(opts: {
         const saved = await evaluations.save({ input, result, productId: prev.productId, triggeredBy: `autopilot:${cycleId}`, keepStage: true });
         return { kind: a.kind, target: a.name, status: "SUCCEEDED", evaluationId: saved.id, detail: `${result.verdict} ${result.totalScore.toFixed(1)}/100 (${gatekeeper.version}).` };
       }
+      if (a.kind === "WINNERS") {
+        const w = await winners.run(`autopilot:${cycleId}`);
+        const brands = w.brands.filter((b) => b.status === "PROPUESTA").length;
+        return { kind: a.kind, target: `Top 5 de ${w.reportDate}`, status: "SUCCEEDED", detail: `${w.report.picks.length} producto(s) en el Top 5 (${w.report.qualified} de ${w.report.evaluated} superan los filtros) · ${brands} marca(s) propuesta(s).` };
+      }
       const r = await (await core()).ask({ message: policy.reviewMessage, conversationId: `conv_autopilot-${cycleId}-${i}`, focusEvaluationId: a.evaluationId });
       const p = r.proposals.find((x) => x.evaluationId === a.evaluationId) ?? r.proposals[0] ?? null;
       if (r.status !== "SUCCEEDED") throw Object.assign(new Error(r.error ?? "El turno de Jarvis falló."), { runId: r.runId });
@@ -162,7 +174,7 @@ export function createAutopilotRuntime(opts: {
         detail: `${r.delegated.length} agente(s) · ${p ? `propuesta ${p.type}` : "sin propuesta"}.`,
       };
     } catch (e) {
-      const target = a.kind === "MISSION" ? a.query : a.name;
+      const target = a.kind === "MISSION" ? a.query : a.kind === "WINNERS" ? `Top 5 de ${a.date}` : a.name;
       return { kind: a.kind, target, status: "FAILED", detail: "Falló.", error: shortError(e), ...((e as { runId?: string }).runId ? { runId: (e as { runId: string }).runId } : {}) };
     }
   }
@@ -330,7 +342,11 @@ export function createAutopilotRuntime(opts: {
   async function dailyReport(date: string) {
     const since = new Date(clock().getTime() - 86_400_000);
     const cycles = await db.autopilotCycle.findMany({ where: { startedAt: { gte: since }, status: { not: "RUNNING" } }, orderBy: { startedAt: "asc" } });
-    return autopilotReport(date, cycles.map((c) => ({ status: c.status, startedAt: c.startedAt.toISOString(), missions: c.missions, reevaluations: c.reevaluations, reviews: c.reviews, failed: c.failed })), await inbox());
+    const report = autopilotReport(date, cycles.map((c) => ({ status: c.status, startedAt: c.startedAt.toISOString(), missions: c.missions, reevaluations: c.reevaluations, reviews: c.reviews, failed: c.failed })), await inbox());
+    // F17 · the day's Top 5 and brand plans go in the same report
+    const w = await db.winnersReport.findUnique({ where: { reportDate: date }, select: { stats: true } });
+    const lines = (w?.stats as { lines?: string[] } | null)?.lines ?? [];
+    return lines.length ? { ...report, lines: [...report.lines, "", ...lines] } : report;
   }
 
   /** The CEO's switch (and the themes). Pausing stops the cycles only: read-only jobs and the auditor keep running. */
@@ -349,13 +365,14 @@ export function createAutopilotRuntime(opts: {
   /** Configuración: the switch, the plan the next cycle would run, the last cycles, the CEO inbox and every automatic task. */
   async function overview() {
     const now = clock();
-    const [s, f, cycles, items, lastOps, lastImprovement, delegatedDecisions] = await Promise.all([
+    const [s, f, cycles, items, lastOps, lastImprovement, delegatedDecisions, lastWinners] = await Promise.all([
       setting(), facts(now),
       db.autopilotCycle.findMany({ orderBy: { startedAt: "desc" }, take: 10 }),
       inbox(),
       db.opsRun.findMany({ orderBy: { startedAt: "desc" }, distinct: ["kind"], select: { kind: true, status: true, startedAt: true } }),
       db.improvementRun.findFirst({ orderBy: { startedAt: "desc" }, select: { status: true, startedAt: true } }),
       delegatedLog(),
+      db.winnersReport.findFirst({ orderBy: { updatedAt: "desc" }, select: { updatedAt: true } }),
     ]);
     const lastDelegation = (cycles.find((c) => (c.plan as { delegation?: DelegationPlan } | null)?.delegation)?.plan as { delegation?: DelegationPlan } | undefined)?.delegation ?? null;
     const next = planAutopilotCycle({ ...f, cycleRunning: false }, policy);
@@ -364,6 +381,7 @@ export function createAutopilotRuntime(opts: {
       .map((t) => {
         const last = t.record === "AUTOPILOT" ? (lastCycle ? { status: lastCycle.status, at: lastCycle.startedAt.toISOString() } : null)
           : t.record === "IMPROVEMENT" ? (lastImprovement ? { status: lastImprovement.status, at: lastImprovement.startedAt.toISOString() } : null)
+          : t.record === "WINNERS" ? (lastWinners ? { status: "SUCCEEDED", at: lastWinners.updatedAt.toISOString() } : null)
           : t.record === "OPS" ? ((r) => (r ? { status: r.status, at: r.startedAt.toISOString() } : null))(lastOps.find((o) => o.kind === t.opsKind))
           : null;
         return { ...t, last, paused: t.pausable && s.paused };

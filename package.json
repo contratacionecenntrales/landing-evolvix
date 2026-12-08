@@ -35,6 +35,7 @@
     "ops:sales": "pnpm --filter @evolvix/worker sales",
     "ops:preflight": "pnpm --filter @evolvix/worker preflight",
     "ops:improve": "pnpm --filter @evolvix/worker improve",
+    "ops:winners": "pnpm --filter @evolvix/worker winners",
     "ops:autopilot": "pnpm --filter @evolvix/worker autopilot"
   }
 }

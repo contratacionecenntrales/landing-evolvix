@@ -300,6 +300,34 @@ pnpm ops:autopilot --no-delegate   # volver a decidir tú
 pnpm ops:autopilot --plan          # plan del próximo ciclo, últimas decisiones delegadas y lo aplazado
 ```
 
+## Top 5 diario y marcas por sector (Fase 17)
+
+Un cuarto departamento, **Plataforma y Resultados** (Head of Platform & Results), trabaja día y noche dentro del piloto automático:
+
+| Agente | Qué hace |
+|---|---|
+| Analista Top 5 | Cada día desde las 06:00 (Madrid) pasa todo el pipeline por los 7 escenarios de estrés y elige **como mucho 5** productos que superan todos los filtros |
+| Arquitecto de marcas | Agrupa los ganadores de hoy y los productos aprobados con PASS en marcas por sector y sub-nicho; los huecos se convierten en misiones del enjambre |
+| Auditor de plataforma | La mejora continua de la Fase 14 (cada 15 min) |
+| Vigía de competencia | La sincronización cada 6 h y la vigilancia semanal bajo estrés |
+
+**Nadie puede garantizar el éxito de un producto.** Lo que el sistema sí garantiza es que ningún producto entra en el Top 5 sin superar
+cada filtro (`evolvix-winners-2026.12`, en `packages/ops/src/winners.ts`): PASS del Gatekeeper sin knockouts ni datos que falten,
+puntuación ≥ 72, aguanta ≥ 71 % del estrés, colchón de precio ≥ 12 % y de coste ≥ 20 %, competencia batible (M02 ≥ 0,5), sin Amazon Retail
+ni precio por debajo, sin repetir producto y como mucho 2 por categoría. **Si no hay 5 buenos, la lista sale más corta** y dice por qué.
+Cada elegido lleva su confianza (alta o media), por qué entra y sus riesgos.
+
+Una marca se propone con ≥ 2 productos fuertes del mismo sector y una media ≥ 72; si no, queda en observación. Elegir el nombre,
+registrarlo (EUIPO, USPTO, OEPM), activar Brand Registry y comprar los códigos GS1 lo hace una persona.
+
+Además, el piloto trabaja más rápido: un ciclo cada 30 min, una misión del enjambre cada 12 h y hasta 12 revisiones de Jarvis al día.
+
+```bash
+pnpm ops:winners          # Top 5 y marcas de hoy ahora (--json para el detalle)
+```
+
+Sala **Top 5 y marcas** (`/ganadores`): elegidos con su evidencia y riesgos, por qué no entran los demás, marcas, últimos 7 días y «Recalcular ahora».
+
 ## Puesta en marcha en un servidor (Fase 12)
 
 Necesitas un servidor Linux con Docker (2 vCPU y 4 GB bastan para empezar) y, para HTTPS, un dominio apuntando a él.

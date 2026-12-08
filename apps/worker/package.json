@@ -18,6 +18,7 @@
     "sales": "tsx src/cli.ts sales",
     "preflight": "tsx src/cli.ts preflight",
     "improve": "tsx src/cli.ts improve",
+    "winners": "tsx src/cli.ts winners",
     "autopilot": "tsx src/cli.ts autopilot"
   },
   "dependencies": {

@@ -388,7 +388,7 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.goto(BASE + "/configuracion");
   const sources = await page.locator('[data-testid="settings-connection"]').count();
   const autos = await page.locator('[data-testid="automation"]').count();
-  if (sources !== 12 || autos !== 9) throw new Error(`configuración: ${sources} fuentes · ${autos} tareas`);
+  if (sources !== 12 || autos !== 10) throw new Error(`configuración: ${sources} fuentes · ${autos} tareas`);
   const wasPaused = (await page.getAttribute('[data-testid="autopilot"]', "data-paused")) === "true";
   if (wasPaused) { await page.click('[data-testid="autopilot-toggle"]'); await page.locator('[data-testid="autopilot"][data-paused="false"]').waitFor({ timeout: 15000 }); }
   await page.click('[data-testid="autopilot-toggle"]');
@@ -408,6 +408,19 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   if (!/decisión\(es\)/.test(cycleText)) throw new Error("el ciclo no muestra decisiones");
   console.log("configuración:", sources, "fuentes ·", autos, "tareas · ciclo:", cycleText.split("\n")[0], "· decididas:", delegatedCount, "· te esperan:", inboxItems);
   await page.screenshot({ path: OUT + "29-configuracion.png", fullPage: true });
+
+  // F17 · Top 5 y marcas: recompute now → at most 5 picks (or the honest shortfall), brand plans, history; 4 agents 24/7 in the org chart
+  await page.goto(BASE + "/ganadores");
+  await page.click('[data-testid="winners-recompute"]');
+  await page.locator('[data-testid="winners-history"] li').first().waitFor({ timeout: 60000 });
+  const picks = await page.locator('[data-testid="winner-pick"]').count();
+  const shortfall = await page.locator('[data-testid="winners-shortfall"]').count();
+  if (picks > 5 || (picks < 5 && !shortfall)) throw new Error(`top 5: ${picks} productos sin explicar por qué faltan`);
+  const brandsShown = await page.locator('[data-testid="brand"]').count();
+  console.log("top 5:", picks, "producto(s) · marcas:", brandsShown);
+  await page.screenshot({ path: OUT + "30-ganadores.png", fullPage: true });
+  await page.goto(BASE + "/sala-de-juntas");
+  if (!(await page.getByText("Head of Platform & Results").count())) throw new Error("falta el departamento Plataforma y Resultados en el organigrama");
 
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");

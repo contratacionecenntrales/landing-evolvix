@@ -25,6 +25,10 @@ irreversible (aprobar producto, pedir inventario, publicar listing, cambiar la p
 oportunidades y resultados, deja el motivo y se puede deshacer. Solo queda para una persona lo que el sistema no puede hacer:
 **pagar** al proveedor, **publicar** el listing, **poner las claves** en el servidor y aportar datos que no llegan por API.
 
+**F17 · Plataforma y Resultados:** un 4.º departamento (Head of Platform & Results) trabaja 24/7 dentro del piloto: el **Analista Top 5**
+entrega cada día como mucho 5 productos que superan todos los filtros con colchón (nunca se rellena; nadie puede garantizar el éxito, sí
+que cada elegido pasó cada filtro) y el **Arquitecto de marcas** agrupa los ganadores en marcas por sector y sub-nicho.
+
 ## 2. Reglas de ejecución (obligatorias)
 
 1. **Desarrollo por fases estrictas.** Terminar una fase → compila (`pnpm typecheck`),
@@ -74,8 +78,9 @@ oportunidades y resultados, deja el motivo y se puede deshacer. Solo queda para 
 | Puesta en marcha (F12·E3) | `@evolvix/ops` `assessPreflight` + `goLivePlan` (puros, política `evolvix-golive-2026.12`) · `@evolvix/db` `createGoLiveRuntime` (BD, migraciones, pgvector, Redis, acceso, LLM, datos de demostración; ruta de 9 pasos hasta el primer nicho real) · acceso por contraseña (`middleware.ts` + `lib/session.ts`: cookie HMAC-SHA256 de 12 h, obligatorio en LIVE) · sala `/puesta-en-marcha` · `pnpm ops:preflight` · `Dockerfile` + `docker-compose.prod.yml` (Postgres, Redis, migraciones, web, worker, herramientas y HTTPS con Caddy) · `pnpm db:seed --essentials` (por defecto en LIVE) |
 | Multimercado (F13 ✅) | formulario del nicho con «Otros mercados» (`lib/candidate-form.ts`: campos `m_<MP>_*`, arancel heredado solo dentro de la misma aduana) → un `CandidateInput` con todos los mercados; M11 y la economía por mercado sin cambios en el motor |
 | Mejora continua (F14 ✅) | `@evolvix/ops` `auditImprovements` + `reconcileImprovements` (puros, política `evolvix-improve-2026.12`: agentes y scouts que fallan, contratos de datos, formatos reales que difieren, sesgo de previsión, decisiones esperando, alertas repetidas, trabajos que fallan, datos que faltan, evaluaciones antiguas) · `@evolvix/db` `createImprovementRuntime` · `ImprovementFinding`, `ImprovementRun` · el worker audita cada 15 min · sala `/mejora-continua` · `pnpm ops:improve [--json]` · agente de código cada 6 h (`docs/mejora-continua.md`): una mejora por pasada en una rama, nunca fusiona |
-| Piloto automático (F15 ✅) | `@evolvix/ops` `planAutopilotCycle` + `ceoInbox` + `autopilotReport` + `automationCatalog` (puros, política `evolvix-autopilot-2026.12`) · `@evolvix/db` `createAutopilotRuntime` (misión del enjambre en rotación, re-evaluación, turno de Jarvis con los 6 agentes) · `AutopilotSetting`, `AutopilotCycle` · el worker corre un ciclo cada 60 min · sala `/configuracion` (interruptor, temas, bandeja del CEO, tareas automáticas, 12 conexiones) · `pnpm ops:autopilot [--plan\|--pause\|--resume]` |
+| Piloto automático (F15 ✅) | `@evolvix/ops` `planAutopilotCycle` + `ceoInbox` + `autopilotReport` + `automationCatalog` (puros, política `evolvix-autopilot-2026.12`) · `@evolvix/db` `createAutopilotRuntime` (misión del enjambre en rotación, re-evaluación, turno de Jarvis con los 6 agentes) · `AutopilotSetting`, `AutopilotCycle` · el worker corre un ciclo cada 30 min (F17; antes 60) · sala `/configuracion` (interruptor, temas, bandeja del CEO, tareas automáticas, 12 conexiones) · `pnpm ops:autopilot [--plan\|--pause\|--resume]` |
 | CEO delegado (F16 ✅) | `@evolvix/ops` `planDelegatedDecisions` (puro, política `evolvix-delegation-2026.12`) · `createAutopilotRuntime` `decide` / `delegatedLog` / `revertDecision` · `AutopilotSetting.delegated` (por defecto sí), `AutopilotCycle.decisions` · sección «CEO delegado» en `/configuracion` (reglas, decisiones con motivo, «Deshacer», aplazadas) · `pnpm ops:autopilot --delegate\|--no-delegate` |
+| Top 5 y marcas (F17 ✅) | `@evolvix/ops` `dailyTopPicks` + `brandArchitecture` + `winnersLines` (puros, política `evolvix-winners-2026.12`) · `@evolvix/db` `createWinnersRuntime` (pipeline → `evaluatePortfolio` → filtros → marcas) · `WinnersReport` (uno por día local) · acción `WINNERS` del piloto (primer ciclo desde las 06:00) · departamento `PLATFORM` en el organigrama · sala `/ganadores` · `pnpm ops:winners [--json]` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -101,6 +106,7 @@ evolvix/
 │       │   │                     #   F10: /conexiones · /aprendizaje (resultados reales, propuesta, decisión del CEO)
 │       │   │                     #   F14: /mejora-continua (lista priorizada, aceptar/descartar, auditar ahora)
 │       │   │                     #   F15: /configuracion (piloto automático, temas, bandeja del CEO, tareas automáticas, 12 conexiones)
+│       │   │                     #   F17: /ganadores (Top 5 del día con evidencia y riesgos, marcas por sector, 7 días)
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
@@ -166,6 +172,7 @@ evolvix/
 │   │   ├── src/improvement.ts    #   F14: auditImprovements + reconcileImprovements (mejora continua), puros
 │   │   ├── src/autopilot.ts      #   F15: planAutopilotCycle, ceoInbox, autopilotReport, automationCatalog (puros)
 │   │   ├── src/delegation.ts     #   F16: planDelegatedDecisions (CEO delegado: reglas de producto, política, oportunidad, resultado)
+│   │   ├── src/winners.ts        #   F17: dailyTopPicks (Analista Top 5) + brandArchitecture (Arquitecto de marcas), puros
 │   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
 │   │   └── src/store.ts          #   OpsStore (puerto) · memory-store.ts (tests)
@@ -230,7 +237,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -240,6 +247,7 @@ evolvix/
 │                                 #   F12·E3: golive-runtime.ts (preflight, plan) · seed --essentials
 │                                 #   F14: improvement-runtime.ts (facts, audit, overview, decide, notice)
 │                                 #   F15: autopilot-runtime.ts (facts, cycle, configure, overview, inbox, dailyReport, notice)
+│                                 #   F17: winners-runtime.ts (run, today, latest, history, brandThemes)
 │                                 #   F10·E2: learning.ts (activeGatekeeperPolicy, record, importCsv, loadSandbox, calibrate, decide, revert)
 │                                 #   F11: learning.ts (track, untrack, salesPort, confirmReading, calibrateIfChanged, salesOverview, notice)
 ```
@@ -349,6 +357,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - **F16** `AutopilotSetting.delegated` (el CEO delegó las decisiones; por defecto sí) · `AutopilotCycle.decisions` (decisiones del CEO
   delegado en el ciclo; el plan de delegación y lo aplazado van en `plan.delegation`). Las decisiones se guardan donde siempre (`Decision`
   con `decidedBy = "CEO delegado (piloto automático)"`, `OpportunityDecision`, `CalibrationRun`, `SalesReading` → `LaunchOutcome`)
+- **F17** `WinnersReport` (uno por fecha local Europe/Madrid: Top 5 con evidencia y riesgos, productos excluidos por filtro, propuestas de
+  marca, versiones de política; recalcular el mismo día lo sustituye)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -391,6 +401,7 @@ bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → recons
 bash deploy/hostalia/captura.sh [FUENTE…]        # F12·E2: primera captura real anonimizada (exige LIVE) → captures/captura-<instante>.tar.gz
 pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
 pnpm ops:autopilot --delegate | --no-delegate  # F16: delegar las decisiones en el CEO delegado (por defecto) o volver a decidir tú
+pnpm ops:winners [--json]  # F17: Top 5 de hoy (como mucho 5 que superan todos los filtros) y marcas por sector
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
@@ -822,9 +833,32 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Smoke: la sala de mejora continua ya no supone que quede una mejora abierta en la BD de desarrollo (descarta y vuelve a aceptar una).
   - 492 tests (… · 80 ops · …) + smoke E2E sin errores.
 
+- [x] **Fase 17 — Top 5 diario, marcas por sector y departamento Plataforma y Resultados** (completada 2026-12-08; el CEO pidió «agentes que
+  nos den diariamente 5 productos top garantizado su éxito… y marcas por sectores»)
+  - **Garantía honesta**: ningún sistema garantiza el éxito. Se garantiza el proceso: cada elegido supera todos los filtros con colchón y, si
+    no hay 5, la lista sale más corta con el motivo (nunca se rellena).
+  - **Analista Top 5** (`dailyTopPicks`, puro, política `evolvix-winners-2026.12`): sobre `evaluatePortfolio` del pipeline, filtros en orden
+    (etapa, duplicado, PASS sin knockouts ni datos que falten, puntuación ≥ 72, robustez ≥ 71 % = 5/7 escenarios, colchón de precio ≥ 12 % y
+    de coste ≥ 20 %, competencia M02 ≥ 0,5, sin alerta de Amazon Retail ni precio por debajo); cada excluido cuenta en el primer filtro que
+    falla. Ranking 45 % cartera + 25 % competencia + 15 % demanda + 15 % diferenciación, como mucho 2 por categoría y un producto con el mismo
+    nombre solo una vez. Confianza ALTA (≥ 80, aguanta todo el estrés, colchón ≥ 20 %) o MEDIA; evidencia y riesgos por elegido.
+  - **Arquitecto de marcas** (`brandArchitecture`, puro): ganadores de hoy + productos aprobados con PASS, por sector (nivel superior de la
+    categoría, mapa de la política) y sub-nicho (término más compartido del nombre). Propuesta con ≥ 2 productos y media ≥ 72; si no, en
+    observación con lo que falta. Producto estrella, banda de precio, posicionamiento (métricas ≥ 0,75), huecos (sub-nichos de un producto,
+    mercados clave sin evaluar), misiones para el enjambre y pasos humanos (nombre y registro EUIPO/USPTO/OEPM, Brand Registry, GS1).
+  - Piloto automático: acción `WINNERS` en el primer ciclo de cada día desde las 06:00 (después de las re-evaluaciones, antes de las
+    revisiones de Jarvis); sus líneas van en el informe diario. **Más ritmo 24/7**: ciclo cada 30 min (antes 60), misión cada 12 h (antes 24),
+    12 revisiones al día (antes 8). En LIVE las misiones de las marcas propuestas entran en la rotación de temas.
+  - Organigrama: departamento `PLATFORM` (`HEAD_PLATFORM` + Analista Top 5, Arquitecto de marcas, Auditor de plataforma y Vigía de competencia;
+    19 nodos), insignia «24/7» en la Sala de Juntas; la página usa el organigrama del código si la tabla no está al día.
+  - Sala `/ganadores`, tarea «Top 5 diario y marcas» en Configuración (10 tareas), `pnpm ops:winners [--json]`.
+  - En los datos de demostración sale **1 de 5** (los contenedores de silicona): el resto no tiene PASS o es un duplicado. Es el comportamiento buscado.
+  - 500 tests (121 gatekeeper · 61 connectors · 38 marketplaces · 46 intelligence · 60 agents · 43 jarvis · 88 ops · 24 integración Postgres/Redis ·
+    19 web), estrés de 672 variantes sin problemas y smoke E2E sin errores (incluye `/ganadores` y el departamento en el organigrama).
+
 ### Estado del sistema (2026-12-08)
 
-- **Software terminado** (fases 1-16): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
+- **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático y CEO delegado. 491 tests,
   barrido de estrés de 672 variantes sin problemas, smoke E2E de las 16 salas sin errores.
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
@@ -1125,6 +1159,12 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Aprobar un producto lo pasa a `APPROVED` (compras): por eso el tope diario y el PASS con margen. Una calibración aceptada se revierte con
     «Volver a la política del código» en `/aprendizaje`.
   - Umbrales en `DELEGATION_POLICY` (versionada); el CEO puede quitar la delegación en cualquier momento (Configuración o CLI).
+- **Top 5 y marcas (F17)**:
+  - **Informa, no decide**: no crea evaluaciones ni mueve etapas; aprobar sigue siendo del CEO delegado (o del CEO). Filtros, pesos y mapa de
+    sectores en `WINNERS_POLICY` (versionada); el informe guarda la versión de la política y la del Gatekeeper con que se calculó.
+  - Robustez y colchones salen de `evaluatePortfolio` (mismas reglas que el análisis masivo). Con datos de demostración casi nada pasa: no se
+    relajan los filtros para llenar la lista.
+  - El código `EVX-XXXX` de una marca es provisional; el nombre y su registro son de una persona.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)
