@@ -175,6 +175,7 @@ evolvix/
 │   │   ├── src/delegation.ts     #   F16: planDelegatedDecisions (CEO delegado: reglas de producto, política, oportunidad, resultado)
 │   │   ├── src/winners.ts        #   F17: dailyTopPicks (Analista Top 5) + brandArchitecture (Arquitecto de marcas), puros
 │   │   ├── src/heartbeat.ts      #   mejora 9: assessWorkerHealth (latido del worker), puro
+│   │   ├── src/competitors.ts    #   mejora 5: competitorSeries + competitorAlerts (vigilancia de competidores entre exports de Xray), puros
 │   │   ├── src/demand.ts         #   mejora 4: fitBsrCurve + demandSecondOpinion (segunda fuente de demanda), puros
 │   │   ├── src/spend.ts          #   mejora 8: spendStatus + spendConfig (topes diarios de Claude y scrapers), puros
 │   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
@@ -241,7 +242,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -364,6 +365,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - **F17** `WinnersReport` (uno por fecha local Europe/Madrid: Top 5 con evidencia y riesgos, productos excluidos por filtro, propuestas de
   marca, versiones de política; recalcular el mismo día lo sustituye)
 - **Mejora 9** `WorkerHeartbeat` (una fila `worker`: arranque, último latido, modo, versión, `downNotifiedAt` del aviso de caída)
+- **Mejora 5** `OpsJobKind.COMPETITOR_WATCH` (migración `competitor_watch`): el historial son los `DataImport` de Xray del nicho (también los
+  sustituidos); sus alertas `COMPETITOR_*` son de evento y llevan `data.importId` de los dos exports comparados
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -407,6 +410,7 @@ bash deploy/hostalia/captura.sh [FUENTE…]        # F12·E2: primera captura re
 pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
 pnpm ops:autopilot --delegate | --no-delegate  # F16: delegar las decisiones en el CEO delegado (por defecto) o volver a decidir tú
 pnpm ops:reviews [productId…]   # mejora 3: reseñas 1-3★ de los 5 competidores principales (Apify) → evaluación con M08
+pnpm ops:competitors [projectId…]   # mejora 5: compara los dos últimos Xray de cada nicho → alertas de competidores (nuevo, precio, reseñas, BSR)
 pnpm ops:demand           # mejora 4: BSR de SP-API con la curva del Xray del nicho frente a la demanda de Helium 10 (estimación, solo lectura)
 pnpm ops:spend            # mejora 8: uso LIVE de hoy de Claude y scrapers frente a los topes diarios (euros solo con precios)
 pnpm ops:heartbeat        # mejora 9: ¿late el worker? avisa por el webhook si cae o vuelve (cron del servidor cada 5 min); código 1 si está caído
@@ -919,13 +923,22 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     `estimated`) se compara con la demanda de Helium 10 de la evaluación: fuera de ×1,5 → «difiere» (la demanda se ha movido desde el export o el
     export no es representativo: volver a exportar Xray). Informa, no cambia evaluaciones. Tarjeta «Segunda fuente de demanda» en `/laboratorio`
     y `pnpm ops:demand`. En los datos de demostración, contenedores: BSR 4120 → ~631 uds/mes (R² 0,97, 11 filas) frente a 650 (−3 %). 530 tests.
+  - **5 · Vigilancia de competidores** (`@evolvix/ops` `competitorSeries` + `competitorAlerts`, puros, política `evolvix-competitors-2026.12`;
+    `@evolvix/db` `createCompetitorWatchRuntime`; `OpsJobKind.COMPETITOR_WATCH`, migración `competitor_watch`): cada export de Xray de un nicho
+    (también los sustituidos) es una foto fechada de la primera página. Al subir uno nuevo se compara el top 10 orgánico (por ingresos, sin
+    patrocinados) con el anterior y se crean alertas de **evento** para cada producto activo del nicho: **nuevo competidor** con ≥ 5 % de los
+    ingresos del top (WARNING desde el 10 %), **bajada de precio** ≥ 10 % (WARNING), **avalancha de reseñas** (+30 % y ≥ 100; INFO) y **salto de
+    BSR** (mejora ≥ 50 %; INFO). Clave por competidor × export × producto: repetir la comparación no duplica. Webhook en LIVE como el resto.
+    Tarjeta «Vigilancia de competidores» en `/laboratorio` (primer y último precio, BSR y reseñas; nuevos marcados), aviso en la casilla de
+    subida y `pnpm ops:competitors`. SANDBOX: `xray-silicone-containers-2.csv` (`scripts/build-xray-week2.py`: FoldEat −15 %, Lunora +230 reseñas,
+    Trailbox BSR 3980 → 1850 y el nuevo Plegaly) → 4 alertas. 536 tests.
 
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 530 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2, 3, 4, 8 y 9 de la lista de 10 hechas (530 tests).
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 536 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2, 3, 4, 5, 8 y 9 de la lista de 10 hechas (536 tests).
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
@@ -1235,6 +1248,9 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   medida independiente de las ventas: lo que aporta es el **BSR de hoy** frente al del export. Compara el producto (su listing o ASIN de
   referencia) con el vendedor típico del top 10: orienta el orden de magnitud. Solo en el marketplace del Xray (las curvas no se trasladan entre
   marketplaces ni categorías).
+- **Vigilancia de competidores (mejora 5)**: sin API de Helium 10, la serie temporal es la de los exports que sube el CEO (o el agente): la
+  frecuencia de la vigilancia es la de los exports. Informa, no decide: no crea evaluaciones ni mueve etapas. Solo compara el mismo nicho
+  (mismo marketplace del Xray); un competidor que sale del top 10 no genera alerta (puede ser ruido de la primera página).
 - **Control de gasto (mejora 8)**: mide lo que el sistema registra (tokens por ejecución, resultados por informe), no la factura del
   proveedor: los topes son un freno prudente, no contabilidad. Un turno ya empezado termina aunque cruce el tope; el freno actúa en el
   siguiente ciclo. Los procesos que lanza el CEO a mano (chat, Sala de Juntas) no se bloquean: el tope es del piloto automático.

@@ -69,6 +69,7 @@ export function UploadSlot({ projectId, report, label, description, owner, activ
         <div className="flex items-start gap-2 text-xs" role="status">
           <CheckCircle2 aria-hidden className="mt-0.5 size-4 shrink-0" style={{ color: "var(--good)" }} />
           Importado: {state.rowsOk} filas{state.rowsRejected ? `, ${state.rowsRejected} rechazadas` : ""}. Entregado a {owner.name}.
+          {state.competitorAlerts ? <> Vigilancia de competidores: {state.competitorAlerts} alerta(s) nueva(s) (ver <a className="underline" href="/alertas">Alertas</a>).</> : null}
         </div>
       ) : null}
       {error ? (

@@ -27,7 +27,7 @@ const MISSING: Record<string, string> = {
 
 export default async function LaboratorioPage({ searchParams }: { searchParams: Promise<{ n?: string; p?: string }> }) {
   const sp = await searchParams;
-  const { niches, selectedNiche, lab, products, selectedProduct, matrix, demand } = await labView(sp.n, sp.p);
+  const { niches, selectedNiche, lab, products, selectedProduct, matrix, demand, watch } = await labView(sp.n, sp.p);
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <header className="flex flex-col gap-1">
@@ -64,6 +64,7 @@ export default async function LaboratorioPage({ searchParams }: { searchParams: 
         </nav>
         {matrix && selectedProduct ? <Matrix matrix={matrix} name={selectedProduct.name} productId={selectedProduct.productId} /> : null}
         {demand ? <Demand demand={demand} /> : null}
+        {watch && watch.snapshots.length ? <CompetitorWatch watch={watch} /> : null}
       </section>
     </div>
   );
@@ -161,6 +162,44 @@ function Lab({ lab }: { lab: LabData }) {
         </Card>
       ) : null}
     </>
+  );
+}
+
+/** Mejora 5 · Top competitors across the niche's Xray uploads: first and last value of price, BSR and reviews. */
+function CompetitorWatch({ watch }: { watch: NonNullable<Awaited<ReturnType<typeof labView>>["watch"]> }) {
+  const delta = (a: number | null | undefined, b: number | null | undefined) => (a && b ? `${b >= a ? "+" : ""}${Math.round(((b - a) / a) * 100)} %` : "");
+  const top = watch.series.filter((x) => x.inTop);
+  return (
+    <Card data-testid="competitor-watch" data-snapshots={watch.snapshots.length}>
+      <CardHeader>
+        <CardTitle>Vigilancia de competidores</CardTitle>
+        <CardDescription>
+          Top {top.length} por ingresos en {watch.snapshots.length} export(s) de Xray
+          {watch.snapshots.length > 1 ? ` (del ${dateTime(watch.snapshots[0]!.at)} al ${dateTime(watch.snapshots.at(-1)!.at)})` : " · la comparación empieza con el siguiente export"}.
+          Cada export nuevo avisa de nuevos competidores, bajadas de precio, avalanchas de reseñas y saltos de BSR · {watch.policyVersion}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Table>
+          <thead><tr><Th>#</Th><Th>Competidor</Th><Th>Precio</Th><Th>BSR</Th><Th>Reseñas</Th><Th>Uds/mes</Th></tr></thead>
+          <tbody>
+            {top.map((c) => {
+              const first = c.points[0]; const last = c.points.at(-1);
+              return (
+                <tr key={c.asin} data-testid="competitor-row" data-new={c.points.length === 1 && watch.snapshots.length > 1 ? "1" : "0"}>
+                  <Td>{last?.rank ?? "—"}</Td>
+                  <Td><div className="font-medium">{c.brand ?? "—"}</div><div className="text-xs text-ink-2">{c.asin}{c.points.length === 1 && watch.snapshots.length > 1 ? " · nuevo" : ""}</div></Td>
+                  <Td>{last?.price != null ? last.price.toFixed(2) : "—"} <span className="text-xs text-ink-2">{delta(first?.price, last?.price)}</span></Td>
+                  <Td>{last?.bsr ?? "—"} <span className="text-xs text-ink-2">{delta(first?.bsr, last?.bsr)}</span></Td>
+                  <Td>{last?.reviews ?? "—"} <span className="text-xs text-ink-2">{delta(first?.reviews, last?.reviews)}</span></Td>
+                  <Td>{last?.monthlySales ?? "—"}</Td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      </CardContent>
+    </Card>
   );
 }
 

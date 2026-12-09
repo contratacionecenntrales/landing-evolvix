@@ -26,7 +26,7 @@ export const FEE_SOURCE_LABEL: Record<string, string> = {
   WALMART_RATE_CARD: "Tabla Walmart",
 };
 
-export const JOB_LABEL: Record<string, string> = { MARKETPLACE_SYNC: "Sincronización de marketplaces", DAILY_BRIEFING: "Briefing diario", MARKET_STUDY: "Estudio de mercado Amazon", PORTFOLIO_WATCH: "Vigilancia de cartera bajo estrés", LAUNCH_SALES: "Ventas de los lanzamientos" };
+export const JOB_LABEL: Record<string, string> = { MARKETPLACE_SYNC: "Sincronización de marketplaces", DAILY_BRIEFING: "Briefing diario", MARKET_STUDY: "Estudio de mercado Amazon", PORTFOLIO_WATCH: "Vigilancia de cartera bajo estrés", LAUNCH_SALES: "Ventas de los lanzamientos", COMPETITOR_WATCH: "Vigilancia de competidores" };
 
 export const STUDY_CLASS_LABEL: Record<string, string> = {
   VIABLE: "Viable",

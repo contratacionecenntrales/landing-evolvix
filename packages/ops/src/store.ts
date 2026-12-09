@@ -4,7 +4,7 @@ import type { FeeQuote, ListingRef, MarketObservation } from "@evolvix/marketpla
 import type { MarketStudyResult } from "./study.js";
 import type { AlertSeverity, DetectedAlert, OpenAlertRef } from "./alerts.js";
 
-export type OpsJobKind = "MARKETPLACE_SYNC" | "DAILY_BRIEFING" | "MARKET_STUDY" | "PORTFOLIO_WATCH" | "LAUNCH_SALES";
+export type OpsJobKind = "MARKETPLACE_SYNC" | "DAILY_BRIEFING" | "MARKET_STUDY" | "PORTFOLIO_WATCH" | "LAUNCH_SALES" | "COMPETITOR_WATCH";
 export type OpsRunStatus = "RUNNING" | "SUCCEEDED" | "PARTIAL" | "FAILED";
 
 export interface LatestEvaluation {

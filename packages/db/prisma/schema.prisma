@@ -154,6 +154,7 @@ enum OpsJobKind {
   MARKET_STUDY
   PORTFOLIO_WATCH
   LAUNCH_SALES
+  COMPETITOR_WATCH
 }
 
 enum OpsRunStatus {

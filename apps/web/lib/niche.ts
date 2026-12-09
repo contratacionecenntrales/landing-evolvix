@@ -2,7 +2,7 @@ import "server-only";
 import {
   AGENTS, buildSignals, Helium10ParseError, parseHelium10, REPORT_SPECS, type Helium10Report,
 } from "@evolvix/connectors";
-import { createRepos, reportOfSource } from "@evolvix/db";
+import { createCompetitorWatchRuntime, createRepos, reportOfSource } from "@evolvix/db";
 import { median } from "./stats";
 
 /** Upload slots, in display order. Each report is routed to its owner agent. */
@@ -15,7 +15,7 @@ export function getRepos() {
 }
 
 export type UploadOutcome =
-  | { ok: true; report: Helium10Report; rowsOk: number; rowsRejected: number; warnings: string[] }
+  | { ok: true; report: Helium10Report; rowsOk: number; rowsRejected: number; warnings: string[]; competitorAlerts?: number }
   | { ok: false; error: string };
 
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
@@ -32,7 +32,13 @@ export async function uploadReport(projectId: string, report: Helium10Report, fi
   try {
     const parsed = parseHelium10(content, { fileName: file.name, expected: report });
     const saved = await imports.saveParsed(projectId, parsed);
-    return { ok: true, report, rowsOk: saved.rowsOk, rowsRejected: saved.rowsRejected, warnings: parsed.warnings };
+    // Mejora 5 · a new Xray is a new snapshot of the first page: compare it with the previous one (competitor alerts)
+    let competitorAlerts: number | undefined;
+    if (report === "XRAY") {
+      try { competitorAlerts = (await createCompetitorWatchRuntime().run(projectId, "upload")).alertsCreated; }
+      catch (e) { console.error("competitor watch failed", e); } // the upload is stored either way
+    }
+    return { ok: true, report, rowsOk: saved.rowsOk, rowsRejected: saved.rowsRejected, warnings: parsed.warnings, ...(competitorAlerts !== undefined ? { competitorAlerts } : {}) };
   } catch (e) {
     if (e instanceof Helium10ParseError) {
       await imports.recordFailure(projectId, report, file.name, e.message);

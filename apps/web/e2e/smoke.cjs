@@ -436,6 +436,20 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.goto(BASE + "/sala-de-juntas");
   if (!(await page.getByText("Head of Platform & Results").count())) throw new Error("falta el departamento Plataforma y Resultados en el organigrama");
 
+  // Mejora 5 · competitor watch: a second Xray export of the e2e niche → series in the lab (new entrant marked) and event alerts
+  await page.goto(nicheUrl);
+  await page.setInputFiles("#file-XRAY", FIX + "xray-silicone-containers-2.csv");
+  await page.getByText(/Entregado a Agente/).first().waitFor({ timeout: 15000 });
+  const watchMsg = (await page.getByText(/Vigilancia de competidores: \d+/).count()) ? await page.getByText(/Vigilancia de competidores: \d+/).first().innerText() : "sin alertas nuevas";
+  const nicheId = nicheUrl.split("/nichos/")[1].split(/[?#]/)[0];
+  await page.goto(`${BASE}/laboratorio?n=${nicheId}`);
+  const snaps = await page.getAttribute('[data-testid="competitor-watch"]', "data-snapshots");
+  if (snaps !== "2") throw new Error(`competidores: ${snaps} exports en el laboratorio (esperaba 2)`);
+  const entrants = await page.locator('[data-testid="competitor-row"][data-new="1"]').count();
+  if (!entrants) throw new Error("competidores: no aparece el nuevo competidor");
+  console.log("competitors:", await page.getByTestId("competitor-row").count(), "rows ·", entrants, "new ·", watchMsg.replace(/\s+/g, " ").slice(0, 90));
+  await page.screenshot({ path: OUT + "31-competidores.png", fullPage: true });
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

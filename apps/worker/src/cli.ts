@@ -10,6 +10,7 @@
  * pnpm ops:preflight                — F12: can this server run for real (database, migrations, Redis, access, LLM) and the route to the first real niche. Exit 1 if something blocks.
  * pnpm ops:improve                  — F14: audit the system now (continuous improvement): prioritised backlog of what keeps failing or drifting. --json for the code agent.
  * pnpm ops:reviews [productId…]    — Mejora 3: competitors' 1–3★ reviews (Apify) → dataset → evaluation with M08 (default: up to 3 products without review data).
+ * pnpm ops:competitors [projectId…] — Mejora 5: compare the last two Xray exports of each niche → competitor alerts.
  * pnpm ops:demand                  — Mejora 4: SP-API BSR through the niche's Xray curve vs the Helium 10 demand (estimated, read-only).
  * pnpm ops:spend                   — Mejora 8: today's LIVE use of Claude and scrapers against the daily caps (euros only with prices).
  * pnpm ops:heartbeat               — Mejora 9: external check of the worker heartbeat (host cron every 5 min): deduplicated webhook notice when it goes down or recovers; exit 1 if down.
@@ -20,7 +21,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, type ReadinessRunOptions } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
@@ -230,6 +231,14 @@ try {
       for (const d of m.defects) console.log(`     ${d.theme}: ${Math.round(d.share * 100)} % de las reseñas negativas`);
       if (m.status !== "EVALUATED") process.exitCode = 1;
     }
+  } else if (cmd === "competitors") {
+    const cw = createCompetitorWatchRuntime({ db: rt.db });
+    const runs = productIds.length ? await Promise.all(productIds.map((id) => cw.run(id, "cli"))) : await cw.runAll("cli");
+    console.log(`Vigilancia de competidores · ${runs.length} nicho(s) con Xray · ${cw.policy.version}`);
+    for (const r of runs) {
+      const kinds = Object.entries(r.byKind).map(([k, n]) => `${k.replace("COMPETITOR_", "").toLowerCase()} ${n}`).join(", ");
+      console.log(`  ${r.alerts ? "🟠" : "✅"} ${r.niche}: ${r.snapshots} export(s), ${r.products} producto(s) activos, ${r.alertsCreated} alerta(s) nueva(s)${kinds ? ` (${kinds})` : ""}${r.note ? ` · ${r.note}` : ""}`);
+    }
   } else if (cmd === "demand") {
     const all = await createDemandRuntime({ db: rt.db }).overview();
     const icon = { CONSISTENT: "✅", DIVERGENT: "🟠", NO_BSR: "·", NO_CURVE: "·", NO_HELIUM10: "·" } as const;
@@ -277,7 +286,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|demand|winners|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|winners|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

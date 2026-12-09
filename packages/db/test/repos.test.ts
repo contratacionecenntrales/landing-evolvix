@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createDemandRuntime, createRepos, createReviewMiningRuntime, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, startOfLocalDay } from "../src/index.js";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createDemandRuntime, createRepos, createReviewMiningRuntime, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createCompetitorWatchRuntime, startOfLocalDay } from "../src/index.js";
 import { AUTOPILOT_POLICY, DELEGATION_POLICY, OPS_POLICY, WINNERS_POLICY, type TopPicksReport } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -761,6 +761,38 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect(tight.blocked.llm).toBe(true);
     } finally {
       await db!.agentRun.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
+
+  it("Mejora 5 · vigilancia de competidores: dos exports de Xray del nicho → alertas de evento por producto activo, sin duplicar", async () => {
+    const at = new Date("2030-11-01T08:00:00.000Z");
+    const niche = await repos.projects.create({ name: "Vigilancia de competidores (test)", marketplace: "AMAZON_US" });
+    const rt = createCompetitorWatchRuntime({ db: db!, env: {}, clock: () => at });
+    let productId = "";
+    try {
+      const result = evaluateCandidate(SILICONE_CONTAINERS, { evaluatedAt: at });
+      productId = (await repos.evaluations.save({ input: { ...SILICONE_CONTAINERS, id: "competitor-watch-test" }, result, projectId: niche.id, triggeredBy: "test" })).productId;
+      await repos.imports.saveParsed(niche.id, parseHelium10(readSandboxFixture("xray-silicone-containers.csv"), { fileName: "xray-1.csv", expected: "XRAY" }));
+      const first = await rt.run(niche.id, "test");
+      expect(first).toMatchObject({ snapshots: 1, alerts: 0 });
+      expect(first.note).toMatch(/Primer Xray/);
+      await repos.imports.saveParsed(niche.id, parseHelium10(readSandboxFixture("xray-silicone-containers-2.csv"), { fileName: "xray-2.csv", expected: "XRAY" }));
+      const second = await rt.run(niche.id, "test");
+      expect(second).toMatchObject({ snapshots: 2, products: 1, alertsCreated: second.alerts });
+      const alerts = await db!.alert.findMany({ where: { productId, kind: { startsWith: "COMPETITOR_" } } });
+      const kinds = alerts.map((a) => `${a.kind}:${(a.data as { asin: string }).asin}`).sort();
+      expect(kinds).toEqual(["COMPETITOR_BSR_JUMP:B0D2PQ7Z8A", "COMPETITOR_NEW_ENTRANT:B0F1N3W7QA", "COMPETITOR_PRICE_DROP:B0B1R8TQ2N", "COMPETITOR_REVIEW_SURGE:B0CJ4H9W2R"]);
+      // same pair of exports again → the same keys, nothing new
+      expect((await rt.run(niche.id, "test")).alertsCreated).toBe(0);
+      const view = await rt.series(niche.id);
+      expect(view.snapshots).toHaveLength(2);
+      expect(view.series.find((x) => x.asin === "B0F1N3W7QA")).toMatchObject({ inTop: true });
+      expect(view.series.find((x) => x.asin === "B0F1N3W7QA")!.points).toHaveLength(1);
+    } finally {
+      if (productId) {
+        await db!.alert.deleteMany({ where: { productId, kind: { startsWith: "COMPETITOR_" } } });
+        await db!.product.update({ where: { id: productId }, data: { stage: "ARCHIVED" } });
+      }
     }
   });
 

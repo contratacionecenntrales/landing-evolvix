@@ -2,7 +2,7 @@ import "server-only";
 import { activePolicy } from "./learning";
 import { keywordInsightsFromRows } from "@evolvix/agents";
 import { buildMarketMatrix } from "@evolvix/ops";
-import { createDemandRuntime } from "@evolvix/db";
+import { createCompetitorWatchRuntime, createDemandRuntime } from "@evolvix/db";
 import { getNicheView, getRepos } from "@/lib/niche";
 import { getOps } from "@/lib/ops";
 
@@ -81,5 +81,7 @@ export async function labView(nicheId: string | undefined, productId: string | u
   }
   // Mejora 4 · second demand source: the niche's Xray curve over today's SP-API BSR, next to Helium 10
   const demand = selectedProduct ? await createDemandRuntime().forProduct(selectedProduct.productId) : null;
-  return { niches, selectedNiche, lab, products, selectedProduct, matrix, demand };
+  // Mejora 5 · the niche's top competitors across its Xray uploads (price, BSR, reviews)
+  const watch = selectedNiche ? await createCompetitorWatchRuntime().series(selectedNiche.id) : null;
+  return { niches, selectedNiche, lab, products, selectedProduct, matrix, demand, watch };
 }

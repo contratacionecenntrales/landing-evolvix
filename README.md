@@ -307,6 +307,16 @@ Helium 10 da la demanda del nicho en el momento en que se exportó el Xray. Para
   es representativo.
 - Dónde verlo: tarjeta «Segunda fuente de demanda» en el Laboratorio, y `pnpm ops:demand`.
 
+## Vigilancia de competidores
+
+Cada export de Xray que se sube a un nicho queda como una foto fechada de la primera página de Amazon. Al subir el siguiente:
+
+- Se compara el top 10 orgánico con el anterior.
+- Se avisa en «Alertas» de cada producto activo del nicho cuando: entra un competidor nuevo con ≥ 5 % de los ingresos del top, alguien baja el
+  precio ≥ 10 %, otro gana muchas reseñas de golpe (+30 % y al menos 100) o su BSR mejora a la mitad o menos.
+- Dónde verlo: aviso en la casilla de subida, tarjeta «Vigilancia de competidores» en el Laboratorio y `pnpm ops:competitors`.
+- Cuanto más a menudo se exporte el Xray (por ejemplo, cada semana), antes se detectan los movimientos.
+
 ## Control de gasto (topes diarios)
 
 Con un ciclo cada 30 minutos, el uso de Claude y de los scrapers crece solo. Cada día (hora de Madrid) el sistema suma lo gastado en LIVE
