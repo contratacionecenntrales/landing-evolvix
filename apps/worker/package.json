@@ -22,6 +22,7 @@
     "heartbeat": "tsx src/cli.ts heartbeat",
     "spend": "tsx src/cli.ts spend",
     "reviews": "tsx src/cli.ts reviews",
+    "demand": "tsx src/cli.ts demand",
     "autopilot": "tsx src/cli.ts autopilot"
   },
   "dependencies": {

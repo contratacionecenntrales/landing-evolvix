@@ -27,7 +27,7 @@ const MISSING: Record<string, string> = {
 
 export default async function LaboratorioPage({ searchParams }: { searchParams: Promise<{ n?: string; p?: string }> }) {
   const sp = await searchParams;
-  const { niches, selectedNiche, lab, products, selectedProduct, matrix } = await labView(sp.n, sp.p);
+  const { niches, selectedNiche, lab, products, selectedProduct, matrix, demand } = await labView(sp.n, sp.p);
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <header className="flex flex-col gap-1">
@@ -63,6 +63,7 @@ export default async function LaboratorioPage({ searchParams }: { searchParams: 
           ))}
         </nav>
         {matrix && selectedProduct ? <Matrix matrix={matrix} name={selectedProduct.name} productId={selectedProduct.productId} /> : null}
+        {demand ? <Demand demand={demand} /> : null}
       </section>
     </div>
   );
@@ -160,6 +161,39 @@ function Lab({ lab }: { lab: LabData }) {
         </Card>
       ) : null}
     </>
+  );
+}
+
+const DEMAND: Record<string, { text: string; tone: string }> = {
+  CONSISTENT: { text: "Coincide con Helium 10", tone: "border-good text-good-text" },
+  DIVERGENT: { text: "Difiere de Helium 10", tone: "border-warning" },
+  NO_BSR: { text: "Sin BSR reciente", tone: "text-ink-2" },
+  NO_CURVE: { text: "Xray insuficiente", tone: "text-ink-2" },
+  NO_HELIUM10: { text: "Sin Helium 10", tone: "text-ink-2" },
+};
+
+/** Mejora 4 · Second demand source: SP-API BSR through the niche's own Xray curve (estimated) vs Helium 10. */
+function Demand({ demand: d }: { demand: NonNullable<Awaited<ReturnType<typeof labView>>["demand"]> }) {
+  const s = DEMAND[d.status] ?? { text: d.status, tone: "" };
+  return (
+    <Card data-testid="demand-check" data-status={d.status}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">Segunda fuente de demanda <Badge className={s.tone}>{s.text}</Badge></CardTitle>
+        <CardDescription>
+          BSR de SP-API (sincronización cada 6 h) convertido en unidades con la curva del propio Xray del nicho. Es una estimación: informa, no
+          cambia la evaluación · {d.policyVersion}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2 text-sm">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div><div className="text-xs text-ink-2">Helium 10 (top 10)</div><div className="text-lg font-semibold">{d.helium10Units ?? "—"} uds/mes</div></div>
+          <div><div className="text-xs text-ink-2">BSR {d.marketplace ? MARKETPLACE_LABEL[d.marketplace as keyof typeof MARKETPLACE_LABEL] ?? d.marketplace : ""}</div><div className="text-lg font-semibold">{d.bsr ?? "—"}</div></div>
+          <div><div className="text-xs text-ink-2">Estimado por BSR</div><div className="text-lg font-semibold" data-testid="demand-estimate">{d.estimatedUnits !== null ? `~${d.estimatedUnits} uds/mes` : "—"}</div></div>
+          <div><div className="text-xs text-ink-2">Curva del Xray</div><div className="text-lg font-semibold">{d.curve ? `R² ${d.curve.r2.toFixed(2)} · ${d.curve.points} filas` : "—"}</div></div>
+        </div>
+        <p className="text-ink-2" data-testid="demand-detail">{d.detail}</p>
+      </CardContent>
+    </Card>
   );
 }
 

@@ -297,6 +297,16 @@ La métrica 8 (diferenciación) necesita las reseñas de 1 a 3 estrellas de la c
 - A mano: `pnpm ops:reviews [productId…]`.
 - Las reseñas quedan guardadas en el producto, y los agentes y Jarvis las usan.
 
+## Segunda fuente de demanda
+
+Helium 10 da la demanda del nicho en el momento en que se exportó el Xray. Para comprobarla:
+
+- La sincronización lee el BSR real de SP-API cada 6 horas.
+- El sistema ajusta una curva BSR → unidades con las filas del propio Xray del nicho y la aplica al BSR de hoy. El resultado es una estimación.
+- Si la estimación difiere más de ×1,5 de la cifra de Helium 10, conviene volver a exportar el Xray: la demanda se ha movido o el export no
+  es representativo.
+- Dónde verlo: tarjeta «Segunda fuente de demanda» en el Laboratorio, y `pnpm ops:demand`.
+
 ## Control de gasto (topes diarios)
 
 Con un ciclo cada 30 minutos, el uso de Claude y de los scrapers crece solo. Cada día (hora de Madrid) el sistema suma lo gastado en LIVE

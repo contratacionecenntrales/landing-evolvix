@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createReviewMiningRuntime, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, startOfLocalDay } from "../src/index.js";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createDemandRuntime, createRepos, createReviewMiningRuntime, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, startOfLocalDay } from "../src/index.js";
 import { AUTOPILOT_POLICY, DELEGATION_POLICY, OPS_POLICY, WINNERS_POLICY, type TopPicksReport } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -761,6 +761,30 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect(tight.blocked.llm).toBe(true);
     } finally {
       await db!.agentRun.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
+
+  it("Mejora 4 · segunda fuente de demanda: curva del Xray del nicho + BSR de SP-API frente a Helium 10", async () => {
+    const at = new Date("2030-10-01T08:00:00.000Z");
+    const result = evaluateCandidate(SILICONE_CONTAINERS, { evaluatedAt: at });
+    const saved = await repos.evaluations.save({ input: SILICONE_CONTAINERS, result, projectId, triggeredBy: "test" });
+    const rt = createDemandRuntime({ db: db!, clock: () => at });
+    try {
+      // the niche's Xray is there (11 rows) but the listing has no SP-API BSR yet
+      expect(await rt.forProduct(saved.productId)).toMatchObject({ status: "NO_BSR", marketplace: "AMAZON_US", estimated: true });
+      const listing = await db!.marketListing.findFirstOrThrow({ where: { productId: saved.productId, marketplace: "AMAZON_US" } });
+      await db!.marketSnapshot.create({ data: { listingId: listing.id, observedAt: new Date("2030-10-01T02:00:00.000Z"), source: "AMAZON_SPAPI", bsr: 4120 } });
+      const d = (await rt.forProduct(saved.productId))!;
+      expect(d).toMatchObject({ status: "CONSISTENT", bsr: 4120, helium10Units: SILICONE_CONTAINERS.signals.monthlyUnits, extrapolated: false });
+      expect(d.curve).toMatchObject({ points: 11 });
+      expect(d.curve!.r2).toBeGreaterThan(0.9);
+      expect(d.estimatedUnits).toBeGreaterThan(500);
+      expect(d.estimatedUnits).toBeLessThan(800);
+      // far down the ranking: the estimate falls well below Helium 10 → divergent
+      await db!.marketSnapshot.create({ data: { listingId: listing.id, observedAt: new Date("2030-10-01T07:00:00.000Z"), source: "AMAZON_SPAPI", bsr: 60000 } });
+      expect((await rt.forProduct(saved.productId))!.status).toBe("DIVERGENT");
+    } finally {
+      await db!.product.update({ where: { id: saved.productId }, data: { stage: "ARCHIVED" } });
     }
   });
 

@@ -175,6 +175,7 @@ evolvix/
 │   │   ├── src/delegation.ts     #   F16: planDelegatedDecisions (CEO delegado: reglas de producto, política, oportunidad, resultado)
 │   │   ├── src/winners.ts        #   F17: dailyTopPicks (Analista Top 5) + brandArchitecture (Arquitecto de marcas), puros
 │   │   ├── src/heartbeat.ts      #   mejora 9: assessWorkerHealth (latido del worker), puro
+│   │   ├── src/demand.ts         #   mejora 4: fitBsrCurve + demandSecondOpinion (segunda fuente de demanda), puros
 │   │   ├── src/spend.ts          #   mejora 8: spendStatus + spendConfig (topes diarios de Claude y scrapers), puros
 │   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
@@ -406,6 +407,7 @@ bash deploy/hostalia/captura.sh [FUENTE…]        # F12·E2: primera captura re
 pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
 pnpm ops:autopilot --delegate | --no-delegate  # F16: delegar las decisiones en el CEO delegado (por defecto) o volver a decidir tú
 pnpm ops:reviews [productId…]   # mejora 3: reseñas 1-3★ de los 5 competidores principales (Apify) → evaluación con M08
+pnpm ops:demand           # mejora 4: BSR de SP-API con la curva del Xray del nicho frente a la demanda de Helium 10 (estimación, solo lectura)
 pnpm ops:spend            # mejora 8: uso LIVE de hoy de Claude y scrapers frente a los topes diarios (euros solo con precios)
 pnpm ops:heartbeat        # mejora 9: ¿late el worker? avisa por el webhook si cae o vuelve (cron del servidor cada 5 min); código 1 si está caído
 pnpm ops:winners [--json]  # F17: Top 5 de hoy (como mucho 5 que superan todos los filtros) y marcas por sector
@@ -910,13 +912,20 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     (`triggeredBy: reviews:<origen>`, sin mover la etapa). Un ASIN que falla se omite con su motivo; con menos de 20 reseñas no se evalúa nada.
     Un producto por ciclo, no se reintenta en 7 días, frenado por el tope de scrapers (mejora 8). SANDBOX: `fixtures/reviews.json`
     (`scripts/build-review-fixtures.py`: top 5 del Xray de cada nicho SANDBOX, textos fijos). `pnpm ops:reviews [productId…]`. 524 tests.
+  - **4 · Segunda fuente de demanda junto a Helium 10** (`@evolvix/ops` `fitBsrCurve` + `demandSecondOpinion`, puros, política
+    `evolvix-demand-2026.12`; `@evolvix/db` `createDemandRuntime`, sin migración): la curva BSR → unidades/mes se **ajusta con las filas del
+    propio Xray del nicho** (mínimos cuadrados log-log, ≥ 5 filas, R² ≥ 0,5 y unidades que bajan con el puesto; ningún coeficiente inventado) y
+    se aplica al **BSR de SP-API** que la sincronización guarda cada 6 h (mismo marketplace que el Xray, ≤ 3 días). La estimación (siempre
+    `estimated`) se compara con la demanda de Helium 10 de la evaluación: fuera de ×1,5 → «difiere» (la demanda se ha movido desde el export o el
+    export no es representativo: volver a exportar Xray). Informa, no cambia evaluaciones. Tarjeta «Segunda fuente de demanda» en `/laboratorio`
+    y `pnpm ops:demand`. En los datos de demostración, contenedores: BSR 4120 → ~631 uds/mes (R² 0,97, 11 filas) frente a 650 (−3 %). 530 tests.
 
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 524 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2, 3, 8 y 9 de la lista de 10 hechas (524 tests).
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 530 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2, 3, 4, 8 y 9 de la lista de 10 hechas (530 tests).
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
@@ -1222,6 +1231,10 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   agente. La clasificación es léxica (temas de `AGENT_POLICY.reviews`, pensados para cocina/hogar): en otras categorías muchas reseñas quedan
   sin clasificar y M08 puntúa con lo que encuentra. **Verificar con el primer actor real** los nombres de campos (alias en `reviews.ts` y en el
   contrato) y su input (`APIFY_AMAZON_REVIEWS_INPUT`).
+- **Segunda fuente de demanda (mejora 4)**: la curva sale del Xray (Helium 10 estima las ventas a partir del BSR), así que no es una
+  medida independiente de las ventas: lo que aporta es el **BSR de hoy** frente al del export. Compara el producto (su listing o ASIN de
+  referencia) con el vendedor típico del top 10: orienta el orden de magnitud. Solo en el marketplace del Xray (las curvas no se trasladan entre
+  marketplaces ni categorías).
 - **Control de gasto (mejora 8)**: mide lo que el sistema registra (tokens por ejecución, resultados por informe), no la factura del
   proveedor: los topes son un freno prudente, no contabilidad. Un turno ya empezado termina aunque cruce el tope; el freno actúa en el
   siguiente ciclo. Los procesos que lanza el CEO a mano (chat, Sala de Juntas) no se bloquean: el tope es del piloto automático.

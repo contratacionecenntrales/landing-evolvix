@@ -49,3 +49,4 @@ export * from "./winners-runtime.js";
 export { createHeartbeatRuntime, type HeartbeatRuntime } from "./heartbeat-runtime.js";
 export { createSpendRuntime, startOfLocalDay, type SpendRuntime } from "./spend-runtime.js";
 export { createReviewMiningRuntime, competitorAsins, reviewCountry, type ReviewMiningResult, type ReviewMiningRuntime } from "./reviews-runtime.js";
+export { createDemandRuntime, type DemandRuntime, type ProductDemand } from "./demand-runtime.js";

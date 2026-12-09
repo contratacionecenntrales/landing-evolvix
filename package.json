@@ -39,6 +39,7 @@
     "ops:heartbeat": "pnpm --filter @evolvix/worker heartbeat",
     "ops:spend": "pnpm --filter @evolvix/worker spend",
     "ops:reviews": "pnpm --filter @evolvix/worker reviews",
+    "ops:demand": "pnpm --filter @evolvix/worker demand",
     "ops:autopilot": "pnpm --filter @evolvix/worker autopilot"
   }
 }

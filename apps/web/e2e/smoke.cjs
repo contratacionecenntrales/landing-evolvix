@@ -260,6 +260,10 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.goto(BASE + "/laboratorio");
   console.log("lab: active H10 reports", await page.locator('[data-testid="h10-slot"][data-active="1"]').count(), "| keywords", await page.getByTestId("h10-keyword").count(),
     "| matrix", (await page.getByTestId("matrix-row").evaluateAll((rs) => rs.map((r) => `${r.dataset.marketplace}:${r.dataset.status}`))).join(" "));
+  // Mejora 4: second demand source (SP-API BSR through the niche's Xray curve) for the default product
+  const demandStatus = await page.getAttribute('[data-testid="demand-check"]', "data-status");
+  if (!demandStatus) throw new Error("demand: no card in the lab");
+  console.log("demand:", demandStatus, "|", await page.getByTestId("demand-detail").innerText());
   await page.screenshot({ path: OUT + "20-laboratorio.png", fullPage: true });
 
   // Phase 7: bulk analysis by rounds (SANDBOX batch → funnel → stress → ranking → new round → promote a finalist)

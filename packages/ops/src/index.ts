@@ -20,3 +20,4 @@ export * from "./delegation.js";
 export * from "./winners.js";
 export * from "./heartbeat.js";
 export * from "./spend.js";
+export * from "./demand.js";

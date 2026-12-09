@@ -2,6 +2,7 @@ import "server-only";
 import { activePolicy } from "./learning";
 import { keywordInsightsFromRows } from "@evolvix/agents";
 import { buildMarketMatrix } from "@evolvix/ops";
+import { createDemandRuntime } from "@evolvix/db";
 import { getNicheView, getRepos } from "@/lib/niche";
 import { getOps } from "@/lib/ops";
 
@@ -78,5 +79,7 @@ export async function labView(nicheId: string | undefined, productId: string | u
       gatekeeper: await activePolicy(),
     });
   }
-  return { niches, selectedNiche, lab, products, selectedProduct, matrix };
+  // Mejora 4 · second demand source: the niche's Xray curve over today's SP-API BSR, next to Helium 10
+  const demand = selectedProduct ? await createDemandRuntime().forProduct(selectedProduct.productId) : null;
+  return { niches, selectedNiche, lab, products, selectedProduct, matrix, demand };
 }
