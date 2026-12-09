@@ -10,7 +10,7 @@ import { dateTime, int, MARKETPLACE_LABEL, pct } from "@/lib/format";
 import { getLearning } from "@/lib/learning";
 import { CalibrateButton, ConfirmReadingForm, DecisionForm, ImportLaunchesForm, ReadSalesButton, RecordLaunchForm, RevertButton, SandboxLaunchesButton, TrackLaunchForm, UntrackButton } from "./forms";
 import { MARKETPLACE_PROFILES } from "@evolvix/gatekeeper";
-import { OPS_POLICY, type ReadingAdvertising } from "@evolvix/ops";
+import { OPS_POLICY, type InventoryPlan, type ReadingAdvertising } from "@evolvix/ops";
 
 export const dynamic = "force-dynamic";
 
@@ -120,7 +120,7 @@ export default async function LearningPage() {
           {tracks.length > 0 && (
             <div className="overflow-x-auto">
               <Table>
-                <thead><tr><Th>Lanzamiento</Th><Th>Lectura</Th><Th className="text-right">Días</Th><Th className="text-right">Unidades</Th><Th className="text-right">Precio medio</Th><Th className="text-right">Margen real</Th><Th className="text-right">ROI</Th><Th>Publicidad</Th><Th>Estado</Th></tr></thead>
+                <thead><tr><Th>Lanzamiento</Th><Th>Lectura</Th><Th className="text-right">Días</Th><Th className="text-right">Unidades</Th><Th className="text-right">Precio medio</Th><Th className="text-right">Margen real</Th><Th className="text-right">ROI</Th><Th>Publicidad</Th><Th>Stock</Th><Th>Estado</Th></tr></thead>
                 <tbody>{tracks.map((t) => {
                   const rd = t.latest?.reading ?? null;
                   const status = !t.active ? "Sin seguimiento" : !rd ? "Sin leer" : t.latest!.confirmedAt ? "Registrado" : rd.status === "READY" ? "Falta tu TACoS" : rd.status === "INCOMPLETE" ? "Incompleta" : "Lectura fallida";
@@ -138,6 +138,7 @@ export default async function LearningPage() {
                       <Td className="text-right tabular-nums">{rd?.economics ? pct(rd.economics.netMargin) : "—"}</Td>
                       <Td className="text-right tabular-nums">{rd?.economics ? pct(rd.economics.roi, 0) : "—"}</Td>
                       <Td className="min-w-40 text-xs" data-testid="ads-figures" data-status={rd?.advertising?.status ?? "NONE"}><AdsCell ads={rd?.advertising ?? null} currency={rd?.currency ?? ""} /></Td>
+                      <Td className="min-w-48 text-xs" data-testid="stock-cell" data-status={rd?.inventory?.status ?? "NONE"}><StockCell plan={rd?.inventory ?? null} /></Td>
                       <Td className="min-w-72">
                         <Badge className={status === "Falta tu TACoS" ? "border-warning" : status === "Lectura fallida" ? "border-critical text-critical" : ""}>{status}</Badge>
                         {rd && rd.problems.length > 0 && <ul className="mt-1 list-disc pl-4 text-xs text-critical">{rd.problems.map((x) => <li key={x}>{x}</li>)}</ul>}
@@ -349,6 +350,27 @@ export default async function LearningPage() {
             )) : <p className="text-ink-2">Siempre la del código ({o.active.policy.version}).</p>}</CardContent></Card>
         </div>
       )}
+    </div>
+  );
+}
+
+const STOCK_LABEL: Record<string, string> = {
+  OK: "Cubierto", REORDER_SOON: "Reponer pronto", REORDER_NOW: "Reponer ya", STOCKOUT_RISK: "Riesgo de rotura", OVERSTOCK: "Exceso de stock",
+  NO_STOCK_DATA: "Sin lectura de stock", NO_SALES: "Sin ventas", NO_LEAD_TIME: "Sin lead time",
+};
+
+/** Mejora 6 · stock cover, reorder point and the suggested order (paying stays with the CEO). */
+function StockCell({ plan }: { plan: InventoryPlan | null }) {
+  if (!plan) return <span className="text-ink-2">—</span>;
+  const tone = plan.status === "STOCKOUT_RISK" ? "border-critical text-critical" : plan.status === "REORDER_NOW" ? "border-warning" : "";
+  const o = plan.suggestedOrder;
+  return (
+    <div className="flex flex-col gap-1">
+      <Badge className={tone}>{STOCK_LABEL[plan.status] ?? plan.status}</Badge>
+      {plan.stock && <div className="tabular-nums">{plan.stock.available} uds{plan.stock.inbound ? ` (${plan.stock.inbound} en camino)` : ""}{plan.coverageDays !== null ? ` · ${Math.floor(plan.coverageDays)} días` : ""}</div>}
+      {plan.reorderPoint !== null && <div className="text-ink-2">Punto de pedido {plan.reorderPoint} uds · reposición {plan.leadTimeDays} d</div>}
+      {o && <div data-testid="stock-order">Pedido sugerido: {o.units} uds{o.cashTotal !== null ? ` · ~${Math.round(o.cashTotal)} ${o.currency}` : ""} · depósito {Math.round(o.depositAtOrder)} {o.currency} <span className="text-ink-2">(estimado; el pago es tuyo)</span></div>}
+      {!plan.stock && <div className="text-ink-2">{plan.detail}</div>}
     </div>
   );
 }

@@ -10,6 +10,8 @@ export type AlertKind =
   | "FINALIST_LOST" | "NEW_FINALIST" | "CUSHION_ERODED" | "SCENARIO_BROKEN" | "CUSHION_THIN"
   // F11: weekly sales of launched products (sales.ts)
   | "SALES_READ_FAILED"
+  | "STOCKOUT_RISK"
+  | "REORDER_NOW"
   // Mejora 5: competitor watch between Xray exports (competitors.ts)
   | "COMPETITOR_NEW_ENTRANT" | "COMPETITOR_PRICE_DROP" | "COMPETITOR_REVIEW_SURGE" | "COMPETITOR_BSR_JUMP";
 

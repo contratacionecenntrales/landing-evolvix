@@ -2,6 +2,7 @@ import {
   CALIBRATION_POLICY, computeUnitEconomics, launchOutcomeSchema, MARKETPLACE_PROFILES,
   type CalibrationPolicy, type CandidateInput, type LaunchOutcome, type MarketplaceId,
 } from "@evolvix/gatekeeper";
+import type { InventoryPlan } from "./inventory.js";
 import { applyFeeQuotes, type LaunchAdvertising, type LaunchSales, type SyncStepError } from "@evolvix/marketplaces";
 
 /**
@@ -63,6 +64,8 @@ export interface LaunchReading {
   grossRevenue: number | null;
   currency: string;
   avgSellingPrice: number | null;
+  /** Mejora 6 · stock cover, reorder point and suggested order (set by the sales job; null where nothing was planned). */
+  inventory?: InventoryPlan | null;
   economics: {
     netRevenue: number; netProfit: number; netMargin: number; roi: number; landedCost: number;
     referralRate: number; fulfillmentFee: number; affiliateCost: number; complete: boolean; assumptions: string[];

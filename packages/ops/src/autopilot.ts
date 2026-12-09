@@ -203,7 +203,7 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
 
 // ─────────────────────────────── CEO inbox ───────────────────────────────
 
-export type InboxKind = "APPROVE_PRODUCT" | "VALIDATE_OPPORTUNITY" | "ORDER_INVENTORY" | "POLICY_CHANGE" | "CONFIRM_RESULT" | "PROVIDE_DATA";
+export type InboxKind = "APPROVE_PRODUCT" | "VALIDATE_OPPORTUNITY" | "ORDER_INVENTORY" | "POLICY_CHANGE" | "CONFIRM_RESULT" | "PROVIDE_DATA" | "REORDER";
 
 export interface InboxItem {
   key: string;
@@ -232,9 +232,11 @@ export interface InboxFacts {
    * validation cannot run without it, and only a person with the Helium 10 account can download it.
    */
   nichesAwaitingData?: Array<{ projectId: string; name: string; at: string }>;
+  /** Mejora 6 · launches whose latest sales reading says the stock reaches the reorder point (or runs out before a new lot). */
+  reorders?: Array<{ trackingId: string; productId: string; product: string; marketplace: string; status: "REORDER_NOW" | "STOCKOUT_RISK"; units: number | null; cashTotal: number | null; depositAtOrder: number | null; currency: string; detail: string; at: string }>;
 }
 
-const KIND_RANK: Record<InboxKind, number> = { APPROVE_PRODUCT: 90, ORDER_INVENTORY: 80, POLICY_CHANGE: 70, VALIDATE_OPPORTUNITY: 60, PROVIDE_DATA: 55, CONFIRM_RESULT: 50 };
+const KIND_RANK: Record<InboxKind, number> = { APPROVE_PRODUCT: 90, REORDER: 85, ORDER_INVENTORY: 80, POLICY_CHANGE: 70, VALIDATE_OPPORTUNITY: 60, PROVIDE_DATA: 55, CONFIRM_RESULT: 50 };
 const PROPOSAL_LABEL = { APPROVE: "aprobar", REJECT: "descartar", HOLD: "pedir más datos" } as const;
 
 /** Everything waiting for the CEO because it costs money or cannot be undone. Pure; ordered by priority then key. */
@@ -292,6 +294,16 @@ export function ceoInbox(f: InboxFacts): InboxItem[] {
       detail: "El nicho está abierto para la validación de 12 puntos; sin el Xray del top 10 de Amazon el Gatekeeper no puede evaluar. Después, flete y aranceles en el formulario.",
       why: "Solo se descarga con tu cuenta de Helium 10 (no tiene API pública): no se inventa.",
       href: `/nichos/${n.projectId}`, priority: KIND_RANK.PROVIDE_DATA,
+    });
+  }
+  for (const r of f.reorders ?? []) {
+    const money = r.units !== null ? ` Pedido sugerido: ${r.units} uds${r.cashTotal !== null ? `, ~${Math.round(r.cashTotal)} ${r.currency} aterrizado` : ""}${r.depositAtOrder !== null ? ` (depósito al proveedor ${Math.round(r.depositAtOrder)} ${r.currency})` : ""}.` : "";
+    out.push({
+      key: `reorder:${r.trackingId}`, kind: "REORDER", since: r.at,
+      title: `${r.product} (${r.marketplace}): ${r.status === "STOCKOUT_RISK" ? "pagar la reposición ya, riesgo de rotura de stock" : "pagar la reposición"}`,
+      detail: `${r.detail}${money}`,
+      why: "Pagar al proveedor es dinero: el sistema calcula cuánto y cuándo, el pago es tuyo.",
+      href: "/aprendizaje", priority: KIND_RANK.REORDER + (r.status === "STOCKOUT_RISK" ? 4 : 0),
     });
   }
   return out.sort((a, b) => b.priority - a.priority || a.key.localeCompare(b.key));

@@ -175,6 +175,7 @@ evolvix/
 │   │   ├── src/delegation.ts     #   F16: planDelegatedDecisions (CEO delegado: reglas de producto, política, oportunidad, resultado)
 │   │   ├── src/winners.ts        #   F17: dailyTopPicks (Analista Top 5) + brandArchitecture (Arquitecto de marcas), puros
 │   │   ├── src/heartbeat.ts      #   mejora 9: assessWorkerHealth (latido del worker), puro
+│   │   ├── src/inventory.ts      #   mejora 6: planInventory + inventoryAlerts (cobertura, punto de pedido, pedido sugerido y caja), puros
 │   │   ├── src/competitors.ts    #   mejora 5: competitorSeries + competitorAlerts (vigilancia de competidores entre exports de Xray), puros
 │   │   ├── src/demand.ts         #   mejora 4: fitBsrCurve + demandSecondOpinion (segunda fuente de demanda), puros
 │   │   ├── src/spend.ts          #   mejora 8: spendStatus + spendConfig (topes diarios de Claude y scrapers), puros
@@ -395,7 +396,7 @@ pnpm ops:swarm ["orden"] [--queue]   # misión del enjambre sobre Postgres (en l
 pnpm ops:portfolio [lote.csv | --pipeline | --round=<id>] [--queue]   # análisis masivo (sin archivo: el lote SANDBOX)
 pnpm ops:watch [--queue]   # vigilancia de la cartera bajo estrés ahora (ronda del pipeline frente a la anterior → alertas)
 pnpm ops:calibrate [resultados.csv | --sandbox]   # registra resultados (opcional) y calibra: propone, no aplica
-pnpm ops:sales [--queue]   # lee ahora las ventas de los lanzamientos en seguimiento (borradores para tu TACoS; recalibra si cambian los resultados)
+pnpm ops:sales [--queue]   # lee ahora las ventas de los lanzamientos en seguimiento (borradores para tu TACoS; stock FBA y punto de pedido; recalibra si cambian los resultados)
 python3 packages/marketplaces/scripts/build-amazon-sales.py   # regenera las grabaciones SANDBOX de la Sales API (conserva las series diarias)
 python3 packages/marketplaces/scripts/build-amazon-ads.py     # regenera las grabaciones SANDBOX de Amazon Ads y las series diarias de la Sales API
 pnpm ops:readiness [AMAZON_NA TIKTOK_SHOP …]   # comprobación de arranque: muestra real de solo lectura por fuente (código 1 si alguna difiere)
@@ -932,13 +933,25 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     Tarjeta «Vigilancia de competidores» en `/laboratorio` (primer y último precio, BSR y reseñas; nuevos marcados), aviso en la casilla de
     subida y `pnpm ops:competitors`. SANDBOX: `xray-silicone-containers-2.csv` (`scripts/build-xray-week2.py`: FoldEat −15 %, Lunora +230 reseñas,
     Trailbox BSR 3980 → 1850 y el nuevo Plegaly) → 4 alertas. 536 tests.
+  - **6 · Inventario y caja tras el lanzamiento** (`@evolvix/marketplaces` `getInventorySummaries` (FBA Inventory API v1, paginada, una vez por
+    marketplace y lectura) → `LaunchSales.inventory`; `@evolvix/ops` `planInventory` + `inventoryAlerts`, puros, política `evolvix-inventory-2026.12`;
+    sin migración): la lectura semanal de ventas suma el stock FBA del ASIN (disponible + en camino, todas sus SKU) y, con el **ritmo real** (ventana
+    de Amazon Ads si la hay, si no todo el lanzamiento) y el lead time de la evaluación (fabricación + tránsito + 7 días de recepción, como M12),
+    calcula cobertura, fecha de rotura, **punto de pedido** (`d·LT + z·CV·d·√LT`, mínimo 7 días de seguridad), fecha límite para pedir y **pedido
+    sugerido** (cubre el lead time + 90 días; mínimo el MOQ) con la caja: coste aterrizado de la evaluación y depósito del 30 % al proveedor.
+    Estados: cubierto, reponer pronto (≤ 14 días), **reponer ya** (WARNING), **riesgo de rotura** (no llega aunque pidas hoy; CRITICAL), exceso
+    (> 180 días), sin lectura, sin ventas, sin lead time. Las dos alertas son de estado del trabajo de ventas (se cierran solas); la bandeja del CEO
+    añade «Pagar reposición» (`REORDER`): **el pago es humano**. Columna «Stock» en `/aprendizaje`, línea en `pnpm ops:sales`. TikTok y Walmart:
+    sin conector de stock (lo dice). SANDBOX: `amazon-inventory.json` (`scripts/build-amazon-inventory.py`: 2 páginas, contenedores en 2 SKU con
+    480 + 240 en camino, ventilador 470, un ASIN ajeno) → contenedores «reponer ya» (12,3 uds/día, punto de pedido 788, pedido ~1.170 uds,
+    ~6.400 $). 543 tests.
 
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 536 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2, 3, 4, 5, 8 y 9 de la lista de 10 hechas (536 tests).
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 543 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2, 3, 4, 5, 6, 8 y 9 de la lista de 10 hechas (543 tests).
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
@@ -1251,6 +1264,9 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **Vigilancia de competidores (mejora 5)**: sin API de Helium 10, la serie temporal es la de los exports que sube el CEO (o el agente): la
   frecuencia de la vigilancia es la de los exports. Informa, no decide: no crea evaluaciones ni mueve etapas. Solo compara el mismo nicho
   (mismo marketplace del Xray); un competidor que sale del top 10 no genera alerta (puede ser ruido de la primera página).
+- **Inventario (mejora 6)**: propone, nunca pide ni paga. El stock es el de FBA (`fulfillable` + en camino; lo reservado ya está vendido); el
+  ritmo es una media (ventana de Amazon Ads o lanzamiento completo), no una previsión estacional. Coste aterrizado y depósito salen de la
+  evaluación (estimados). **Verificar con la primera cuenta real** los campos de `getInventorySummaries` (solo cambian `sp-api.ts` y el gateway).
 - **Control de gasto (mejora 8)**: mide lo que el sistema registra (tokens por ejecución, resultados por informe), no la factura del
   proveedor: los topes son un freno prudente, no contabilidad. Un turno ya empezado termina aunque cruce el tope; el freno actúa en el
   siguiente ciclo. Los procesos que lanza el CEO a mano (chat, Sala de Juntas) no se bloquean: el tope es del piloto automático.

@@ -657,6 +657,17 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect(stored.suggestedTacos).toBe(stored.advertising.tacos);
       expect(reading!.tacos).toBeNull();
 
+      // mejora 6 · FBA stock (SANDBOX: 480 + 240 inbound) through the reorder point of the evaluation's lead time
+      const inv = (reading!.payload as unknown as { inventory: { status: string; stock: { available: number }; suggestedOrder: { units: number } | null } }).inventory;
+      expect(inv.stock.available).toBe(720);
+      expect(mine.stock?.status).toBe(inv.status);
+      if (inv.status === "REORDER_NOW" || inv.status === "STOCKOUT_RISK") {
+        expect(inv.suggestedOrder!.units).toBeGreaterThan(0);
+        const inbox = await createAutopilotRuntime({ db: db!, env, clock: () => at }).inbox();
+        expect(inbox.find((i) => i.key === `reorder:${trackingId}`)).toMatchObject({ kind: "REORDER", href: "/aprendizaje" });
+        expect(await db!.alert.count({ where: { key: `INVENTORY:${inv.status}:${trackingId}`, status: { not: "RESOLVED" } } })).toBe(1);
+      }
+
       // the CEO is reminded (Jarvis's data port) until the TACoS is confirmed
       const repos2 = createRepos(db!);
       const notice = (await repos2.jarvisData.learningNotice()).awaitingTacos.find((x) => x.readingId === mine.readingId);
@@ -681,7 +692,10 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       const row = ov.find((x) => x.id === trackingId)!;
       expect(row).toMatchObject({ awaitingTacos: true, confirmed: { id: mine.readingId, tacos: 0.11 } });
     } finally {
-      if (trackingId) await db!.launchTracking.delete({ where: { id: trackingId } });
+      if (trackingId) {
+        await db!.alert.deleteMany({ where: { key: { startsWith: "INVENTORY:" }, data: { path: ["trackingId"], equals: trackingId } } });
+        await db!.launchTracking.delete({ where: { id: trackingId } });
+      }
       await db!.policyActivation.deleteMany({ where: { id: { notIn: before.map((b) => b.id) } } });
     }
   }, 30_000);

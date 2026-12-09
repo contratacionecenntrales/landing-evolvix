@@ -6,7 +6,7 @@
  * pnpm ops:watch [--queue]             — weekly stress watch of the pipeline now (bulk analysis vs the previous round → alerts).
  * pnpm ops:connections [--probe]       — status of every external source (variable names only) and, with --probe, a read-only check of each.
  * pnpm ops:calibrate [resultados.csv | --sandbox] — learning loop: record launch results (optional) and calibrate the Gatekeeper policy (proposal only; the CEO decides in /aprendizaje).
- * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; recalibrates if results changed).
+ * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; FBA stock cover and reorder point; recalibrates if results changed).
  * pnpm ops:preflight                — F12: can this server run for real (database, migrations, Redis, access, LLM) and the route to the first real niche. Exit 1 if something blocks.
  * pnpm ops:improve                  — F14: audit the system now (continuous improvement): prioritised backlog of what keeps failing or drifting. --json for the code agent.
  * pnpm ops:reviews [productId…]    — Mejora 3: competitors' 1–3★ reviews (Apify) → dataset → evaluation with M08 (default: up to 3 products without review data).
@@ -116,6 +116,7 @@ try {
       for (const x of s.readings) {
         console.log(`  ${x.status === "READY" ? "✓" : x.status === "INCOMPLETE" ? "◐" : "✗"} ${x.marketplace.padEnd(10)} ${String(x.units ?? "—").padStart(6)} uds · ${x.observedDays} días · margen ${x.netMargin === null ? "—" : `${(x.netMargin * 100).toFixed(1)} %`}${x.suggestedTacos === null ? "" : ` · TACoS Amazon Ads ${(x.suggestedTacos * 100).toFixed(1)} %`}  (${x.productId})`);
         for (const p of x.problems) console.log(`      ${p}`);
+        if (x.stock && x.stock.status !== "NO_STOCK_DATA") console.log(`      Stock: ${x.stock.status} · ${x.stock.detail}`);
       }
       if (s.calibration) console.log(`  Calibración ${s.calibration.runId}: ${s.calibration.status}${s.calibration.proposed ? ` → ${s.calibration.proposed.version} (${s.calibration.proposed.changes} cambios, decide en /aprendizaje)` : ""}`);
       console.log(`  Alertas: +${s.alertsCreated} · ${s.alertsResolved} resueltas · ${s.notified}`);

@@ -4,7 +4,7 @@ export { MARKETPLACES_POLICY, type MarketplacesPolicy } from "./policy.js";
 export { AMAZON_MARKETPLACES, amazonMarketplace, SP_API_ENDPOINTS, LWA_TOKEN_URL, type SpApiRegion, type AmazonMarketplace } from "./amazon/endpoints.js";
 export { AmazonAdsClient, AdsReportPendingError, ADS_API_ENDPOINTS, ADS_LWA_TOKEN_URLS, SP_ADVERTISED_PRODUCT_COLUMNS, type AdsProfile, type AdvertisedProductRow, type AdsReportStatus } from "./amazon/ads.js";
 export { LwaTokenProvider, type LwaCredentials } from "./amazon/lwa.js";
-export { SpApiClient, type CatalogItem, type ItemOffersPayload, type FeesEstimateResult, type OrderMetricsInterval, zonedMidnight } from "./amazon/sp-api.js";
+export { SpApiClient, type CatalogItem, type ItemOffersPayload, type FeesEstimateResult, type OrderMetricsInterval, type InventorySummary, zonedMidnight } from "./amazon/sp-api.js";
 export { amazonFeeQuote, amazonImages, amazonObservation } from "./amazon/map.js";
 export { signTikTok, tiktokStringToSign } from "./tiktok/sign.js";
 export { TikTokShopClient, TikTokTokenProvider, TIKTOK_SHOP_API, TIKTOK_AUTH_API, type TikTokCredentials, type TikTokSkuTransaction, type TikTokOrderStatement } from "./tiktok/client.js";

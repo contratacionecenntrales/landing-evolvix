@@ -16,6 +16,8 @@ export const MARKETPLACES_POLICY = {
     maxWindowDays: 730,
     /** TikTok has no sales endpoint per product: settled orders are walked. Beyond these caps the reading is marked truncated. */
     tiktok: { maxStatementPages: 20, maxStatementOrderPages: 20, maxOrders: 2000 },
+    /** Mejora 6 · FBA Inventory summaries are walked per marketplace (all SKUs of the seller); beyond this cap the stock is marked truncated. */
+    maxInventoryPages: 20,
   },
   /**
    * F11·E2 · Amazon Ads (Sponsored Products reporting v3). Amazon keeps ~95 days of report data and allows at most

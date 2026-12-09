@@ -3,6 +3,7 @@ import amazonAdsFixture from "../fixtures/amazon-ads.json";
 import amazonFixture from "../fixtures/amazon.json";
 import amazonGlobalFixture from "../fixtures/amazon-global.json";
 import amazonSalesFixture from "../fixtures/amazon-sales.json";
+import amazonInventoryFixture from "../fixtures/amazon-inventory.json";
 import tiktokFixture from "../fixtures/tiktok.json";
 import walmartFixture from "../fixtures/walmart.json";
 import { ADS_LWA_TOKEN_URLS, AmazonAdsClient } from "./amazon/ads.js";
@@ -19,7 +20,7 @@ import { WalmartClient } from "./walmart/client.js";
 export const SANDBOX_RECORDINGS: Record<"amazon" | "tiktok" | "walmart", Recording[]> = {
   // Global (market study) and sales (F11) recordings go last: their price-specific fee estimates win ties.
   // Amazon Ads (F11·E2) lives on its own hosts and shares the replay (same LWA host for NA).
-  amazon: [...(amazonFixture.recordings as Recording[]), ...(amazonGlobalFixture.recordings as Recording[]), ...(amazonSalesFixture.recordings as Recording[]), ...(amazonAdsFixture.recordings as Recording[])],
+  amazon: [...(amazonFixture.recordings as Recording[]), ...(amazonGlobalFixture.recordings as Recording[]), ...(amazonSalesFixture.recordings as Recording[]), ...(amazonAdsFixture.recordings as Recording[]), ...(amazonInventoryFixture.recordings as Recording[])],
   tiktok: tiktokFixture.recordings as Recording[],
   walmart: walmartFixture.recordings as Recording[],
 };

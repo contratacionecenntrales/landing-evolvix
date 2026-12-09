@@ -317,6 +317,16 @@ Cada export de Xray que se sube a un nicho queda como una foto fechada de la pri
 - Dónde verlo: aviso en la casilla de subida, tarjeta «Vigilancia de competidores» en el Laboratorio y `pnpm ops:competitors`.
 - Cuanto más a menudo se exporte el Xray (por ejemplo, cada semana), antes se detectan los movimientos.
 
+## Inventario y caja tras el lanzamiento
+
+La lectura semanal de ventas también lee el stock FBA de cada lanzamiento en Amazon (FBA Inventory API) y lo cruza con el ritmo real de ventas
+y el plazo de reposición de la evaluación:
+
+- Cobertura en días, fecha en que se agota, punto de pedido y último día para pedir.
+- «Reponer ya» o «Riesgo de rotura» (si el lote nuevo no llegaría a tiempo aunque pidas hoy) avisan en «Alertas».
+- Pedido sugerido (unidades, coste aterrizado y depósito al proveedor) en «Lo que el sistema no puede hacer por ti»: **el pago es tuyo**.
+- Dónde verlo: columna «Stock» en Aprendizaje y `pnpm ops:sales`. TikTok Shop y Walmart aún no tienen lectura de stock.
+
 ## Control de gasto (topes diarios)
 
 Con un ciclo cada 30 minutos, el uso de Claude y de los scrapers crece solo. Cada día (hora de Madrid) el sistema suma lo gastado en LIVE

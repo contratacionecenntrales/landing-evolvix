@@ -2,13 +2,13 @@ import { MARKETPLACE_PROFILES, type MarketplaceId } from "@evolvix/gatekeeper";
 import { AdsReportPendingError, type AdsProfile, type AdvertisedProductRow, type AmazonAdsClient } from "./amazon/ads.js";
 import { amazonMarketplace, type AmazonMarketplace, type SpApiRegion } from "./amazon/endpoints.js";
 import { amazonFeeQuote, amazonObservation } from "./amazon/map.js";
-import type { CatalogItem, ItemOffersPayload, SpApiClient } from "./amazon/sp-api.js";
+import type { CatalogItem, InventorySummary, ItemOffersPayload, SpApiClient } from "./amazon/sp-api.js";
 import { rateCardQuote } from "./fees.js";
 import { HttpError, type Clock } from "./http.js";
 import { MARKETPLACES_POLICY, type MarketplacesPolicy } from "./policy.js";
 import type { TikTokOrderStatement, TikTokShopClient, TikTokSkuTransaction } from "./tiktok/client.js";
 import { settlementSample, tiktokObservation, tiktokSettlementQuote } from "./tiktok/map.js";
-import type { AmazonMarketView, ConnectorChannel, ConnectorMode, FeeQuote, LaunchAdvertising, LaunchSales, RawSample, LaunchSalesRef, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
+import type { AmazonMarketView, ConnectorChannel, ConnectorMode, FeeQuote, LaunchAdvertising, LaunchInventory, LaunchSales, RawSample, LaunchSalesRef, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
 import type { WalmartClient, WalmartSearchItem } from "./walmart/client.js";
 import { walmartObservation } from "./walmart/map.js";
 
@@ -41,6 +41,7 @@ const num = (v: unknown) => (typeof v === "number" ? v : Number(v ?? 0)) || 0;
  */
 export class MarketplaceGateway {
   private tiktokOrders: Promise<TikTokOrderStatement[]> | null = null;
+  private inventories = new Map<string, Promise<{ summaries: InventorySummary[]; truncated: boolean }>>();
   /** Ads reports of this gateway's run, shared by every launch of a marketplace (key: region|profile|start|end). */
   private adsReports = new Map<string, Promise<AdvertisedProductRow[]>>();
 
@@ -181,7 +182,7 @@ export class MarketplaceGateway {
     const base: LaunchSales = {
       marketplace: ref.marketplace, externalId: ref.externalId, mode: "UNCONFIGURED", source: null,
       from: from.toISOString(), to: ref.to.toISOString(), units: null, orders: null, grossRevenue: null,
-      currency: profile.currency, fees: null, affiliateCost: null, truncated: false, advertising: null, errors: [], calls: 0,
+      currency: profile.currency, fees: null, affiliateCost: null, truncated: false, advertising: null, inventory: null, errors: [], calls: 0,
     };
     if (from.getTime() >= ref.to.getTime()) return { ...base, errors: [{ step: "window", message: "la fecha de lanzamiento es posterior a la lectura" }] };
 
@@ -198,6 +199,10 @@ export class MarketplaceGateway {
         out.currency = m.totalSales.currencyCode || mp.currency;
       } catch (e) {
         out.errors.push({ step: "sales", message: msg(e) });
+        // the stock does not depend on the sales reading (mejora 6)
+        const before = conn.client.calls;
+        out.inventory = await this.fbaInventory(ref.externalId, mp, conn.client);
+        out.calls += conn.client.calls - before;
         return out;
       }
       if (out.units && out.grossRevenue) {
@@ -210,6 +215,9 @@ export class MarketplaceGateway {
       }
       out.advertising = await this.advertising(ref.externalId, mp, conn.client, from, ref.to);
       out.calls += out.advertising.calls;
+      const callsBefore = conn.client.calls;
+      out.inventory = await this.fbaInventory(ref.externalId, mp, conn.client);
+      out.calls += conn.client.calls - callsBefore;
       return out;
     }
 
@@ -218,7 +226,7 @@ export class MarketplaceGateway {
       if (!conn) return { ...base, errors: [{ step: "config", message: this.connectors.unconfigured.TIKTOK ?? "conector sin credenciales" }] };
       const { client, mode } = conn;
       const before = client.calls;
-      const out: LaunchSales = { ...base, mode, source: "TIKTOK_SETTLEMENTS" };
+      const out: LaunchSales = { ...base, mode, source: "TIKTOK_SETTLEMENTS", inventory: unsupportedInventory("TikTok Shop: el stock aún no se lee por API; la cobertura no se calcula") };
       try {
         const { orders, truncated } = await this.settledOrders(client, from, ref.to);
         const sample = settlementSample(ref.externalId, orders);
@@ -238,7 +246,46 @@ export class MarketplaceGateway {
     }
 
     return { ...base, mode: this.connectors.walmart?.mode ?? "UNCONFIGURED",
+      inventory: unsupportedInventory("Walmart: el stock aún no se lee por API"),
       errors: [{ step: "sales", message: "Walmart: la lectura de ventas no está conectada todavía; registra el resultado a mano" }] };
+  }
+
+  /**
+   * Mejora 6 · FBA stock of one ASIN: the seller's inventory summaries of the marketplace (walked once per gateway and
+   * shared by every launch of that marketplace), summed over the ASIN's SKUs. Never fails the sales reading.
+   */
+  private async fbaInventory(asin: string, mp: AmazonMarketplace, sp: SpApiClient): Promise<LaunchInventory> {
+    const empty: LaunchInventory = { status: "FAILED", source: "SP_API_FBA_INVENTORY", fulfillable: null, inbound: null, reserved: null, unfulfillable: null, skus: 0, truncated: false, detail: null };
+    let all = this.inventories.get(mp.id);
+    if (!all) {
+      all = (async () => {
+        const summaries: InventorySummary[] = [];
+        let token: string | null = null;
+        for (let page = 0; page < this.policy.sales.maxInventoryPages; page++) {
+          const r = await sp.getInventorySummaries(mp.id, token);
+          summaries.push(...r.summaries);
+          token = r.nextToken;
+          if (!token) return { summaries, truncated: false };
+        }
+        return { summaries, truncated: true };
+      })();
+      this.inventories.set(mp.id, all);
+    }
+    let read: { summaries: InventorySummary[]; truncated: boolean };
+    try { read = await all; } catch (e) { return { ...empty, detail: `FBA Inventory: ${msg(e)}` }; }
+    const mine = read.summaries.filter((s) => s.asin === asin);
+    if (!mine.length) {
+      return { ...empty, status: "NOT_FOUND", truncated: read.truncated,
+        detail: read.truncated ? `El ASIN no aparece en las primeras ${this.policy.sales.maxInventoryPages} páginas del inventario FBA` : "El ASIN no tiene stock FBA en este marketplace (¿se envía por FBM o aún no hay envío?)" };
+    }
+    const sum = (f: (s: InventorySummary) => number | undefined) => mine.reduce((a, s) => a + (f(s) ?? 0), 0);
+    return {
+      status: "READ", source: "SP_API_FBA_INVENTORY", skus: mine.length, truncated: read.truncated, detail: null,
+      fulfillable: sum((s) => s.inventoryDetails?.fulfillableQuantity),
+      inbound: sum((s) => (s.inventoryDetails?.inboundWorkingQuantity ?? 0) + (s.inventoryDetails?.inboundShippedQuantity ?? 0) + (s.inventoryDetails?.inboundReceivingQuantity ?? 0)),
+      reserved: sum((s) => s.inventoryDetails?.reservedQuantity?.totalReservedQuantity),
+      unfulfillable: sum((s) => s.inventoryDetails?.unfulfillableQuantity?.totalUnfulfillableQuantity),
+    };
   }
 
   /** Every settled order of the window, walking the pages up to the policy caps. */
@@ -412,3 +459,7 @@ export class MarketplaceGateway {
     };
   }
 }
+
+const unsupportedInventory = (detail: string): LaunchInventory => ({
+  status: "UNSUPPORTED", source: null, fulfillable: null, inbound: null, reserved: null, unfulfillable: null, skus: 0, truncated: false, detail,
+});

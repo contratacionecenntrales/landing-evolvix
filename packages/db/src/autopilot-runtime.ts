@@ -16,6 +16,7 @@ import {
   AUTOPILOT_POLICY, autopilotReport, DELEGATION_POLICY, planDelegatedDecisions, localClock,
   type DelegatedDecision, type DelegationFacts, type DelegationPlan, type DelegationPolicy, type LaunchReading, automationCatalog, ceoInbox, createNotifier, IMPROVEMENT_POLICY, OPS_POLICY, planAutopilotCycle,
   type AutopilotAction, type AutopilotFacts, type AutopilotPlan, type AutopilotPolicy, type InboxFacts, type Notifier,
+  type InventoryPlan,
 } from "@evolvix/ops";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { AgentRunsRepo } from "./agent-runs.js";
@@ -329,7 +330,7 @@ export function createAutopilotRuntime(opts: {
       db.calibrationRun.findFirst({ where: { status: "PROPOSED" }, orderBy: { createdAt: "desc" }, select: { id: true, proposedVersion: true, createdAt: true } }),
       db.launchTracking.findMany({
         where: { active: true },
-        select: { id: true, marketplace: true, product: { select: { name: true } }, readings: { orderBy: { readAt: "desc" }, take: 1, select: { status: true, readAt: true, confirmedAt: true } } },
+        select: { id: true, marketplace: true, productId: true, product: { select: { name: true } }, readings: { orderBy: [{ readAt: "desc" }, { id: "desc" }], take: 1, select: { status: true, readAt: true, confirmedAt: true, currency: true, payload: true } } },
         orderBy: { createdAt: "asc" },
       }),
     ]);
@@ -358,6 +359,14 @@ export function createAutopilotRuntime(opts: {
       awaitingTacos: trackings.flatMap((t) => {
         const r = t.readings[0];
         return r && r.status === "READY" && !r.confirmedAt ? [{ trackingId: t.id, product: t.product.name, marketplace: t.marketplace, at: r.readAt.toISOString() }] : [];
+      }),
+      // mejora 6 · the latest reading's stock plan says it is time to reorder: paying the supplier is the CEO's
+      reorders: trackings.flatMap((t) => {
+        const r = t.readings[0];
+        const inv = (r?.payload as { inventory?: InventoryPlan | null } | null)?.inventory;
+        if (!r || !inv || (inv.status !== "REORDER_NOW" && inv.status !== "STOCKOUT_RISK")) return [];
+        return [{ trackingId: t.id, productId: t.productId, product: t.product.name, marketplace: t.marketplace, status: inv.status, units: inv.suggestedOrder?.units ?? null,
+          cashTotal: inv.suggestedOrder?.cashTotal ?? null, depositAtOrder: inv.suggestedOrder?.depositAtOrder ?? null, currency: inv.suggestedOrder?.currency ?? r.currency, detail: inv.detail, at: r.readAt.toISOString() }];
       }),
     };
   }

@@ -71,6 +71,23 @@ function zoneOffset(at: Date, timeZone: string): string {
 }
 
 /** Local midnight of a calendar day in a time zone, ISO 8601 with its offset (e.g. 2026-09-01T00:00:00-07:00). */
+/** Mejora 6 · FBA Inventory API v1 summary of one SKU (details=true). */
+export interface InventorySummary {
+  asin?: string;
+  fnSku?: string;
+  sellerSku?: string;
+  condition?: string;
+  inventoryDetails?: {
+    fulfillableQuantity?: number;
+    inboundWorkingQuantity?: number;
+    inboundShippedQuantity?: number;
+    inboundReceivingQuantity?: number;
+    reservedQuantity?: { totalReservedQuantity?: number };
+    unfulfillableQuantity?: { totalUnfulfillableQuantity?: number };
+  };
+  totalQuantity?: number;
+}
+
 export function zonedMidnight(day: string, timeZone: string): string {
   // the offset at local midnight ≈ the offset at UTC midnight + 12 h (never straddles a DST change at midnight)
   return `${day}T00:00:00${zoneOffset(new Date(`${day}T12:00:00Z`), timeZone)}`;
@@ -166,6 +183,19 @@ export class SpApiClient {
       granularity: "Day", granularityTimeZone: timeZone, asin,
     })}`);
     return parseJson<{ payload?: OrderMetricsInterval[] }>("SP-API", res).payload ?? [];
+  }
+
+  /**
+   * Mejora 6 · FBA Inventory API v1 getInventorySummaries, one page (details=true, marketplace granularity): every
+   * FBA SKU of the seller with fulfillable, inbound, reserved and unfulfillable quantities. The caller walks the pages.
+   */
+  async getInventorySummaries(marketplaceId: string, nextToken?: string | null): Promise<{ summaries: InventorySummary[]; nextToken: string | null }> {
+    const res = await this.request("GET", `/fba/inventory/v1/summaries${query({
+      details: "true", granularityType: "Marketplace", granularityId: marketplaceId, marketplaceIds: marketplaceId,
+      ...(nextToken ? { nextToken } : {}),
+    })}`);
+    const body = parseJson<{ payload?: { inventorySummaries?: InventorySummary[] }; pagination?: { nextToken?: string } }>("SP-API", res);
+    return { summaries: body.payload?.inventorySummaries ?? [], nextToken: body.pagination?.nextToken ?? null };
   }
 
   private async request(method: "GET" | "POST", pathAndQuery: string, body?: string): Promise<HttpResponse> {

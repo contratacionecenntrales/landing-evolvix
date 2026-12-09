@@ -150,6 +150,8 @@ export interface LaunchSales {
   truncated: boolean;
   /** F11·E2 · Amazon Ads (Sponsored Products) over the most recent days; null where the channel has no ads connector (TikTok, Walmart). */
   advertising: LaunchAdvertising | null;
+  /** Mejora 6 · FBA stock of the ASIN (Amazon); UNSUPPORTED where the channel has no stock connector yet. */
+  inventory: LaunchInventory | null;
   errors: SyncStepError[];
   calls: number;
 }
@@ -160,6 +162,23 @@ export interface LaunchSales {
  * NOT_AVAILABLE: no complete day of ads yet · FAILED: the API answered with an error.
  */
 export type AdvertisingStatus = "READ" | "PENDING" | "NO_PROFILE" | "UNCONFIGURED" | "NOT_AVAILABLE" | "FAILED";
+
+/**
+ * Mejora 6 · Stock of a launched product as the marketplace holds it. Quantities summed over every SKU of the ASIN
+ * (new condition and any other); null when nothing was read.
+ */
+export interface LaunchInventory {
+  status: "READ" | "NOT_FOUND" | "FAILED" | "UNSUPPORTED" | "UNCONFIGURED";
+  source: "SP_API_FBA_INVENTORY" | null;
+  fulfillable: number | null;
+  /** Shipments to Amazon not yet available: working + shipped + receiving. */
+  inbound: number | null;
+  reserved: number | null;
+  unfulfillable: number | null;
+  skus: number;
+  truncated: boolean;
+  detail: string | null;
+}
 
 export interface LaunchAdvertising {
   status: AdvertisingStatus;

@@ -131,11 +131,14 @@ describe("F11 · weekly sales job", () => {
     };
     (ops as unknown as { deps: { launches: LaunchSalesPort } }).deps.launches = port;
     const s = await ops.launchSales("test");
-    expect(s).toMatchObject({ status: "PARTIAL", launches: 2, ready: 1, failed: 1, alertsCreated: 1 });
+    expect(s).toMatchObject({ status: "PARTIAL", launches: 2, ready: 1, failed: 1, alertsCreated: 2, inventory: { REORDER_NOW: 1 } });
     expect(saved.map((r) => r.status)).toEqual(["READY", "FAILED"]);
     const alert = (await store.openAlerts()).find((a) => a.kind === "SALES_READ_FAILED")!;
     expect(alert.key).toBe("SALES_READ_FAILED:trk-2");
-    expect(sent.map((n) => n.path)).toEqual(["/alertas", "/aprendizaje"]);
+    // mejora 6 · the containers sell ~12.3/day (Amazon Ads window) with 720 available and 57 days of lead time → reorder now
+    expect(saved[0]!.inventory).toMatchObject({ status: "REORDER_NOW", reorderPoint: 788, leadTimeDays: 57, stock: { available: 720 } });
+    expect((await store.openAlerts()).find((a) => a.kind === "REORDER_NOW")!.key).toBe("INVENTORY:REORDER_NOW:trk-1");
+    expect(sent.map((n) => n.path)).toEqual(["/alertas", "/alertas", "/aprendizaje"]);
 
     // next week the read works (fixed target) → the alert closes by itself; nothing changed → no new calibration
     port.targets = async () => [target()];

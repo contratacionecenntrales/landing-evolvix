@@ -11,6 +11,7 @@ import { PORTFOLIO_ALERT_KINDS, portfolioAlerts } from "./portfolio-watch.js";
 import { refreshEvaluation } from "./refresh.js";
 import type { OpsStore } from "./store.js";
 import { buildLaunchReading, type LaunchReading, type LaunchTarget } from "./sales.js";
+import { INVENTORY_ALERT_KINDS, inventoryAlerts, planInventory, type InventoryStatus } from "./inventory.js";
 import { buildMarketStudy } from "./study.js";
 
 export interface OpsDeps {
@@ -54,8 +55,10 @@ export interface LaunchSalesSummary {
   withAds: number;
   apiCalls: number;
   modes: string[];
-  readings: Array<{ readingId: string; trackingId: string; productId: string; marketplace: string; status: string; units: number | null; netMargin: number | null; suggestedTacos: number | null; observedDays: number; problems: string[] }>;
+  readings: Array<{ readingId: string; trackingId: string; productId: string; marketplace: string; status: string; units: number | null; netMargin: number | null; suggestedTacos: number | null; observedDays: number; problems: string[]; stock?: { status: InventoryStatus; detail: string } | null }>;
   calibration: { runId: string; status: string; proposed: { version: string; changes: number } | null } | null;
+  /** Mejora 6 · readings by inventory status (OK, REORDER_NOW, STOCKOUT_RISK…). */
+  inventory: Partial<Record<InventoryStatus, number>>;
   alertsCreated: number;
   alertsUpdated: number;
   alertsResolved: number;
@@ -63,7 +66,7 @@ export interface LaunchSalesSummary {
 }
 
 /** Alert kinds each job owns: a job only reconciles its own (F8, F11). */
-export const SALES_ALERT_KINDS = ["SALES_READ_FAILED"] as const;
+export const SALES_ALERT_KINDS = ["SALES_READ_FAILED", ...INVENTORY_ALERT_KINDS] as const;
 
 /** A new round of the whole pipeline through the bulk analysis, with the previous pipeline round to compare. */
 export interface PortfolioWatchPort {
@@ -326,7 +329,7 @@ export class OpsService {
       const targets = await port.targets();
       const summary: LaunchSalesSummary = {
         runId: run.id, status: "SUCCEEDED", launches: targets.length, ready: 0, incomplete: 0, failed: 0, withAds: 0, apiCalls: 0, modes: [],
-        readings: [], calibration: null, alertsCreated: 0, alertsUpdated: 0, alertsResolved: 0, notified: "",
+        readings: [], inventory: {}, calibration: null, alertsCreated: 0, alertsUpdated: 0, alertsResolved: 0, notified: "",
       };
       const detected: DetectedAlert[] = [];
       // Sequential on purpose: marketplace rate limits are per seller account.
@@ -334,13 +337,26 @@ export class OpsService {
         const now = clock();
         const sales = await gateway.launchSales({ marketplace: t.marketplace, externalId: t.externalId, from: new Date(t.launchedAt), to: now });
         const reading = buildLaunchReading(t, sales, now);
+        // Mejora 6 · stock cover and reorder point with the real velocity (Amazon Ads window when there is one)
+        const ads = sales.advertising;
+        reading.inventory = sales.inventory ? planInventory({
+          inventory: sales.inventory, now, currency: sales.currency, candidate: t.evaluation?.input ?? null,
+          recent: ads && ads.windowUnits !== null && ads.days > 0 ? { units: ads.windowUnits, days: ads.days } : null,
+          period: sales.units !== null ? { units: sales.units, days: reading.observedDays } : null,
+          landedCostPerUnit: reading.economics?.landedCost ?? null,
+        }, await this.gk()) : null;
+        if (reading.inventory) {
+          summary.inventory[reading.inventory.status] = (summary.inventory[reading.inventory.status] ?? 0) + 1;
+          detected.push(...inventoryAlerts(reading.inventory, t));
+        }
         const saved = await port.saveReading(run.id, reading);
         summary.apiCalls += reading.apiCalls;
         if (!summary.modes.includes(reading.mode)) summary.modes.push(reading.mode);
         if (reading.status === "READY" && reading.suggestedTacos !== null) summary.withAds++;
         if (reading.status === "READY") summary.ready++; else if (reading.status === "INCOMPLETE") summary.incomplete++; else summary.failed++;
         summary.readings.push({ readingId: saved.id, trackingId: t.trackingId, productId: t.productId, marketplace: t.marketplace, status: reading.status,
-          units: reading.units, netMargin: reading.economics?.netMargin ?? null, suggestedTacos: reading.suggestedTacos, observedDays: reading.observedDays, problems: reading.problems });
+          units: reading.units, netMargin: reading.economics?.netMargin ?? null, suggestedTacos: reading.suggestedTacos, observedDays: reading.observedDays, problems: reading.problems,
+          stock: reading.inventory ? { status: reading.inventory.status, detail: reading.inventory.detail } : null });
         if (reading.status === "FAILED") {
           detected.push({
             kind: "SALES_READ_FAILED", severity: "WARNING", stateful: true, key: `SALES_READ_FAILED:${t.trackingId}`,

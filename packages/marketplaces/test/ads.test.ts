@@ -23,7 +23,8 @@ describe("F11·E2 · Amazon Ads (Sponsored Products) in the launch reading", () 
     expect(a.windowGrossRevenue! / a.windowUnits!).toBeCloseTo(22.49, 2);
     // profiles 1 + 3 reports of ≤ 31 days × (request, status, download) + Sales API by day 1
     expect(a.calls).toBe(11);
-    expect(r.calls).toBe(2 + 11);
+    // + 2 pages of FBA inventory (mejora 6)
+    expect(r.calls).toBe(2 + 11 + 2);
 
     // a second launch of the same marketplace reuses the profile and the reports: only its Sales API call
     const fan = await g.launchSales({ marketplace: "AMAZON_US", externalId: "B0CN7T5VXD", from: new Date("2026-10-06T00:00:00Z"), to: AT });

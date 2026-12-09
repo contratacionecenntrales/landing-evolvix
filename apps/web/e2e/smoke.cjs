@@ -347,6 +347,10 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   const rowsBy = async (st) => page.locator(`[data-testid="tracking-row"][data-status="${st}"]`).count();
   const confirmedBefore = await rowsBy("CONFIRMED");
   console.log("sales rows:", await page.getByTestId("tracking-row").count(), "| awaiting TACoS", await rowsBy("READY"), "| learning badge", await badge());
+  // Mejora 6 · FBA stock cover and reorder point next to each Amazon reading (SANDBOX: the containers must reorder)
+  const stock = await page.getByTestId("stock-cell").evaluateAll((cs) => cs.map((c) => c.dataset.status));
+  if (!stock.some((x) => x === "REORDER_NOW" || x === "STOCKOUT_RISK")) throw new Error(`stock: ningún lanzamiento pide reposición (${stock.join(",")})`);
+  console.log("stock:", stock.join(" "), "| pedido:", (await page.getByTestId("stock-order").first().innerText()).slice(0, 90));
   // Phase 11 · stage 2: Amazon rows bring ACOS/TACoS from Amazon Ads (pre-filled); TikTok stays manual
   const adsBy = async (st) => page.locator(`[data-testid="ads-figures"][data-status="${st}"]`).count();
   console.log("ads: read", await adsBy("READ"), "| manual (no ads API)", await adsBy("NONE"));
@@ -415,6 +419,7 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.waitForFunction((before) => { const li = document.querySelector('[data-testid="autopilot-cycles"] > li'); return li && li.textContent !== before; }, cyclesBefore, { timeout: 120000 });
   const cycleText = await page.locator('[data-testid="autopilot-cycles"] > li').first().innerText();
   const inboxItems = await page.locator('[data-testid="inbox-item"]').count();
+  if (!(await page.locator('[data-testid="inbox-item"][data-kind="REORDER"]').count())) throw new Error("la bandeja no pide pagar la reposición");
   // F16 · the delegated CEO decided in that cycle (each decision with its reason and, for products, «Deshacer»)
   if ((await page.getAttribute('[data-testid="delegated"]', "data-delegated")) !== "true") throw new Error("decisiones no delegadas por defecto");
   const delegatedCount = await page.locator('[data-testid="delegated-decision"]').count();
