@@ -8,7 +8,8 @@
 #  2. Genera en el servidor .env y .env.production con contraseñas aleatorias (nunca salen de aquí; si ya existen, no se tocan).
 #  3. Construye y arranca Postgres, Redis, migraciones, web, worker y Caddy (HTTPS automático) y comprueba el servidor.
 #  4. Copia de seguridad diaria de la base de datos (03:17, 14 días).
-# Las claves de las fuentes (Claude, SP-API…) se añaden después a mano en .env.production: este script no las pide ni las ve.
+# Las claves de las fuentes se añaden después en el servidor: la IA de OpenAI con deploy/hostalia/ia.sh (pide la clave sin
+# mostrarla) y el resto (SP-API…) a mano en .env.production. Este script no las pide ni las ve.
 set -euo pipefail
 
 DOMAIN=""
@@ -161,4 +162,5 @@ else
   echo "  Sin dominio la web solo escucha en el propio servidor. Desde tu ordenador:"
   echo "      ssh -L 3000:127.0.0.1:3000 root@<IP-del-servidor>   y abre http://localhost:3000"
 fi
-echo "  Siguiente: añade tus claves a $ROOT/.env.production y ejecuta deploy/hostalia/actualizar.sh. Sigue la sala «Puesta en marcha»."
+echo "  Siguiente: conecta la IA con  bash deploy/hostalia/ia.sh  (clave de OpenAI), añade el resto de claves a $ROOT/.env.production"
+echo "  y ejecuta deploy/hostalia/actualizar.sh --sin-git. Sigue la sala «Puesta en marcha»."

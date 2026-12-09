@@ -60,8 +60,8 @@ que cada elegido pasó cada filtro) y el **Arquitecto de marcas** agrupa los gan
 | Tests | Vitest |
 | DB | PostgreSQL (Supabase) + `pgvector`, Prisma ORM (`@evolvix/db`) |
 | Frontend (F2+) | Next.js 15 App Router, Tailwind, shadcn/ui, Recharts |
-| Agentes (F3 ✅) | `@evolvix/agents` (TS): runtime propio sobre `@anthropic-ai/sdk` (Claude API) + proveedor SANDBOX determinista; el scoring se invoca en proceso, **nunca se re-implementa** |
-| Orquestador (F4 ✅) | `@evolvix/jarvis` (TS): JarvisCore, memoria vectorial pgvector (embeddings Voyage en LIVE / hashing determinista en SANDBOX), streaming NDJSON |
+| Agentes (F3 ✅) | `@evolvix/agents` (TS): runtime propio con proveedor LIVE **OpenAI** (Chat Completions con llamadas a funciones, `fetch` sin SDK; por defecto desde 2026-12-09) o Claude (`@anthropic-ai/sdk`, `EVOLVIX_LLM_PROVIDER=anthropic`) + proveedor SANDBOX determinista; el scoring se invoca en proceso, **nunca se re-implementa** |
+| Orquestador (F4 ✅) | `@evolvix/jarvis` (TS): JarvisCore, memoria vectorial pgvector (embeddings de OpenAI o Voyage en LIVE / hashing determinista en SANDBOX), streaming NDJSON |
 | Conectores (F5 ✅) | `@evolvix/marketplaces`: SP-API (LWA), TikTok Shop Partner API (firma HMAC), Walmart Marketplace; transporte inyectable (fetch con reintentos / respuestas grabadas en SANDBOX) |
 | Operaciones (F5 ✅) | `@evolvix/ops`: sincronización → tarifas reales → re-evaluación → alertas; briefing programado; `buildMarketMatrix` (Pantalla 5); BullMQ + Redis (`apps/worker`) o ejecución en línea sin Redis |
 | Inteligencia (F6 ✅) | `@evolvix/intelligence`: conectores modulares (`src/connectors/`: Apify, Bright Data, Meta Graph `ads_archive`, SP-API `searchCatalogItems`), 4 Scouts, Head of Market Intelligence, Head of Product & Supply Chain, Head of Growth & Launch, `buildSourcingBoard`/`factoryLeads` (Pantalla 3), revisión de Jarvis, `SwarmEngine` (concurrente, eventos persistidos) |
@@ -82,6 +82,7 @@ que cada elegido pasó cada filtro) y el **Arquitecto de marcas** agrupa los gan
 | CEO delegado (F16 ✅) | `@evolvix/ops` `planDelegatedDecisions` (puro, política `evolvix-delegation-2026.12`) · `createAutopilotRuntime` `decide` / `delegatedLog` / `revertDecision` · `AutopilotSetting.delegated` (por defecto sí) · desde `2026.12.1` solo aprueba lo que supera los filtros del Top 5 de hoy, `AutopilotCycle.decisions` · sección «CEO delegado» en `/configuracion` (reglas, decisiones con motivo, «Deshacer», aplazadas) · `pnpm ops:autopilot --delegate\|--no-delegate` |
 | Top 5 y marcas (F17 ✅) | `@evolvix/ops` `dailyTopPicks` + `brandArchitecture` + `winnersLines` (puros, política `evolvix-winners-2026.12`) · `@evolvix/db` `createWinnersRuntime` (pipeline → `evaluatePortfolio` → filtros → marcas) · `WinnersReport` (uno por día local) · acción `WINNERS` del piloto (primer ciclo desde las 06:00) · departamento `PLATFORM` en el organigrama · sala `/ganadores` · `pnpm ops:winners [--json]` |
 | Usuarios y auditoría (mejora 10 ✅) | `@evolvix/db` `createAccessRuntime` (usuarios con scrypt, roles OWNER/OPERATOR/VIEWER, `AuditEvent`, `summarizeArgs` sin secretos) · sesión v2 firmada con el usuario y su rol (`lib/session.ts`) · `lib/roles.ts` (`requestAllowed`, salas solo del propietario) · `lib/guard.ts` (cada server action: rol + evento de auditoría) · salas `/usuarios` y `/auditoria` · salida por `POST /salir` |
+| IA de OpenAI y Hostalia (2026-12-09 ✅) | `@evolvix/agents` `OpenAIProvider` (traduce el formato interno de bloques texto/`tool_use`/`tool_result` a Chat Completions y vuelta; streaming SSE con llamadas a funciones por fragmentos; reintentos 429/5xx con `Retry-After`; `reasoning_effort` solo con `EVOLVIX_LLM_REASONING=on`) + `llmVendor` + `probeOpenAI` (GET `/models/{id}`, sin prompt) · `@evolvix/jarvis` `OpenAIEmbedder` (`dimensions` = 1024) · conexiones `OPENAI` y `EMBEDDINGS` · `deploy/hostalia/ia.sh` (pide la clave sin mostrarla, la guarda en `.env.production` 600, reinicia y prueba) |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -95,7 +96,7 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── docs/mejora-continua.md       # F14: protocolo del agente de código (cada 6 h, una mejora por pasada en su rama)
 ├── Dockerfile · docker-compose.prod.yml · .env.production.example   # F12·E3: servidor (web, worker, migraciones, HTTPS)
-├── deploy/hostalia/              # instalar.sh (Docker, cortafuegos, secretos generados en el servidor, HTTPS, copia diaria) · actualizar.sh · copia.sh · captura.sh (F12·E2) · guía
+├── deploy/hostalia/              # instalar.sh (Docker, cortafuegos, secretos generados en el servidor, HTTPS, copia diaria) · ia.sh (clave de OpenAI y modelos) · actualizar.sh · copia.sh · captura.sh (F12·E2) · guía
 ├── .env.example
 ├── apps/
 │   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing, ops:study, ops:swarm, ops:portfolio, ops:watch)
@@ -195,7 +196,7 @@ evolvix/
 │   │   │                         #   lote, presupuestos) · market.ts (gatekeeper, reseñas,
 │   │   │                         #   keywords, lint de listing, compliance, plan PPC)
 │   │   ├── src/agents/definitions.ts # 6 agentes: prompt, herramientas y a quién consultan
-│   │   ├── src/llm/              #   anthropic.ts (LIVE) · sandbox.ts (playbooks) · factory.ts
+│   │   ├── src/llm/              #   openai.ts (LIVE, por defecto) · anthropic.ts (LIVE alternativo) · sandbox.ts (playbooks) · factory.ts (llmVendor)
 │   │   ├── src/runtime.ts        #   bucle de agente: validación zod, submit_report, consult_agent
 │   │   ├── src/store.ts          #   RunStore (MemoryRunStore / AgentRunsRepo en db)
 │   │   ├── src/sandbox/          #   fixtures (reseñas, presupuestos) + playbooks por agente
@@ -207,7 +208,7 @@ evolvix/
 │   │   ├── src/tools.ts          #   search_memory, remember, pipeline_overview, find_products,
 │   │   │                         #   get_evaluation, delegate, propose_decision, daily_briefing
 │   │   ├── src/memory.ts         #   MemoryStore (puerto) + JarvisMemory + criterios de la política
-│   │   ├── src/embedding.ts      #   HashingEmbedder (SANDBOX) · VoyageEmbedder (LIVE)
+│   │   ├── src/embedding.ts      #   HashingEmbedder (SANDBOX) · OpenAIEmbedder / VoyageEmbedder (LIVE)
 │   │   ├── src/briefing.ts       #   briefing diario (función pura): oportunidades, alertas, pasos
 │   │   ├── src/proposals.ts      #   regla de propuesta APPROVE/REJECT/HOLD (el CEO decide)
 │   │   ├── src/intent.ts         #   enrutado determinista ES/EN y resolución de producto
@@ -413,6 +414,7 @@ docker compose -f docker-compose.prod.yml up -d --build   # servidor completo (v
 bash deploy/hostalia/instalar.sh --dominio <dominio> [--modo SANDBOX]   # VPS de Hostalia: todo en un comando (como root, en el repo clonado)
 bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → reconstruir → migrar → preflight
 bash deploy/hostalia/captura.sh [FUENTE…]        # F12·E2: primera captura real anonimizada (exige LIVE) → captures/captura-<instante>.tar.gz
+bash deploy/hostalia/ia.sh                       # IA de OpenAI: pide la clave sin mostrarla, modelos de chat y embeddings → .env.production, reinicia y prueba
 pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
 pnpm ops:autopilot --delegate | --no-delegate  # F16: delegar las decisiones en el CEO delegado (por defecto) o volver a decidir tú
 pnpm ops:reviews [productId…]   # mejora 3: reseñas 1-3★ de los 5 competidores principales (Apify) → evaluación con M08
@@ -422,7 +424,7 @@ pnpm ops:spend            # mejora 8: uso LIVE de hoy de Claude y scrapers frent
 pnpm ops:heartbeat        # mejora 9: ¿late el worker? avisa por el webhook si cae o vuelve (cron del servidor cada 5 min); código 1 si está caído
 pnpm ops:winners [--json]  # F17: Top 5 de hoy (como mucho 5 que superan todos los filtros) y marcas por sector
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
-pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
+pnpm ops:connections [--probe] [OPENAI EMBEDDINGS …]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura (todas o las nombradas)
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
 npx tsx packages/connectors/scripts/build-launch-fixture.ts   # regenera los lanzamientos SANDBOX
 npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote SANDBOX de candidatos
@@ -976,14 +978,37 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     activar/desactivar, cambiar contraseña; nadie se quita a sí mismo el rol de propietario) y `/auditoria` (200 últimos, filtros por persona,
     acción y resultado). Sin contraseña configurada (SANDBOX local) el acceso sigue abierto y se registra como «Acceso abierto». 549 tests.
 
+- **IA de OpenAI y Hostalia** (2026-12-09; el CEO: «adáptalo todo al hosting de Hostalia y a la IA de la API de OpenAI»):
+  - **Proveedor LIVE por defecto = OpenAI** (`OpenAIProvider`, Chat Completions con llamadas a funciones, `fetch` inyectable sin SDK). El resto
+    del sistema sigue hablando un único formato interno (bloques texto / `tool_use` / `tool_result`): el adaptador lo traduce (herramientas →
+    funciones, resultados → mensajes `tool` justo después de la llamada, errores con prefijo `ERROR:`, bloques de pensamiento descartados) y
+    vuelve (llamadas → `tool_use`, `finish_reason` → `end_turn`/`tool_use`/`max_tokens`/`refusal`, uso con tokens en caché). Así el bucle de
+    agente, la evidencia por `tool_use` id, los briefs y Jarvis no cambian. Jarvis transmite por SSE (texto en directo y llamadas a funciones
+    montadas por fragmentos). Reintentos 429/5xx con `Retry-After` (tope 30 s); los errores nunca muestran la clave (`sk-…`).
+  - Selección: `EVOLVIX_LLM_PROVIDER` (`openai` | `anthropic`); sin él, OpenAI salvo que solo haya credenciales de Claude (servidores antiguos).
+    El modelo sale siempre de `EVOLVIX_LLM_MODEL` (el código no fija ninguno); `EVOLVIX_LLM_REASONING=on` envía el esfuerzo de cada agente
+    (`reasoning_effort`, xhigh/max → high) para modelos de razonamiento. Opcionales `OPENAI_PROJECT_ID`, `OPENAI_ORG_ID`, `OPENAI_BASE_URL`.
+  - **Memoria de Jarvis**: `OpenAIEmbedder` con la misma clave y `EVOLVIX_EMBEDDING_MODEL` (pide `dimensions` = 1024, la columna); sin modelo
+    de embeddings la memoria sigue léxica (no es un error: la clave también sirve a los agentes). Voyage sigue disponible.
+  - Conexiones: `ANTHROPIC` → **`OPENAI`** («API de OpenAI», prueba gratuita `GET /models/{id}` del modelo de chat y del de embeddings, sin
+    prompt; con `EVOLVIX_LLM_PROVIDER=anthropic` prueba Claude) y `VOYAGE` → **`EMBEDDINGS`**. Puesta en marcha: «Agentes y Jarvis (OpenAI)»
+    exige `OPENAI_API_KEY` + modelo. Textos de gasto y piloto: «la IA» en lugar de «Claude» (el agente de código sigue siendo Claude Code).
+  - **Hostalia**: `deploy/hostalia/ia.sh` pide la clave **sin mostrarla** (`read -s`), los ids de los modelos y si es de razonamiento; escribe
+    `.env.production` sin pasar la clave por `sed` (600), aplica con `actualizar.sh --sin-git`, prueba `ops:connections --probe OPENAI EMBEDDINGS`
+    y, si cambia el modelo de embeddings, re-embebe los criterios (`db:seed --essentials`). `instalar.sh` y la guía (paso 6) lo indican.
+    `ops:connections --probe` acepta claves concretas.
+  - 556 tests (… · 65 agents · 45 jarvis · …): traducción de la conversación, llamada y respuesta, reintentos y rechazos, streaming con llamadas
+    por fragmentos, prueba sin prompt, embeddings y un turno LIVE de Jarvis completo sobre el formato de OpenAI.
+
 ### Estado del sistema (2026-12-09)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 549 tests, barrido de estrés
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). IA de OpenAI por defecto y
+  servidor en Hostalia (`deploy/hostalia/`). 556 tests, barrido de estrés
   de 672 variantes sin problemas, smoke E2E de las 19 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
   registro de auditoría, la última).
-- **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
+- **Lo único externo**: la clave de OpenAI en el servidor (`bash deploy/hostalia/ia.sh`), el resto de claves reales y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
 
@@ -1059,7 +1084,12 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   Sin `tool_choice` forzado (incompatible con thinking); un recordatorio si no llama a
   herramientas y después falla. `stop_reason` `refusal`/`max_tokens` → run `FAILED`.
 - **LIVE** exige `EVOLVIX_MODE=LIVE`, `EVOLVIX_LLM_MODEL` (sin valor por defecto en el código)
-  y credenciales (`ANTHROPIC_API_KEY` / `ant auth login`). Fallback de rechazo en servidor activo.
+  y la clave del proveedor: `OPENAI_API_KEY` (por defecto) o, con `EVOLVIX_LLM_PROVIDER=anthropic`, `ANTHROPIC_API_KEY` / `ant auth login`
+  (con Claude, fallback de rechazo en servidor activo).
+- **OpenAI**: Chat Completions (no la API Responses) porque es la que admite cualquier modelo de chat con funciones y pasarelas compatibles
+  (`OPENAI_BASE_URL`). Sin caché explícita del prompt (OpenAI la aplica sola a prefijos largos) ni pensamiento reproducible: los bloques de
+  pensamiento de Claude no se envían. Un JSON de argumentos roto llega a la herramienta como `_invalid_json` y la validación zod lo devuelve
+  como error al modelo.
 - **SANDBOX** de agentes: playbook fijo por agente sobre las herramientas reales; el informe se
   compone solo con salidas de herramientas → mismo input, mismo informe.
 - **Ejecuciones de agentes en cola (F9)**:
@@ -1074,8 +1104,8 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **Jarvis nunca decide**: `propose_decision` solo registra una propuesta (regla: Gatekeeper REJECT o
   algún NO_GO → REJECT; PASS y todos GO/INFO → APPROVE; si no, HOLD). La decisión la toma el CEO en
   el Command Center y queda en `Decision`, en la etapa del producto y en la memoria (`DECISION`).
-- **Embeddings**: Anthropic no ofrece embeddings; LIVE usa Voyage AI (`VOYAGE_API_KEY` +
-  `EVOLVIX_EMBEDDING_MODEL`, sin modelo por defecto en código, salida 1024). SANDBOX usa
+- **Embeddings**: LIVE usa OpenAI (`OPENAI_API_KEY` + `EVOLVIX_EMBEDDING_MODEL`, `dimensions` 1024) o Voyage AI (`VOYAGE_API_KEY`,
+  o `EVOLVIX_EMBEDDING_PROVIDER=voyage`); sin modelo por defecto en código, salida 1024. SANDBOX usa
   `evolvix-hash-v1` (feature hashing de palabras, raíces, bigramas y trigramas): solo similitud
   léxica. Cada vector guarda su `embeddingModel` y nunca se comparan modelos distintos; al cambiar
   de embedder hay que re-embeber (los criterios se re-siembran con `pnpm db:seed`).

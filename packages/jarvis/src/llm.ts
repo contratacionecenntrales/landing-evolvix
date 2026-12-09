@@ -1,4 +1,7 @@
-import { AnthropicProvider, createLlmProvider, type LlmProvider, type LlmResponse, type ModelRequest, type TextSink } from "@evolvix/agents";
+import { AnthropicProvider, createLlmProvider, OpenAIProvider, type LlmProvider, type LlmResponse, type ModelRequest, type TextSink } from "@evolvix/agents";
+
+/** A LIVE provider that streams (Claude or OpenAI). */
+export interface StreamingProvider { readonly model: string; stream(req: ModelRequest, onText: TextSink): Promise<LlmResponse> }
 import type { RoutedMessage } from "./intent.js";
 import { SandboxJarvisLlm } from "./sandbox.js";
 import type { Focus } from "./tools.js";
@@ -23,10 +26,10 @@ export interface JarvisLlm {
   respond(req: JarvisLlmRequest, onText: TextSink): Promise<LlmResponse>;
 }
 
-/** LIVE: Claude Messages API, streamed (text deltas reach the Command Center as they are written). */
+/** LIVE: the configured vendor (OpenAI by default, or Claude), streamed: text deltas reach the Command Center as they are written. */
 export class LiveJarvisLlm implements JarvisLlm {
   readonly mode = "LIVE" as const;
-  constructor(private readonly provider: AnthropicProvider) {}
+  constructor(private readonly provider: StreamingProvider) {}
   get model() { return this.provider.model; }
   respond(req: JarvisLlmRequest, onText: TextSink): Promise<LlmResponse> {
     const { situation: _s, ...model } = req;
@@ -35,11 +38,11 @@ export class LiveJarvisLlm implements JarvisLlm {
 }
 
 /**
- * Same switch as the department agents (EVOLVIX_MODE=LIVE + model + credentials → Claude API;
+ * Same switch as the department agents (EVOLVIX_MODE=LIVE + model + credentials → OpenAI or Claude;
  * otherwise SANDBOX). Returns the agent provider too, so Jarvis and its agents share one mode.
  */
 export function createJarvisLlms(env: Record<string, string | undefined> = process.env): { jarvis: JarvisLlm; agents: LlmProvider } {
   const agents = createLlmProvider(env);
-  const jarvis = agents instanceof AnthropicProvider ? new LiveJarvisLlm(agents) : new SandboxJarvisLlm();
+  const jarvis = agents instanceof AnthropicProvider || agents instanceof OpenAIProvider ? new LiveJarvisLlm(agents) : new SandboxJarvisLlm();
   return { jarvis, agents };
 }

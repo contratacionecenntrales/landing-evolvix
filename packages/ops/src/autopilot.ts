@@ -191,7 +191,7 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
     actions.push({ kind: "REVIEW", productId: p.productId, evaluationId: p.evaluationId!, name: p.name, reason: `${p.verdict} ${(p.totalScore ?? 0).toFixed(1)}/100 sin propuesta de Jarvis.` });
   }
   if (toReview.length > budget) {
-    notes.push(f.spendBlocked?.llm ? `Tope diario de Claude alcanzado: ${toReview.length} producto(s) esperan revisión hasta mañana (Configuración → Gasto).`
+    notes.push(f.spendBlocked?.llm ? `Tope diario de la IA alcanzado: ${toReview.length} producto(s) esperan revisión hasta mañana (Configuración → Gasto).`
       : budget === 0 && f.reviewsLast24h >= policy.maxReviewsPerDay
       ? `Tope diario de revisiones con los agentes alcanzado (${policy.maxReviewsPerDay} en 24 h): ${toReview.length} producto(s) esperan.`
       : `${toReview.length - budget} producto(s) más esperan revisión (máximo ${policy.maxReviewsPerCycle} por ciclo).`);
@@ -371,7 +371,7 @@ export function automationCatalog(o: { autopilot?: AutopilotPolicy; improveEvery
   return [
     { key: "autopilot", name: "Piloto automático", cadence: `cada ${a.cycleEveryMinutes} min`, cron: null, timezone: null, where: "worker", record: "AUTOPILOT", pausable: true,
       does: `Misión del enjambre (una cada ${a.missionEveryHours} h, temas en rotación), re-evaluación de lo que tiene más de ${a.reevaluateAfterDays} días y revisión de Jarvis con los 6 agentes (máx. ${a.maxReviewsPerDay}/día). Propone: nunca decide.`,
-      spends: "LIVE: créditos de scrapers y uso de Claude (con topes)" },
+      spends: "LIVE: créditos de scrapers y uso de la IA (con topes)" },
     { key: "winners", name: "Top 5 diario y marcas (Plataforma y Resultados)", cadence: `cada día desde las ${String(a.winnersHour).padStart(2, "0")}:00`, cron: null, timezone: tz, where: "worker", record: "WINNERS", pausable: true,
       does: "Estresa todo el pipeline, elige como mucho 5 productos que superan todos los filtros con colchón y agrupa los ganadores en marcas por sector y sub-nicho.", spends: "nada" },
     { key: "briefing", name: "Briefing diario", cadence: "cada día 06:40", cron: s.briefingCron, timezone: tz, where: "worker", record: "OPS", opsKind: "DAILY_BRIEFING", pausable: false,

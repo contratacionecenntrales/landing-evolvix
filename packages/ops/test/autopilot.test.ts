@@ -41,7 +41,7 @@ describe("planAutopilotCycle", () => {
     const capped = planAutopilotCycle(facts({ products, spendBlocked: { llm: true, scrapers: true } }));
     expect(capped.actions.map((a) => a.kind)).toEqual(["REEVALUATE"]);
     expect(capped.notes.join(" ")).toMatch(/Tope diario de scrapers/);
-    expect(capped.notes.join(" ")).toMatch(/Tope diario de Claude alcanzado: 1 producto/);
+    expect(capped.notes.join(" ")).toMatch(/Tope diario de la IA alcanzado: 1 producto/);
     const free = planAutopilotCycle(facts({ products, spendBlocked: { llm: false, scrapers: false } }));
     expect(free.actions.map((a) => a.kind)).toEqual(["MISSION", "REEVALUATE", "REVIEW"]);
   });

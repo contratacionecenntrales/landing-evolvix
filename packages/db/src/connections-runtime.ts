@@ -1,5 +1,5 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { probeAnthropic } from "@evolvix/agents";
+import { probeAnthropic, probeOpenAI, llmVendor } from "@evolvix/agents";
 import { createIntelligenceConnectors, DataContractError, INTEL_POLICY, SourceNotConfiguredError, type IntelPolicy } from "@evolvix/intelligence";
 import { createEmbedder } from "@evolvix/jarvis";
 import {
@@ -66,8 +66,9 @@ export function createConnectionsRuntime(opts: { db?: PrismaClient; env?: Env; c
 
   const deps = {
     transport, clock, now, metaGraphVersion: INTEL_POLICY.meta.graphApiVersion,
-    anthropic: (e: Env) => probeAnthropic(e),
-    voyage: async (e: Env) => {
+    // the AI source: OpenAI (default) or Claude if EVOLVIX_LLM_PROVIDER=anthropic
+    openai: (e: Env) => (llmVendor(e) === "anthropic" ? probeAnthropic(e) : probeOpenAI(e)),
+    embeddings: async (e: Env) => {
       const embedder = createEmbedder({ ...e, EVOLVIX_MODE: "LIVE" });
       const [v] = await embedder.embed(["evolvix connection check"], "query");
       if (!v || v.length !== embedder.dimensions) throw new Error(`El modelo devolvió ${v?.length ?? 0} dimensiones; la memoria necesita ${embedder.dimensions}.`);
@@ -89,8 +90,8 @@ export function createConnectionsRuntime(opts: { db?: PrismaClient; env?: Env; c
   }
 
   /** Every source that has an automatic check and is configured (the rest are reported without calling anything). */
-  async function probeAll(trigger: string): Promise<ProbeResult[]> {
-    return Promise.all(CONNECTIONS.filter((c) => c.probe).map((c) => probe(c.key, trigger)));
+  async function probeAll(trigger: string, only?: readonly string[]): Promise<ProbeResult[]> {
+    return Promise.all(CONNECTIONS.filter((c) => c.probe && (!only?.length || only.includes(c.key))).map((c) => probe(c.key, trigger)));
   }
 
   // ─── F12 · go-live check ──────────────────────────────────────────────────────────────────────────────────

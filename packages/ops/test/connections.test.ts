@@ -20,7 +20,7 @@ describe("Conexiones: status from variable names (F10)", () => {
   it("an empty environment: everything missing, Helium 10 first, SANDBOX, no secrets anywhere", () => {
     const o = connectionsOverview({});
     expect(o.mode).toBe("SANDBOX");
-    expect(o.connections.map((c) => c.key)).toEqual(["HELIUM10", "AMAZON_NA", "ANTHROPIC", "APIFY", "AMAZON_EU", "META_ADS", "BRIGHTDATA", "TIKTOK_SHOP", "AMAZON_ADS", "TIKTOK_ADS", "WALMART", "VOYAGE", "WEBHOOK"]);
+    expect(o.connections.map((c) => c.key)).toEqual(["HELIUM10", "AMAZON_NA", "OPENAI", "APIFY", "AMAZON_EU", "META_ADS", "BRIGHTDATA", "TIKTOK_SHOP", "AMAZON_ADS", "TIKTOK_ADS", "WALMART", "EMBEDDINGS", "WEBHOOK"]);
     expect(o.ready).toBe(0);
     expect(o.next?.key).toBe("HELIUM10");
     expect(o.connections.find((c) => c.key === "AMAZON_NA")).toMatchObject({ state: "MISSING", missing: ["SPAPI_LWA_CLIENT_ID", "SPAPI_LWA_CLIENT_SECRET", "SPAPI_REFRESH_TOKEN_NA"], live: false });
@@ -34,9 +34,9 @@ describe("Conexiones: status from variable names (F10)", () => {
     expect(by.AMAZON_EU).toMatchObject({ state: "PARTIAL", missing: ["SPAPI_REFRESH_TOKEN_EU"] });
     expect(by.APIFY!.state).toBe("PARTIAL");
     expect(by.APIFY!.missing[0]).toMatch(/al menos un actor/);
-    expect(by.ANTHROPIC!.state).toBe("MISSING"); // a blank value does not count
+    expect(by.OPENAI!.state).toBe("MISSING"); // a blank value does not count
     expect(o.ready).toBe(2);
-    expect(o.next?.key).toBe("ANTHROPIC");
+    expect(o.next?.key).toBe("OPENAI");
     expect(JSON.stringify(o)).not.toContain(SECRET);
   });
 
@@ -128,8 +128,8 @@ describe("Probar conexión (F10)", () => {
 
   it("Claude API and Voyage checks are injected (SDK in @evolvix/agents, embedder in @evolvix/jarvis)", async () => {
     const { transport } = router([]);
-    const env = { EVOLVIX_LLM_MODEL: "configured-model", ANTHROPIC_API_KEY: SECRET };
-    expect(await probeConnection("ANTHROPIC", env, deps(transport, { anthropic: async () => "Credenciales válidas" }))).toMatchObject({ ok: true, detail: "Credenciales válidas" });
-    expect(await probeConnection("ANTHROPIC", env, deps(transport, { anthropic: async () => { throw new Error("401"); } }))).toMatchObject({ ok: false, detail: "401" });
+    const env = { EVOLVIX_LLM_MODEL: "configured-model", OPENAI_API_KEY: SECRET };
+    expect(await probeConnection("OPENAI", env, deps(transport, { openai: async () => "Credenciales válidas" }))).toMatchObject({ ok: true, detail: "Credenciales válidas" });
+    expect(await probeConnection("OPENAI", env, deps(transport, { openai: async () => { throw new Error("401"); } }))).toMatchObject({ ok: false, detail: "401" });
   });
 });

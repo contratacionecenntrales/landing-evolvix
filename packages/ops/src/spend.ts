@@ -72,11 +72,11 @@ export function spendStatus(usage: SpendUsage, caps: SpendCaps, prices: SpendPri
   const blocked = { llm: llm.state === "CAPPED" || eurCapped, scrapers: scrapers.state === "CAPPED" || eurCapped };
   const lines: string[] = [];
   if (mode === "SANDBOX") lines.push("SANDBOX: sin gasto real (las llamadas usan respuestas grabadas).");
-  lines.push(`Claude hoy: ${fmt(tokens)} de ${fmt(caps.llmTokens)} tokens (${Math.round(llmRatio * 100)} %, ${usage.llmRuns} ejecuciones).`);
+  lines.push(`IA hoy: ${fmt(tokens)} de ${fmt(caps.llmTokens)} tokens (${Math.round(llmRatio * 100)} %, ${usage.llmRuns} ejecuciones).`);
   lines.push(`Scrapers hoy: ${fmt(usage.scraperItems)} de ${fmt(caps.scraperItems)} resultados (${Math.round(scrRatio * 100)} %, ${usage.scraperReports} informes).`);
   if (used !== null) lines.push(`Gasto estimado hoy: ${eur(used)}${caps.eur !== null ? ` de ${eur(caps.eur)}` : " (sin tope en euros)"}.`);
   else lines.push(`Euros: sin precios configurados (${missingPrices.join(", ")}); los topes van en tokens y resultados.`);
-  if (blocked.llm) lines.push("Tope diario de Claude alcanzado: el piloto no lanza revisiones con los agentes hasta mañana.");
+  if (blocked.llm) lines.push("Tope diario de la IA alcanzado: el piloto no lanza revisiones con los agentes hasta mañana.");
   if (blocked.scrapers) lines.push("Tope diario de scrapers alcanzado: el piloto no lanza misiones del enjambre hasta mañana.");
   return { policyVersion: policy.version, date, mode, llm, scrapers, eur: { used: used === null ? null : Math.round(used * 100) / 100, cap: caps.eur, state: eurState, missingPrices }, blocked, lines };
 }

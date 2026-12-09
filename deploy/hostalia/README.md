@@ -63,10 +63,27 @@ Se arranca en modo **LIVE**, que exige credenciales reales. Para enseñar el sis
 - Con dominio: abre `https://os.evolvixglobal.com` e introduce la contraseña.
 - Sin dominio: abre el túnel con `ssh -L 3000:127.0.0.1:3000 root@IP_DEL_SERVIDOR` y luego `http://localhost:3000`.
 
-## 6 · Añadir tus claves (tú, en el servidor)
+## 6 · Conectar la IA de OpenAI (tú, en el servidor)
+
+Antes, en [platform.openai.com](https://platform.openai.com): añade un método de pago, fija un **límite de gasto mensual**
+(Billing → Limits), crea un **proyecto** para Evolvix y, dentro, una **API key**. Anota el id exacto del modelo de chat que vas a
+usar (debe admitir llamadas a funciones) y, si quieres memoria semántica, el de un modelo de embeddings que admita 1024 dimensiones.
 
 ```bash
-nano /opt/evolvix/.env.production      # ANTHROPIC_API_KEY, EVOLVIX_LLM_MODEL, SPAPI_*, VOYAGE_*…
+bash /opt/evolvix/deploy/hostalia/ia.sh
+```
+
+El script pide la clave **sin mostrarla en pantalla**, los ids de los modelos, los guarda en `.env.production` (permisos 600),
+reinicia y prueba la conexión con una llamada gratuita de solo lectura (no envía ningún prompt). La clave nunca sale del servidor.
+Repite el script cuando quieras cambiar de clave o de modelo.
+
+Los agentes, los Managers y Jarvis razonan con OpenAI; las cifras (márgenes, tarifas, puntuaciones) siguen saliendo de las
+herramientas deterministas del sistema, nunca del modelo. El uso diario tiene tope (sala **Configuración → Gasto de hoy**).
+
+## 7 · Añadir el resto de claves (tú, en el servidor)
+
+```bash
+nano /opt/evolvix/.env.production      # SPAPI_*, AMAZON_ADS_*, TIKTOK_*, APIFY_*…
 bash /opt/evolvix/deploy/hostalia/actualizar.sh --sin-git
 ```
 
@@ -88,6 +105,7 @@ Si quedara una clave, la captura se bloquea y no se escribe nada.
 | Tarea | Comando |
 |---|---|
 | Actualizar a la última versión (con copia previa) | `bash deploy/hostalia/actualizar.sh` |
+| Conectar o cambiar la IA de OpenAI (clave y modelos) | `bash deploy/hostalia/ia.sh` |
 | Aplicar cambios de `.env.production` | `bash deploy/hostalia/actualizar.sh --sin-git` |
 | Primera captura real (Fase 12 · Etapa 2) | `bash deploy/hostalia/captura.sh` |
 | Copia de seguridad ahora | `bash deploy/hostalia/copia.sh` (automática a las 03:17; se guardan 14 días en `backups/`) |

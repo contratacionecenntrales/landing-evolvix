@@ -77,12 +77,12 @@ export default async function ConfiguracionPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Coins aria-hidden className="size-4" />Gasto de hoy ({spend.date})</CardTitle>
           <CardDescription>
-            Topes diarios de Claude y de los scrapers (solo cuenta LIVE). Al llegar al tope el piloto deja de lanzar misiones o revisiones hasta mañana;
+            Topes diarios de la IA (OpenAI) y de los scrapers (solo cuenta LIVE). Al llegar al tope el piloto deja de lanzar misiones o revisiones hasta mañana;
             todo lo demás sigue. Topes: EVOLVIX_DAILY_CAP_LLM_TOKENS, EVOLVIX_DAILY_CAP_SCRAPER_ITEMS y, con precios, EVOLVIX_DAILY_CAP_EUR · {spend.policyVersion}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-3">
-          <StatTile label="Claude (tokens)" value={`${Math.round(spend.llm.ratio * 100)} %`} hint={`${spend.llm.used.toLocaleString("es-ES")} de ${spend.llm.cap.toLocaleString("es-ES")} · ${SPEND[spend.llm.state]}`} />
+          <StatTile label="IA (tokens)" value={`${Math.round(spend.llm.ratio * 100)} %`} hint={`${spend.llm.used.toLocaleString("es-ES")} de ${spend.llm.cap.toLocaleString("es-ES")} · ${SPEND[spend.llm.state]}`} />
           <StatTile label="Scrapers (resultados)" value={`${Math.round(spend.scrapers.ratio * 100)} %`} hint={`${spend.scrapers.used.toLocaleString("es-ES")} de ${spend.scrapers.cap.toLocaleString("es-ES")} · ${SPEND[spend.scrapers.state]}`} />
           <StatTile label="Euros" value={spend.eur.used === null ? "Sin precios" : `${spend.eur.used.toFixed(2).replace(".", ",")} €`} hint={spend.eur.used === null ? `faltan ${spend.eur.missingPrices.join(", ")}` : spend.eur.cap === null ? "sin tope en euros" : `de ${spend.eur.cap.toFixed(2).replace(".", ",")} € · ${SPEND[spend.eur.state ?? "OK"]}`} />
           <ul className="text-sm text-ink-2 sm:col-span-3" data-testid="spend-lines">{spend.lines.map((l) => <li key={l}>{l}</li>)}</ul>
@@ -94,7 +94,7 @@ export default async function ConfiguracionPage() {
           <CardTitle className="flex items-center gap-2"><Plane aria-hidden className="size-4" />Piloto automático</CardTitle>
           <CardDescription>
             Cada ciclo: una misión del enjambre cada {ov.policy.missionEveryHours} h (temas en rotación), re-evaluación de lo que tiene más de {ov.policy.reevaluateAfterDays} días
-            y revisión de Jarvis con los 6 agentes (máx. {ov.policy.maxReviewsPerCycle} por ciclo y {ov.policy.maxReviewsPerDay} al día: en LIVE usan Claude).
+            y revisión de Jarvis con los 6 agentes (máx. {ov.policy.maxReviewsPerCycle} por ciclo y {ov.policy.maxReviewsPerDay} al día: en LIVE usan la IA de OpenAI).
             El informe diario sale a partir de las {ov.policy.reportHour}:00 ({ov.mode === "LIVE" ? "webhook y aquí" : "SANDBOX: solo aquí"}).
             La pausa solo detiene estos ciclos: la sincronización, el briefing y el auditor siguen (son de solo lectura).
           </CardDescription>

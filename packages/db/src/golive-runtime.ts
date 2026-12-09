@@ -1,3 +1,4 @@
+import { llmVendor } from "@evolvix/agents";
 /**
  * F12 · Puesta en marcha over the database: gathers the facts for `assessPreflight` and `goLivePlan` (pure, in
  * @evolvix/ops). Reads only; secrets are reduced to lengths and booleans here and never leave this function.
@@ -57,8 +58,8 @@ export function createGoLiveRuntime(opts: { db?: PrismaClient; env?: Env; migrat
       mode, database: database_,
       redis: { configured: Boolean(redisUrl), ...redis },
       access: { passwordLength: len(env.EVOLVIX_ACCESS_PASSWORD), secretLength: len(env.EVOLVIX_SESSION_SECRET) },
-      llm: { model: len(env.EVOLVIX_LLM_MODEL) > 0, credentials: len(env.ANTHROPIC_API_KEY) > 0 },
-      embeddings: { configured: len(env.VOYAGE_API_KEY) > 0 && len(env.EVOLVIX_EMBEDDING_MODEL) > 0 },
+      llm: vendorFacts(env),
+      embeddings: { configured: (len(env.OPENAI_API_KEY) > 0 || len(env.VOYAGE_API_KEY) > 0) && len(env.EVOLVIX_EMBEDDING_MODEL) > 0 },
       publicUrl: env.EVOLVIX_PUBLIC_URL?.trim() || null,
       demoData: { launches: database_.reachable ? await db.launchOutcome.count({ where: { source: "SANDBOX" } }).catch(() => 0) : 0 },
     };
@@ -119,3 +120,11 @@ export function createGoLiveRuntime(opts: { db?: PrismaClient; env?: Env; migrat
   return { preflight, preflightFacts, plan };
 }
 export type GoLiveRuntime = ReturnType<typeof createGoLiveRuntime>;
+
+/** LLM facts for the vendor in use (OpenAI by default; Claude with EVOLVIX_LLM_PROVIDER=anthropic). Lengths only, never values. */
+function vendorFacts(env: Record<string, string | undefined>): { model: boolean; credentials: boolean; vendor: "openai" | "anthropic" } {
+  let vendor: "openai" | "anthropic" = "openai";
+  try { vendor = llmVendor(env); } catch { vendor = "openai"; }
+  const has = (k: string) => (env[k]?.length ?? 0) > 0;
+  return { vendor, model: has("EVOLVIX_LLM_MODEL"), credentials: vendor === "openai" ? has("OPENAI_API_KEY") : has("ANTHROPIC_API_KEY") || has("ANTHROPIC_AUTH_TOKEN") };
+}

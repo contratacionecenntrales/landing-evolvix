@@ -128,6 +128,52 @@ export class VoyageEmbedder implements Embedder {
   }
 }
 
+export interface OpenAIEmbedderOptions {
+  apiKey: string;
+  model: string;
+  dimensions: number;
+  baseUrl?: string;
+  organization?: string;
+  project?: string;
+  fetch?: FetchLike;
+}
+
+/**
+ * LIVE embedder on the OpenAI embeddings API (same key as the agents). Asks for `dimensions` = the database column
+ * (policy.memory.dimensions, 1024): the model must support shortened outputs. The model id comes from configuration.
+ */
+export class OpenAIEmbedder implements Embedder {
+  readonly model: string;
+  readonly dimensions: number;
+  private readonly fetchFn: FetchLike;
+
+  constructor(private readonly opts: OpenAIEmbedderOptions) {
+    this.model = opts.model;
+    this.dimensions = opts.dimensions;
+    this.fetchFn = opts.fetch ?? (globalThis.fetch as unknown as FetchLike);
+  }
+
+  async embed(texts: string[], _purpose: "document" | "query"): Promise<number[][]> {
+    if (texts.length === 0) return [];
+    const res = await this.fetchFn(`${(this.opts.baseUrl ?? "https://api.openai.com/v1").replace(/\/+$/, "")}/embeddings`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json", authorization: `Bearer ${this.opts.apiKey}`,
+        ...(this.opts.organization ? { "OpenAI-Organization": this.opts.organization } : {}),
+        ...(this.opts.project ? { "OpenAI-Project": this.opts.project } : {}),
+      },
+      body: JSON.stringify({ input: texts, model: this.model, dimensions: this.dimensions, encoding_format: "float" }),
+    });
+    if (!res.ok) throw new Error(`OpenAI embeddings ${res.status}: ${(await res.text()).slice(0, 300).replace(/sk-[A-Za-z0-9_-]{6,}/g, "sk-…")}`);
+    const body = (await res.json()) as { data?: Array<{ embedding: number[]; index: number }> };
+    const data = [...(body.data ?? [])].sort((a, b) => a.index - b.index);
+    if (data.length !== texts.length || data.some((d) => d.embedding.length !== this.dimensions)) {
+      throw new Error(`OpenAI embeddings: respuesta inesperada (${data.length} vectores para ${texts.length} textos; se esperaban ${this.dimensions} dimensiones).`);
+    }
+    return data.map((d) => d.embedding);
+  }
+}
+
 export class EmbedderNotConfiguredError extends Error {
   constructor(message: string) {
     super(message);
@@ -136,12 +182,22 @@ export class EmbedderNotConfiguredError extends Error {
 }
 
 /**
- * LIVE embeddings only with EVOLVIX_MODE=LIVE + VOYAGE_API_KEY + EVOLVIX_EMBEDDING_MODEL;
- * otherwise the deterministic hashing embedder (memories record which model produced them).
+ * LIVE embeddings with EVOLVIX_MODE=LIVE + EVOLVIX_EMBEDDING_MODEL and a key: OpenAI (OPENAI_API_KEY, the default) or
+ * Voyage (VOYAGE_API_KEY; or EVOLVIX_EMBEDDING_PROVIDER=voyage). Otherwise the deterministic hashing embedder.
  */
 export function createEmbedder(env: Record<string, string | undefined> = process.env, policy: JarvisPolicy = JARVIS_POLICY): Embedder {
-  if (env.EVOLVIX_MODE !== "LIVE" || !env.VOYAGE_API_KEY) return new HashingEmbedder(policy);
+  if (env.EVOLVIX_MODE !== "LIVE") return new HashingEmbedder(policy);
+  const want = env.EVOLVIX_EMBEDDING_PROVIDER?.trim().toLowerCase();
+  const vendor = want === "voyage" || want === "openai" ? want : env.OPENAI_API_KEY ? "openai" : env.VOYAGE_API_KEY ? "voyage" : null;
+  if (!vendor || (vendor === "openai" && !env.OPENAI_API_KEY) || (vendor === "voyage" && !env.VOYAGE_API_KEY)) return new HashingEmbedder(policy);
   const model = env.EVOLVIX_EMBEDDING_MODEL?.trim();
-  if (!model) throw new EmbedderNotConfiguredError("VOYAGE_API_KEY requiere EVOLVIX_EMBEDDING_MODEL (id del modelo de embeddings).");
-  return new VoyageEmbedder({ apiKey: env.VOYAGE_API_KEY, model, dimensions: policy.memory.dimensions });
+  if (!model) {
+    // OpenAI's key also serves the agents: without an embeddings model the memory simply stays lexical
+    if (vendor === "openai" && !want) return new HashingEmbedder(policy);
+    throw new EmbedderNotConfiguredError(`${vendor === "openai" ? "OPENAI_API_KEY" : "VOYAGE_API_KEY"} requiere EVOLVIX_EMBEDDING_MODEL (id del modelo de embeddings).`);
+  }
+  if (vendor === "openai") {
+    return new OpenAIEmbedder({ apiKey: env.OPENAI_API_KEY!, model, dimensions: policy.memory.dimensions, baseUrl: env.OPENAI_BASE_URL || undefined, organization: env.OPENAI_ORG_ID || undefined, project: env.OPENAI_PROJECT_ID || undefined });
+  }
+  return new VoyageEmbedder({ apiKey: env.VOYAGE_API_KEY!, model, dimensions: policy.memory.dimensions });
 }

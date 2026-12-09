@@ -2,7 +2,7 @@ import { DEFAULT_POLICY } from "@evolvix/gatekeeper";
 import { describe, expect, it } from "vitest";
 import {
   cosine, createEmbedder, EmbedderNotConfiguredError, fnv1a, HASHING_EMBEDDER_MODEL, HashingEmbedder, InMemoryMemoryStore,
-  JARVIS_POLICY, JarvisMemory, policyMemories, VoyageEmbedder,
+  JARVIS_POLICY, JarvisMemory, policyMemories, VoyageEmbedder, OpenAIEmbedder,
 } from "../src/index.js";
 import { AS_OF } from "./helpers.js";
 
@@ -62,6 +62,23 @@ describe("VoyageEmbedder (LIVE adapter)", () => {
     expect(createEmbedder({ VOYAGE_API_KEY: "k" }).model).toBe(HASHING_EMBEDDER_MODEL);
     expect(() => createEmbedder({ EVOLVIX_MODE: "LIVE", VOYAGE_API_KEY: "k" })).toThrow(EmbedderNotConfiguredError);
     expect(createEmbedder({ EVOLVIX_MODE: "LIVE", VOYAGE_API_KEY: "k", EVOLVIX_EMBEDDING_MODEL: "embed-x" }).model).toBe("embed-x");
+    // OpenAI (default): its key alone keeps the memory lexical; with the embeddings model it is semantic
+    expect(createEmbedder({ EVOLVIX_MODE: "LIVE", OPENAI_API_KEY: "sk-k" }).model).toBe(HASHING_EMBEDDER_MODEL);
+    const o = createEmbedder({ EVOLVIX_MODE: "LIVE", OPENAI_API_KEY: "sk-k", VOYAGE_API_KEY: "v", EVOLVIX_EMBEDDING_MODEL: "emb-o" });
+    expect(o).toBeInstanceOf(OpenAIEmbedder);
+    expect(createEmbedder({ EVOLVIX_MODE: "LIVE", OPENAI_API_KEY: "sk-k", VOYAGE_API_KEY: "v", EVOLVIX_EMBEDDING_PROVIDER: "voyage", EVOLVIX_EMBEDDING_MODEL: "e" })).toBeInstanceOf(VoyageEmbedder);
+  });
+
+  it("OpenAIEmbedder: asks for the column's dimensions and keeps the order of the texts", async () => {
+    const sent: Array<{ url: string; body: Record<string, unknown> }> = [];
+    const e = new OpenAIEmbedder({ apiKey: "sk-k", model: "emb-o", dimensions: 2, fetch: async (url, init) => {
+      sent.push({ url, body: JSON.parse(init.body) });
+      return { ok: true, status: 200, text: async () => "", json: async () => ({ data: [{ index: 1, embedding: [0, 1] }, { index: 0, embedding: [1, 0] }] }) };
+    } });
+    expect(await e.embed(["a", "b"], "query")).toEqual([[1, 0], [0, 1]]);
+    expect(sent[0]).toEqual({ url: "https://api.openai.com/v1/embeddings", body: { input: ["a", "b"], model: "emb-o", dimensions: 2, encoding_format: "float" } });
+    const bad = new OpenAIEmbedder({ apiKey: "k", model: "m", dimensions: 3, fetch: async () => ({ ok: true, status: 200, text: async () => "", json: async () => ({ data: [{ index: 0, embedding: [1, 2] }] }) }) });
+    await expect(bad.embed(["a"], "document")).rejects.toThrow(/3 dimensiones/);
   });
 });
 

@@ -54,9 +54,11 @@ pnpm agents:demo             # los 6 agentes en SANDBOX sobre el candidato de ej
 pnpm agents:demo CFO --json  # un agente, informe completo
 ```
 
-Modo **LIVE** (Claude API): `EVOLVIX_MODE=LIVE`, `EVOLVIX_LLM_MODEL=<id del modelo>` y
-credenciales (`ant auth login` o `ANTHROPIC_API_KEY`). Sin ellas se usa **SANDBOX**:
-playbooks deterministas sobre las mismas herramientas reales.
+Modo **LIVE** (IA de **OpenAI** por defecto): `EVOLVIX_MODE=LIVE`, `OPENAI_API_KEY` y `EVOLVIX_LLM_MODEL=<id del modelo
+de chat con llamadas a funciones>` (`EVOLVIX_LLM_REASONING=on` si es de razonamiento). En el servidor de Hostalia,
+`bash deploy/hostalia/ia.sh` lo configura pidiendo la clave sin mostrarla. Claude sigue disponible con
+`EVOLVIX_LLM_PROVIDER=anthropic` + `ANTHROPIC_API_KEY`. Sin claves se usa **SANDBOX**: playbooks deterministas sobre las mismas
+herramientas reales.
 
 ## Jarvis · Command Center (Fase 4)
 
@@ -75,8 +77,8 @@ pnpm jarvis:demo "Buenos días, ¿qué hay hoy?"
 pnpm jarvis:briefing
 ```
 
-Memoria vectorial en pgvector. Embeddings LIVE con Voyage AI (`VOYAGE_API_KEY`,
-`EVOLVIX_EMBEDDING_MODEL`); sin ellos, embedder determinista.
+Memoria vectorial en pgvector. Embeddings LIVE con OpenAI (la misma `OPENAI_API_KEY` + `EVOLVIX_EMBEDDING_MODEL`, un modelo que
+admita 1024 dimensiones) o Voyage AI (`VOYAGE_API_KEY`); sin ellos, embedder determinista.
 
 ## Conectores, tarifas reales y alertas (Fase 5)
 
@@ -337,8 +339,8 @@ de cada producto de TikTok Shop y lo divide entre sus ingresos liquidados: TACoS
 
 ## Control de gasto (topes diarios)
 
-Con un ciclo cada 30 minutos, el uso de Claude y de los scrapers crece solo. Cada día (hora de Madrid) el sistema suma lo gastado en LIVE
-(tokens de Claude y resultados de scrapers) y lo compara con un tope diario:
+Con un ciclo cada 30 minutos, el uso de la IA y de los scrapers crece solo. Cada día (hora de Madrid) el sistema suma lo gastado en LIVE
+(tokens de la IA y resultados de scrapers) y lo compara con un tope diario:
 
 - Topes por defecto: 2.000.000 tokens y 3000 resultados. Se cambian con `EVOLVIX_DAILY_CAP_LLM_TOKENS` y `EVOLVIX_DAILY_CAP_SCRAPER_ITEMS`.
 - Euros: solo si pones los precios de tu plan (`EVOLVIX_LLM_EUR_PER_MTOK_IN`, `EVOLVIX_LLM_EUR_PER_MTOK_OUT`,
@@ -428,7 +430,7 @@ y `copia.sh` cubren el mantenimiento. Lo que sigue es el procedimiento manual eq
 1. **Variables (en el servidor, nunca en git ni en el chat).**
    - `cp .env.production.example .env.production` y rellena: `EVOLVIX_MODE=LIVE`, la contraseña de acceso
      (`EVOLVIX_ACCESS_PASSWORD`, ≥ 12 caracteres), el secreto de sesión (`EVOLVIX_SESSION_SECRET`, `openssl rand -base64 48`),
-     `EVOLVIX_PUBLIC_URL`, Claude (`ANTHROPIC_API_KEY`, `EVOLVIX_LLM_MODEL`) y las claves de las fuentes que actives.
+     `EVOLVIX_PUBLIC_URL`, la IA de OpenAI (`OPENAI_API_KEY`, `EVOLVIX_LLM_MODEL`; o `deploy/hostalia/ia.sh`) y las claves de las fuentes que actives.
    - En un archivo `.env` junto a `docker-compose.prod.yml`: `POSTGRES_PASSWORD` (la misma que en `DATABASE_URL`) y
      `EVOLVIX_DOMAIN`.
 2. **Arranque.** `docker compose -f docker-compose.prod.yml --profile https up -d --build`.

@@ -31,10 +31,10 @@ export interface ProbeDeps {
   /** Elapsed-time source (ms). */
   now: () => number;
   metaGraphVersion: string;
-  /** Claude API check (lives in @evolvix/agents, over the official SDK): returns a short description. */
-  anthropic?: (env: Env) => Promise<string>;
-  /** Voyage check (lives in @evolvix/jarvis): returns a short description. */
-  voyage?: (env: Env) => Promise<string>;
+  /** AI API check (OpenAI by default, or Claude; lives in @evolvix/agents): returns a short description. */
+  openai?: (env: Env) => Promise<string>;
+  /** Embeddings check (OpenAI or Voyage; lives in @evolvix/jarvis): returns a short description. */
+  embeddings?: (env: Env) => Promise<string>;
 }
 
 const APIFY = "https://api.apify.com";
@@ -138,13 +138,13 @@ export async function probeConnection(key: ConnectionKey, env: Env, deps: ProbeD
         detail = `Token válido (${me.name ?? me.id ?? "cuenta"}). El acceso a la Ad Library se confirma en la primera misión (ads_archive).`;
         break;
       }
-      case "ANTHROPIC":
-        if (!deps.anthropic) throw new Error("Comprobación de la API de Claude no disponible en este proceso.");
-        detail = await deps.anthropic(env);
+      case "OPENAI":
+        if (!deps.openai) throw new Error("Comprobación de la API de OpenAI no disponible en este proceso.");
+        detail = await deps.openai(env);
         break;
-      case "VOYAGE":
-        if (!deps.voyage) throw new Error("Comprobación de Voyage no disponible en este proceso.");
-        detail = await deps.voyage(env);
+      case "EMBEDDINGS":
+        if (!deps.embeddings) throw new Error("Comprobación de los embeddings no disponible en este proceso.");
+        detail = await deps.embeddings(env);
         break;
     }
     return { ...base, checks, ok: true, latencyMs: Math.round(deps.now() - t0), detail };

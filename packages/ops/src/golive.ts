@@ -16,7 +16,7 @@ export const GOLIVE_POLICY = {
   /** Minimum length of the access password. */
   minPassword: 12,
   /** Sources that must be READY (with keys) before the first real niche: the minimum to find and price a winner. */
-  coreConnections: ["AMAZON_NA", "ANTHROPIC"] as const,
+  coreConnections: ["AMAZON_NA", "OPENAI"] as const,
   /** Project names that do not count as real (demo data). */
   demoProject: /sandbox|demo|e2e|prueba/i,
 } as const;
@@ -30,7 +30,7 @@ export interface PreflightFacts {
   database: { reachable: boolean; error?: string; pendingMigrations: string[]; failedMigrations: string[]; vector: boolean };
   redis: { configured: boolean; reachable: boolean; error?: string };
   access: { passwordLength: number; secretLength: number };
-  llm: { model: boolean; credentials: boolean };
+  llm: { model: boolean; credentials: boolean; vendor?: "openai" | "anthropic" };
   embeddings: { configured: boolean };
   publicUrl: string | null;
   /** Demo data in the database (seed): harmless in SANDBOX, it would mix into the calibration in LIVE. */
@@ -78,14 +78,16 @@ export function assessPreflight(f: PreflightFacts): PreflightResult {
   }
 
   if (live) {
-    const llmMissing = [...(f.llm.model ? [] : ["EVOLVIX_LLM_MODEL"]), ...(f.llm.credentials ? [] : ["ANTHROPIC_API_KEY"])];
+    const claude = f.llm.vendor === "anthropic";
+    const llmLabel = `Agentes y Jarvis (${claude ? "Claude" : "OpenAI"})`;
+    const llmMissing = [...(f.llm.model ? [] : ["EVOLVIX_LLM_MODEL"]), ...(f.llm.credentials ? [] : [claude ? "ANTHROPIC_API_KEY" : "OPENAI_API_KEY"])];
     add(llmMissing.length
-      ? { key: "llm", label: "Agentes y Jarvis (Claude)", level: "BLOCK", detail: "LIVE sin modelo o sin credenciales: los agentes no pueden trabajar.", fix: `Define ${llmMissing.join(" y ")}.` }
-      : { key: "llm", label: "Agentes y Jarvis (Claude)", level: "OK", detail: "Modelo y credenciales definidos." });
+      ? { key: "llm", label: llmLabel, level: "BLOCK", detail: "LIVE sin modelo o sin credenciales: los agentes no pueden trabajar.", fix: `Define ${llmMissing.join(" y ")}.` }
+      : { key: "llm", label: llmLabel, level: "OK", detail: "Modelo y credenciales definidos." });
     if (f.demoData.launches > 0) add({ key: "demo-data", label: "Datos de demostración", level: "WARN", detail: `La base de datos tiene ${f.demoData.launches} lanzamientos de demostración: la calibración los mezclaría con los tuyos.`, fix: "Usa una base de datos nueva para LIVE (pnpm db:migrate y pnpm db:seed, que en LIVE solo carga lo esencial)." });
     add(f.embeddings.configured
-      ? { key: "embeddings", label: "Memoria semántica (Voyage)", level: "OK", detail: "Embeddings LIVE." }
-      : { key: "embeddings", label: "Memoria semántica (Voyage)", level: "WARN", detail: "Sin Voyage, la memoria de Jarvis usa similitud léxica.", fix: "Define VOYAGE_API_KEY y EVOLVIX_EMBEDDING_MODEL (después, pnpm db:seed para re-embeber los criterios)." });
+      ? { key: "embeddings", label: "Memoria semántica (embeddings)", level: "OK", detail: "Embeddings LIVE." }
+      : { key: "embeddings", label: "Memoria semántica (embeddings)", level: "WARN", detail: "Sin modelo de embeddings, la memoria de Jarvis usa similitud léxica.", fix: "Define EVOLVIX_EMBEDDING_MODEL (modelo de embeddings de OpenAI, 1024 dimensiones) con la misma OPENAI_API_KEY; después, pnpm db:seed --essentials para re-embeber los criterios." });
     const https = Boolean(f.publicUrl && /^https:\/\//i.test(f.publicUrl));
     add(https
       ? { key: "public-url", label: "URL pública", level: "OK", detail: "HTTPS: la cookie de sesión viaja solo cifrada." }

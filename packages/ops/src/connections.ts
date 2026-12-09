@@ -5,11 +5,11 @@
  */
 
 export type ConnectionKey =
-  | "HELIUM10" | "AMAZON_NA" | "AMAZON_EU" | "ANTHROPIC" | "APIFY" | "META_ADS" | "BRIGHTDATA"
-  | "TIKTOK_SHOP" | "AMAZON_ADS" | "TIKTOK_ADS" | "WALMART" | "VOYAGE" | "WEBHOOK";
+  | "HELIUM10" | "AMAZON_NA" | "AMAZON_EU" | "OPENAI" | "APIFY" | "META_ADS" | "BRIGHTDATA"
+  | "TIKTOK_SHOP" | "AMAZON_ADS" | "TIKTOK_ADS" | "WALMART" | "EMBEDDINGS" | "WEBHOOK";
 
 export type ConnectionCategory = "Datos de mercado" | "Búsqueda de productos" | "Inteligencia artificial" | "Operación";
-export type ProbeKind = "LWA" | "ADS" | "TIKTOK_ADS" | "WALMART" | "TIKTOK" | "APIFY" | "META" | "ANTHROPIC" | "VOYAGE" | null;
+export type ProbeKind = "LWA" | "ADS" | "TIKTOK_ADS" | "WALMART" | "TIKTOK" | "APIFY" | "META" | "OPENAI" | "EMBEDDINGS" | null;
 
 /** Every group must be satisfied; a group is satisfied when ANY of its variables is set. */
 type Requirement = { anyOf: string[]; label?: string };
@@ -64,14 +64,16 @@ export const CONNECTIONS: ConnectionDef[] = [
     ],
   },
   {
-    key: "ANTHROPIC", name: "API de Claude (agentes y Jarvis)", category: "Inteligencia artificial", priority: 3, probe: "ANTHROPIC",
+    key: "OPENAI", name: "API de OpenAI (agentes y Jarvis)", category: "Inteligencia artificial", priority: 3, probe: "OPENAI",
     unlocks: "Los 6 agentes, los Managers y Jarvis razonan sobre cada caso en lugar de seguir los guiones fijos de demostración; las cifras siguen saliendo de las herramientas deterministas.",
-    requires: [{ anyOf: ["EVOLVIX_LLM_MODEL"], label: "EVOLVIX_LLM_MODEL (id del modelo)" }, { anyOf: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"], label: "ANTHROPIC_API_KEY (o un perfil de `ant auth login` en el servidor)" }],
-    signup: "https://console.anthropic.com",
+    requires: [{ anyOf: ["EVOLVIX_LLM_MODEL"], label: "EVOLVIX_LLM_MODEL (id del modelo de chat)" }, { anyOf: ["OPENAI_API_KEY", "ANTHROPIC_API_KEY"], label: "OPENAI_API_KEY (clave de un proyecto de OpenAI)" }],
+    optional: ["OPENAI_PROJECT_ID", "OPENAI_ORG_ID", "OPENAI_BASE_URL", "EVOLVIX_LLM_REASONING"],
+    signup: "https://platform.openai.com",
     guide: [
-      "Crea la organización en la consola de Anthropic y añade un método de pago con un límite de gasto mensual.",
-      "En el servidor, inicia sesión con `ant auth login`, o crea una API key en la consola → ANTHROPIC_API_KEY.",
-      "Elige el modelo Claude en la consola y pon su id en EVOLVIX_LLM_MODEL (el código no fija ninguno).",
+      "Entra en platform.openai.com con la cuenta de la empresa, añade un método de pago y fija un límite de gasto mensual en Billing → Limits.",
+      "Crea un proyecto para Evolvix (Settings → Projects) y, dentro, una API key → OPENAI_API_KEY. La clave va solo en el servidor (.env.production), nunca en el chat.",
+      "Elige un modelo de chat con llamadas a funciones (function calling) disponible en tu proyecto y pon su id exacto en EVOLVIX_LLM_MODEL (el código no fija ninguno).",
+      "Si es un modelo de razonamiento, añade EVOLVIX_LLM_REASONING=on para que cada agente use su nivel de esfuerzo.",
     ],
   },
   {
@@ -173,13 +175,15 @@ export const CONNECTIONS: ConnectionDef[] = [
     ],
   },
   {
-    key: "VOYAGE", name: "Voyage AI (memoria de Jarvis)", category: "Inteligencia artificial", priority: 12, probe: "VOYAGE",
+    key: "EMBEDDINGS", name: "Memoria semántica de Jarvis (embeddings de OpenAI)", category: "Inteligencia artificial", priority: 12, probe: "EMBEDDINGS",
     unlocks: "Memoria semántica real de Jarvis: recuerda decisiones y criterios por significado, no solo por palabras.",
-    requires: [{ anyOf: ["VOYAGE_API_KEY"] }, { anyOf: ["EVOLVIX_EMBEDDING_MODEL"], label: "EVOLVIX_EMBEDDING_MODEL (modelo de 1024 dimensiones)" }],
-    signup: "https://www.voyageai.com",
+    requires: [{ anyOf: ["OPENAI_API_KEY", "VOYAGE_API_KEY"], label: "OPENAI_API_KEY (la misma de los agentes)" }, { anyOf: ["EVOLVIX_EMBEDDING_MODEL"], label: "EVOLVIX_EMBEDDING_MODEL (modelo que admita 1024 dimensiones)" }],
+    optional: ["EVOLVIX_EMBEDDING_PROVIDER"],
+    signup: "https://platform.openai.com",
     guide: [
-      "Crea la cuenta en Voyage AI y una API key → VOYAGE_API_KEY.",
-      "Elige un modelo de embeddings con salida de 1024 dimensiones → EVOLVIX_EMBEDDING_MODEL. Al cambiar de modelo, vuelve a sembrar la memoria (pnpm db:seed).",
+      "Usa la misma OPENAI_API_KEY de los agentes.",
+      "Elige un modelo de embeddings de OpenAI que permita reducir la salida a 1024 dimensiones → EVOLVIX_EMBEDDING_MODEL.",
+      "Después vuelve a sembrar la memoria (pnpm db:seed --essentials) para re-embeber los criterios con el modelo nuevo.",
     ],
   },
   {

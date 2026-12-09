@@ -93,7 +93,7 @@ describe("runReadiness on the SANDBOX recordings", () => {
     const view = { asin: "B0X", marketplace: "AMAZON_US", presence: "NOT_LISTED", mode: "SANDBOX", observation: null, fees: null, feePrice: null, errors: [], calls: 1 } as unknown as AmazonMarketView;
     const gw = { amazonMarketView: async () => view } as never;
     expect((await runReadiness("AMAZON_NA", deps({ gateway: gw }))).status).toBe("INCONCLUSIVE");
-    const n = await runReadiness("ANTHROPIC", deps());
+    const n = await runReadiness("OPENAI", deps());
     expect([n.status, n.latencyMs]).toEqual(["NOT_APPLICABLE", null]);
   });
 

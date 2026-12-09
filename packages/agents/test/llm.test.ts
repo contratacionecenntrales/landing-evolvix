@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { describe, expect, it } from "vitest";
 import {
-  AGENT_DEFINITIONS, AnthropicProvider, createLlmProvider, keywordInsightsFromRows, LlmNotConfiguredError, parseQuoteLines,
+  AGENT_DEFINITIONS, AnthropicProvider, OpenAIProvider, llmVendor, createLlmProvider, keywordInsightsFromRows, LlmNotConfiguredError, parseQuoteLines,
   parseReviewLines, SandboxProvider, type BetaMessagesClient, type LlmRequest,
 } from "../src/index.js";
 import { SandboxHelium10Client } from "@evolvix/connectors";
@@ -59,10 +59,17 @@ describe("createLlmProvider", () => {
   });
   it("LIVE requires the model id and credentials", () => {
     expect(() => createLlmProvider({ EVOLVIX_MODE: "LIVE", ANTHROPIC_API_KEY: "k" })).toThrow(LlmNotConfiguredError);
-    expect(() => createLlmProvider({ EVOLVIX_MODE: "LIVE", EVOLVIX_LLM_MODEL: "m" })).toThrow(/ANTHROPIC_API_KEY/);
+    expect(() => createLlmProvider({ EVOLVIX_MODE: "LIVE", EVOLVIX_LLM_MODEL: "m" })).toThrow(/OPENAI_API_KEY/);
+    expect(() => createLlmProvider({ EVOLVIX_MODE: "LIVE", EVOLVIX_LLM_MODEL: "m", EVOLVIX_LLM_PROVIDER: "anthropic" })).toThrow(/ANTHROPIC_API_KEY/);
+    expect(() => createLlmProvider({ EVOLVIX_MODE: "LIVE", EVOLVIX_LLM_MODEL: "m", EVOLVIX_LLM_PROVIDER: "otro" })).toThrow(/no válido/);
+    // only Claude credentials (older servers) → Claude; otherwise OpenAI by default
     const p = createLlmProvider({ EVOLVIX_MODE: "LIVE", EVOLVIX_LLM_MODEL: "m", ANTHROPIC_API_KEY: "k" });
+    expect(p).toBeInstanceOf(AnthropicProvider);
     expect(p.mode).toBe("LIVE");
     expect(p.model).toBe("m");
+    const o = createLlmProvider({ EVOLVIX_MODE: "LIVE", EVOLVIX_LLM_MODEL: "m", OPENAI_API_KEY: "sk-test", ANTHROPIC_API_KEY: "k" });
+    expect(o).toBeInstanceOf(OpenAIProvider);
+    expect(llmVendor({})).toBe("openai");
   });
 });
 

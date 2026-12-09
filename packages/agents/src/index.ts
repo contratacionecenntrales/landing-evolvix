@@ -10,7 +10,8 @@ export type { LlmProvider, LlmRequest, LlmResponse, ModelRequest, TextSink, Cont
 export { normalizeText, tokens, hasStem, r2, r4 } from "./text.js";
 export { AnthropicProvider, type BetaMessagesClient, type BetaStreamLike } from "./llm/anthropic.js";
 export { SandboxProvider, SANDBOX_MODEL } from "./llm/sandbox.js";
-export { createLlmProvider, LlmNotConfiguredError } from "./llm/factory.js";
+export { createLlmProvider, llmVendor, LlmNotConfiguredError, type LlmVendor } from "./llm/factory.js";
+export { OpenAIProvider, OpenAIError, probeOpenAI, toOpenAIMessages, toOpenAITools, fromOpenAI, readSse, type OpenAIFetch, type OpenAIProviderOptions, type FetchResponseLike, type ChatMessage } from "./llm/openai.js";
 export { SILICONE_REVIEWS, SILICONE_QUOTES, sandboxContext } from "./sandbox/fixtures.js";
 export { draftListing } from "./sandbox/playbooks.js";
 export { probeAnthropic, type ModelsClient } from "./llm/probe.js";

@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { AgentRuntime, AnthropicProvider, MemoryRunStore, SandboxProvider, type BetaMessagesClient } from "@evolvix/agents";
+import { AgentRuntime, AnthropicProvider, OpenAIProvider, MemoryRunStore, SandboxProvider, type BetaMessagesClient } from "@evolvix/agents";
 import { describe, expect, it } from "vitest";
 import { EventChannel, JarvisCore, LiveJarvisLlm, SandboxJarvisLlm, type AgentDispatchPort, type JarvisEvent } from "../src/index.js";
 import { AS_OF, sandboxJarvis, silicone, stepClock } from "./helpers.js";
@@ -294,6 +294,32 @@ describe("JarvisCore · LIVE adapter (scripted client)", () => {
     const cfo = [...store.runs.values()].find((r) => r.agent === "CFO")!;
     expect(cfo.parentRunId).toBe("run_0001");
     expect(store.get("run_0001")).toMatchObject({ mode: "LIVE", model: "test-model", finish: { tokensIn: 40, tokensOut: 20 } });
+  });
+
+  it("the same LIVE turn on OpenAI: streamed SSE, function calls, tool messages and the final answer", async () => {
+    const { data, memory } = await sandboxJarvis();
+    const evalId = silicone(data).evaluations[0]!.id;
+    const bodies: Array<{ messages: Array<{ role: string; tool_call_id?: string; content?: string | null }>; tools: unknown[] }> = [];
+    const turn = (chunks: unknown[]) => {
+      const bytes = new TextEncoder().encode(chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n");
+      let done = false;
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({}), text: async () => "", body: { getReader: () => ({ read: async () => (done ? { done: true } : ((done = true), { done: false, value: bytes })) }) } };
+    };
+    const script = [
+      [{ id: "a", model: "served", choices: [{ delta: { content: "Reviso." , tool_calls: [{ index: 0, id: "c1", function: { name: "pipeline_overview", arguments: "{}" } }] }, finish_reason: "tool_calls" }] }],
+      [{ id: "b", model: "served", choices: [{ delta: { tool_calls: [{ index: 0, id: "c2", function: { name: "delegate", arguments: JSON.stringify({ tasks: [{ agent: "CFO", objective: "Escandallo", evaluationId: evalId }] }) } }] }, finish_reason: "tool_calls" }] }],
+      [{ id: "c", model: "served", choices: [{ delta: { content: "Margen según el CFO." }, finish_reason: "stop" }] }, { id: "c", choices: [], usage: { prompt_tokens: 30, completion_tokens: 9 } }],
+    ];
+    const fetch = async (_url: string, init: { body?: string }) => { bodies.push(JSON.parse(init.body ?? "{}")); return turn(script[bodies.length - 1]!); };
+    const core = new JarvisCore({ llm: new LiveJarvisLlm(new OpenAIProvider({ model: "chat-model", apiKey: "sk-test", fetch })), agentLlm: new SandboxProvider(), store: new MemoryRunStore(), data, memory, clock: stepClock() });
+    const events = await collect(core.chat({ message: "¿Cuánta caja necesita el lote de silicona?", conversationId: "o" }));
+    expect(events[events.length - 1]).toMatchObject({ type: "turn.finished", status: "SUCCEEDED", answer: "Margen según el CFO." });
+    expect(events.filter((e) => e.type === "text").map((e) => (e as { delta: string }).delta).join("")).toBe("Reviso.Margen según el CFO.");
+    expect(bodies[0]!.messages[0]!.role).toBe("system");
+    expect(bodies[0]!.tools.length).toBe(11);
+    const last = bodies[2]!.messages;
+    expect(last.filter((m) => m.role === "tool").map((m) => m.tool_call_id)).toEqual(["c1", "c2"]);
+    expect(events.some((e) => e.type === "agent.finished")).toBe(true);
   });
 
   it("refusal and max_tokens fail the turn explicitly", async () => {

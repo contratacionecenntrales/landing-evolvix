@@ -4,7 +4,7 @@
  * pnpm ops:study [--queue] [productId…] — cross-market Amazon study (6 marketplaces) now.
  * pnpm ops:swarm "orden" [--queue]      — swarm mission over Postgres (inline, or the worker with --queue).
  * pnpm ops:watch [--queue]             — weekly stress watch of the pipeline now (bulk analysis vs the previous round → alerts).
- * pnpm ops:connections [--probe]       — status of every external source (variable names only) and, with --probe, a read-only check of each.
+ * pnpm ops:connections [--probe] [KEY…] — status of every external source (variable names only) and, with --probe, a read-only check of each (or of the named ones, e.g. OPENAI EMBEDDINGS).
  * pnpm ops:calibrate [resultados.csv | --sandbox] — learning loop: record launch results (optional) and calibrate the Gatekeeper policy (proposal only; the CEO decides in /aprendizaje).
  * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; FBA stock cover and reorder point; recalibrates if results changed).
  * pnpm ops:preflight                — F12: can this server run for real (database, migrations, Redis, access, LLM) and the route to the first real niche. Exit 1 if something blocks.
@@ -124,7 +124,8 @@ try {
     }
   } else if (cmd === "connections") {
     const conn = createConnectionsRuntime({ db: rt.db });
-    const probes = rest.includes("--probe") ? new Map((await conn.probeAll("cli")).map((p) => [p.key, p])) : null;
+    const only = rest.filter((a) => !a.startsWith("--")).map((k) => k.toUpperCase());
+    const probes = rest.includes("--probe") ? new Map((await conn.probeAll("cli", only)).map((p) => [p.key, p])) : null;
     const o = await conn.overview();
     console.log(`Conexiones · modo ${o.mode} · ${o.ready}/${o.total} listas${o.next ? ` · siguiente paso: ${o.next.def.name}` : ""}`);
     for (const c of o.connections) {

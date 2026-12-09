@@ -41,7 +41,7 @@ describe("Puesta en marcha: preflight (F12)", () => {
 describe("Puesta en marcha: ruta al primer nicho real (F12)", () => {
   const base: GoLiveFacts = {
     preflight: assessPreflight(healthy),
-    connections: { ready: ["AMAZON_NA", "ANTHROPIC"], live: ["AMAZON_NA", "ANTHROPIC"] },
+    connections: { ready: ["AMAZON_NA", "OPENAI"], live: ["AMAZON_NA", "OPENAI"] },
     readiness: { verified: 0, total: 9, mismatches: [], checked: 0 },
     niche: null, evaluation: null, agentsRun: 0, decision: null, launch: null, outcomes: 0,
   };
