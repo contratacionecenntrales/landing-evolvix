@@ -1,5 +1,6 @@
 "use server";
 
+import { guard } from "@/lib/guard";
 import { revalidatePath } from "next/cache";
 import { LaunchNotRecordedError } from "@evolvix/db";
 import { launchOutcomeSchema } from "@evolvix/gatekeeper";
@@ -24,6 +25,7 @@ function num(fd: FormData, k: string, percent = false): number | undefined {
 }
 
 export async function recordLaunchAction(_: LearnState, fd: FormData): Promise<LearnState> {
+  await guard("recordLaunchAction", "OPERATOR", [_, fd]);
   const launched = String(fd.get("launchedAt") ?? "");
   const candidate = {
     marketplace: String(fd.get("marketplace") ?? ""),
@@ -47,6 +49,7 @@ export async function recordLaunchAction(_: LearnState, fd: FormData): Promise<L
 }
 
 export async function importLaunchesAction(_: LearnState, fd: FormData): Promise<LearnState> {
+  await guard("importLaunchesAction", "OPERATOR", [_, fd]);
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Selecciona un archivo CSV (descarga la plantilla si no la tienes)." };
   if (file.size > MAX_BYTES) return { error: "El archivo supera 5 MB." };
@@ -60,6 +63,7 @@ export async function importLaunchesAction(_: LearnState, fd: FormData): Promise
 }
 
 export async function loadSandboxLaunchesAction(): Promise<LearnState> {
+  await guard("loadSandboxLaunchesAction", "OPERATOR", []);
   if (process.env.EVOLVIX_MODE === "LIVE") return { error: "En LIVE solo cuentan los lanzamientos reales." };
   const t = await sandboxLaunchTexts();
   const r = await getLearning().loadSandbox(t.bulk, t.launches);
@@ -68,6 +72,7 @@ export async function loadSandboxLaunchesAction(): Promise<LearnState> {
 }
 
 export async function calibrateAction(): Promise<LearnState> {
+  await guard("calibrateAction", "OPERATOR", []);
   const r = await getLearning().calibrate("web:CEO");
   revalidatePath("/aprendizaje");
   return r.result.proposal
@@ -76,6 +81,7 @@ export async function calibrateAction(): Promise<LearnState> {
 }
 
 export async function decideCalibrationAction(runId: string, decision: "ACCEPT" | "REJECT", _: LearnState, fd: FormData): Promise<LearnState> {
+  await guard("decideCalibrationAction", "OWNER", [runId, decision, _, fd]);
   const note = String(fd.get("note") ?? "").trim().slice(0, 500);
   try {
     const r = await getLearning().decide(runId, decision, note);
@@ -97,6 +103,7 @@ export async function decideCalibrationAction(runId: string, decision: "ACCEPT" 
 }
 
 export async function revertPolicyAction(): Promise<LearnState> {
+  await guard("revertPolicyAction", "OWNER", []);
   const r = await getLearning().revert("Vuelta a la política del código (CEO).");
   revalidatePath("/aprendizaje");
   revalidatePath("/");
@@ -106,6 +113,7 @@ export async function revertPolicyAction(): Promise<LearnState> {
 // ─── F11 · ventas reales de los lanzamientos ─────────────────────────────────
 
 export async function trackLaunchAction(_: LearnState, fd: FormData): Promise<LearnState> {
+  await guard("trackLaunchAction", "OPERATOR", [_, fd]);
   const marketplace = String(fd.get("marketplace") ?? "") as MarketplaceId;
   const launched = String(fd.get("launchedAt") ?? "");
   if (!MARKETPLACES.includes(marketplace)) return { error: "Elige el marketplace." };
@@ -124,12 +132,14 @@ export async function trackLaunchAction(_: LearnState, fd: FormData): Promise<Le
 }
 
 export async function untrackLaunchAction(trackingId: string): Promise<LearnState> {
+  await guard("untrackLaunchAction", "OPERATOR", [trackingId]);
   await getLearning().untrack(trackingId);
   revalidatePath("/aprendizaje");
   return { ok: true, message: "Seguimiento detenido; sus lecturas se conservan." };
 }
 
 export async function readSalesAction(): Promise<LearnState> {
+  await guard("readSalesAction", "OPERATOR", []);
   const r = await (await getQueue()).enqueue("launch-sales", { trigger: "manual:CEO" });
   revalidatePath("/aprendizaje");
   revalidatePath("/", "layout");
@@ -140,6 +150,7 @@ export async function readSalesAction(): Promise<LearnState> {
 }
 
 export async function confirmReadingAction(readingId: string, _: LearnState, fd: FormData): Promise<LearnState> {
+  await guard("confirmReadingAction", "OPERATOR", [readingId, _, fd]);
   const tacos = num(fd, "tacos", true);
   if (tacos === undefined || Number.isNaN(tacos)) return { error: "El TACoS es obligatorio (publicidad / ingresos sin IVA, en %)." };
   const extra = {

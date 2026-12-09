@@ -1,5 +1,6 @@
 "use server";
 
+import { guard } from "@/lib/guard";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { DEPARTMENT_AGENTS, LlmNotConfiguredError, type DepartmentAgent } from "@evolvix/agents";
@@ -8,6 +9,7 @@ import { getAgentDispatch, queueAgentOnEvaluation } from "@/lib/agents";
 export type AgentFormState = { error?: string; values?: Record<string, string> } | undefined;
 
 export async function runAgentAction(evaluationId: string, _: AgentFormState, fd: FormData): Promise<AgentFormState> {
+  await guard("runAgentAction", "OPERATOR", [evaluationId, _, fd]);
   const values = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""]));
   const agent = values.agent as DepartmentAgent;
   if (!(DEPARTMENT_AGENTS as readonly string[]).includes(agent)) return { error: "Agente desconocido.", values };
@@ -28,6 +30,7 @@ export async function runAgentAction(evaluationId: string, _: AgentFormState, fd
 
 /** «Reintentar»: the same agent, task and evaluation as a new queued run. */
 export async function retryAgentRunAction(runId: string): Promise<{ error?: string } | undefined> {
+  await guard("retryAgentRunAction", "OPERATOR", [runId]);
   let next: string;
   try {
     next = (await getAgentDispatch().retry(runId)).runId;

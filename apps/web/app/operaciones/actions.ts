@@ -1,5 +1,6 @@
 "use server";
 
+import { guard } from "@/lib/guard";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getOps, getQueue } from "@/lib/ops";
@@ -14,6 +15,7 @@ function refresh() {
 
 /** Sync the marketplaces now: inline without Redis, queued for the worker with REDIS_URL. */
 export async function syncNowAction(_: OpsState, fd: FormData): Promise<OpsState> {
+  await guard("syncNowAction", "OPERATOR", [_, fd]);
   const productId = fd.get("productId");
   try {
     const q = await getQueue();
@@ -31,6 +33,7 @@ export async function syncNowAction(_: OpsState, fd: FormData): Promise<OpsState
 }
 
 export async function briefingNowAction(_: OpsState): Promise<OpsState> {
+  await guard("briefingNowAction", "OPERATOR", [_]);
   try {
     const r = await (await getQueue()).enqueue("daily-briefing", { trigger: "manual:CEO" });
     refresh();
@@ -44,6 +47,7 @@ export async function briefingNowAction(_: OpsState): Promise<OpsState> {
 
 /** F8: the weekly stress watch of the pipeline, now (inline without Redis, queued for the worker with REDIS_URL). */
 export async function watchNowAction(_: OpsState): Promise<OpsState> {
+  await guard("watchNowAction", "OPERATOR", [_]);
   try {
     const r = await (await getQueue()).enqueue("portfolio-watch", { trigger: "manual:CEO" });
     refresh();
@@ -63,6 +67,7 @@ const alertSchema = z.object({ id: z.string().min(1), op: z.enum(["ACKNOWLEDGED"
 
 /** The CEO marks an alert as seen, or closes it. */
 export async function alertAction(_: OpsState, fd: FormData): Promise<OpsState> {
+  await guard("alertAction", "OPERATOR", [_, fd]);
   const parsed = alertSchema.safeParse({ id: fd.get("id"), op: fd.get("op") });
   if (!parsed.success) return { error: "Acción no válida." };
   const ok = await getOps().repos.ops.setAlertStatus(parsed.data.id, parsed.data.op, "CEO", new Date());

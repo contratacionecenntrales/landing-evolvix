@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { accessConfig, SESSION_COOKIE, verifySession } from "./lib/session";
+import { requestAllowed } from "./lib/roles";
+import { accessConfig, readSession, SESSION_COOKIE } from "./lib/session";
 
 /**
  * Access protection (F12). Every page, server action and API route goes through here, except the sign-in page and
@@ -23,7 +24,14 @@ export async function middleware(req: NextRequest) {
     );
   }
   if (path === "/acceso") return NextResponse.next();
-  if (await verifySession(req.cookies.get(SESSION_COOKIE)?.value, process.env, Date.now())) return NextResponse.next();
+  const user = await readSession(req.cookies.get(SESSION_COOKIE)?.value, process.env, Date.now());
+  if (user) {
+    // Mejora 10 · roles: readers never write; owner-only rooms (users, audit trail)
+    const verdict = requestAllowed({ path, method: req.method, isAction: req.method === "POST" && req.headers.has("next-action"), role: user.role });
+    if (verdict.ok) return NextResponse.next();
+    if (isApi || req.method !== "GET") return NextResponse.json({ error: verdict.reason }, { status: 403 });
+    return new NextResponse(`<!doctype html><html lang="es"><meta charset="utf-8"><title>Sin permiso · Evolvix</title><body style="font-family:system-ui;max-width:40rem;margin:4rem auto;padding:0 1rem;line-height:1.5"><h1 style="font-size:1.25rem">Sin permiso</h1><p>${verdict.reason}</p><p><a href="/jarvis">Volver</a></p></body></html>`, { status: 403, headers: { "content-type": "text/html; charset=utf-8" } });
+  }
   if (isApi) return NextResponse.json({ error: "Sesión caducada o sin iniciar." }, { status: 401 });
   const to = new URL("/acceso", req.url);
   to.searchParams.set("next", path + req.nextUrl.search);

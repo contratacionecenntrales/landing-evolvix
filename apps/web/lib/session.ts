@@ -59,21 +59,46 @@ export async function checkPassword(candidate: string, env: Env): Promise<boolea
   return same(await hmac(secret, `pw:${candidate.trim()}`), await passwordDigest(env));
 }
 
-export async function issueSession(env: Env, nowMs: number): Promise<{ token: string; maxAge: number }> {
+/** Mejora 10 · who the session belongs to. `id` null = the shared password (the owner). */
+export type SessionRole = "OWNER" | "OPERATOR" | "VIEWER";
+export interface SessionUser { id: string | null; name: string; role: SessionRole }
+export const SHARED_OWNER: SessionUser = { id: null, name: "CEO (contraseña compartida)", role: "OWNER" };
+
+const b64urlText = (t: string) => b64url(enc.encode(t).buffer as ArrayBuffer);
+const fromB64url = (t: string) => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
+
+export async function issueSession(env: Env, nowMs: number, user: SessionUser = SHARED_OWNER): Promise<{ token: string; maxAge: number }> {
   const maxAge = SESSION_HOURS * 3600;
   const exp = Math.floor(nowMs / 1000) + maxAge;
-  const sig = await hmac(env.EVOLVIX_SESSION_SECRET!.trim(), `v1.${exp}.${await passwordDigest(env)}`);
-  return { token: `v1.${exp}.${sig}`, maxAge };
+  const payload = b64urlText(JSON.stringify({ s: user.id, n: user.name, r: user.role }));
+  const sig = await hmac(env.EVOLVIX_SESSION_SECRET!.trim(), `v2.${exp}.${payload}.${await passwordDigest(env)}`);
+  return { token: `v2.${exp}.${payload}.${sig}`, maxAge };
+}
+
+/** The signed session's user, or null. v1 tokens (before mejora 10) are the shared password: the owner. */
+export async function readSession(token: string | undefined, env: Env, nowMs: number): Promise<SessionUser | null> {
+  if (!token || !accessConfig(env).enabled) return null;
+  const secret = env.EVOLVIX_SESSION_SECRET!.trim();
+  const v1 = /^v1\.(\d{9,12})\.([A-Za-z0-9_-]{43})$/.exec(token);
+  if (v1) {
+    const exp = Number(v1[1]);
+    if (exp * 1000 <= nowMs) return null;
+    return same(v1[2]!, await hmac(secret, `v1.${exp}.${await passwordDigest(env)}`)) ? SHARED_OWNER : null;
+  }
+  const v2 = /^v2\.(\d{9,12})\.([A-Za-z0-9_-]{1,600})\.([A-Za-z0-9_-]{43})$/.exec(token);
+  if (!v2) return null;
+  const exp = Number(v2[1]);
+  if (exp * 1000 <= nowMs) return null;
+  if (!same(v2[3]!, await hmac(secret, `v2.${exp}.${v2[2]}.${await passwordDigest(env)}`))) return null;
+  try {
+    const p = JSON.parse(fromB64url(v2[2]!)) as { s: string | null; n: string; r: SessionRole };
+    if (!["OWNER", "OPERATOR", "VIEWER"].includes(p.r) || typeof p.n !== "string") return null;
+    return { id: p.s ?? null, name: p.n, role: p.r };
+  } catch { return null; }
 }
 
 export async function verifySession(token: string | undefined, env: Env, nowMs: number): Promise<boolean> {
-  if (!token || !accessConfig(env).enabled) return false;
-  const m = /^v1\.(\d{9,12})\.([A-Za-z0-9_-]{43})$/.exec(token);
-  if (!m) return false;
-  const exp = Number(m[1]);
-  if (exp * 1000 <= nowMs) return false;
-  const expected = await hmac(env.EVOLVIX_SESSION_SECRET!.trim(), `v1.${exp}.${await passwordDigest(env)}`);
-  return same(m[2]!, expected);
+  return (await readSession(token, env, nowMs)) !== null;
 }
 
 /** Where to go after signing in: only a local path (no open redirect). */

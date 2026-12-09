@@ -81,9 +81,9 @@ async function swarmOverview() {
  * memory so Jarvis recalls it in later conversations.
  */
 export async function recordDecision(input: {
-  productId: string; evaluationId: string | null; type: DecisionType; rationale: string; jarvisRunId: string | null; decidedAt: Date;
+  productId: string; evaluationId: string | null; type: DecisionType; rationale: string; jarvisRunId: string | null; decidedAt: Date; decidedBy?: string;
 }) {
-  const { decision, productName } = await getRepos().decisions.decide({ ...input, decidedBy: "CEO" });
+  const { decision, productName } = await getRepos().decisions.decide({ ...input, decidedBy: input.decidedBy ?? "CEO" });
   await getMemory().remember({
     kind: "DECISION", productId: input.productId, sourceKey: `decision:${decision.id}`, createdAt: input.decidedAt,
     content: `${fmt.isoDate(input.decidedAt)} · Decisión del CEO sobre ${productName}: ${DECISION_LABEL[input.type]}. ${input.rationale}`,

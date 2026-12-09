@@ -81,6 +81,7 @@ que cada elegido pasó cada filtro) y el **Arquitecto de marcas** agrupa los gan
 | Piloto automático (F15 ✅) | `@evolvix/ops` `planAutopilotCycle` + `ceoInbox` + `autopilotReport` + `automationCatalog` (puros, política `evolvix-autopilot-2026.12`) · `@evolvix/db` `createAutopilotRuntime` (misión del enjambre en rotación, re-evaluación, turno de Jarvis con los 6 agentes) · `AutopilotSetting`, `AutopilotCycle` · el worker corre un ciclo cada 30 min (F17; antes 60) · sala `/configuracion` (interruptor, temas, bandeja del CEO, tareas automáticas, 13 conexiones) · `pnpm ops:autopilot [--plan\|--pause\|--resume]` |
 | CEO delegado (F16 ✅) | `@evolvix/ops` `planDelegatedDecisions` (puro, política `evolvix-delegation-2026.12`) · `createAutopilotRuntime` `decide` / `delegatedLog` / `revertDecision` · `AutopilotSetting.delegated` (por defecto sí) · desde `2026.12.1` solo aprueba lo que supera los filtros del Top 5 de hoy, `AutopilotCycle.decisions` · sección «CEO delegado» en `/configuracion` (reglas, decisiones con motivo, «Deshacer», aplazadas) · `pnpm ops:autopilot --delegate\|--no-delegate` |
 | Top 5 y marcas (F17 ✅) | `@evolvix/ops` `dailyTopPicks` + `brandArchitecture` + `winnersLines` (puros, política `evolvix-winners-2026.12`) · `@evolvix/db` `createWinnersRuntime` (pipeline → `evaluatePortfolio` → filtros → marcas) · `WinnersReport` (uno por día local) · acción `WINNERS` del piloto (primer ciclo desde las 06:00) · departamento `PLATFORM` en el organigrama · sala `/ganadores` · `pnpm ops:winners [--json]` |
+| Usuarios y auditoría (mejora 10 ✅) | `@evolvix/db` `createAccessRuntime` (usuarios con scrypt, roles OWNER/OPERATOR/VIEWER, `AuditEvent`, `summarizeArgs` sin secretos) · sesión v2 firmada con el usuario y su rol (`lib/session.ts`) · `lib/roles.ts` (`requestAllowed`, salas solo del propietario) · `lib/guard.ts` (cada server action: rol + evento de auditoría) · salas `/usuarios` y `/auditoria` · salida por `POST /salir` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -108,6 +109,7 @@ evolvix/
 │       │   │                     #   F15: /configuracion (piloto automático, temas, bandeja del CEO, tareas automáticas, 13 conexiones)
 │       │   │                     #   F17: /ganadores (Top 5 del día con evidencia y riesgos, marcas por sector, 7 días)
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
+│       │   │                     #   Mejora 10: /usuarios · /auditoria (solo propietario) · /salir (POST, cierra la sesión)
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
 │       │   │                     #   memoria · F6: Managers, enjambre en vivo, Kanban Aprobar/Más datos/Descartar,
@@ -243,7 +245,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -254,6 +256,7 @@ evolvix/
 │                                 #   F14: improvement-runtime.ts (facts, audit, overview, decide, notice)
 │                                 #   F15: autopilot-runtime.ts (facts, cycle, configure, overview, inbox, dailyReport, notice)
 │                                 #   F17: winners-runtime.ts (run, today, latest, history, brandThemes)
+│                                 #   Mejora 10: access-runtime.ts (createUser, authenticate, current, update, list, record, trail)
 │                                 #   F10·E2: learning.ts (activeGatekeeperPolicy, record, importCsv, loadSandbox, calibrate, decide, revert)
 │                                 #   F11: learning.ts (track, untrack, salesPort, confirmReading, calibrateIfChanged, salesOverview, notice)
 ```
@@ -366,6 +369,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - **F17** `WinnersReport` (uno por fecha local Europe/Madrid: Top 5 con evidencia y riesgos, productos excluidos por filtro, propuestas de
   marca, versiones de política; recalcular el mismo día lo sustituye)
 - **Mejora 9** `WorkerHeartbeat` (una fila `worker`: arranque, último latido, modo, versión, `downNotifiedAt` del aviso de caída)
+- **Mejora 10** `User` (correo único, nombre, rol OWNER/OPERATOR/VIEWER, hash scrypt, activo, último acceso, creado por) · `AuditEvent` (instante,
+  persona, rol, acción, resultado OK/DENIED/FAILED, sala, detalle sin secretos, IP; migración `users_audit`)
 - **Mejora 5** `OpsJobKind.COMPETITOR_WATCH` (migración `competitor_watch`): el historial son los `DataImport` de Xray del nicho (también los
   sustituidos); sus alertas `COMPETITOR_*` son de evento y llevan `data.importId` de los dos exports comparados
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
@@ -955,13 +960,29 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     **TikTok API for Business** (13 conexiones; prueba = moneda y zona horaria del anunciante). SANDBOX: `tiktok-ads.json`
     (`scripts/build-tiktok-ads.py`: campaña «GMV Max · <id> · contenedores» y una de marca que se ignora, 2 páginas) → contenedores en TikTok US:
     TACoS ≈ 13,6 %, ACOS ≈ 32 %. 546 tests.
+  - **10 · Usuarios con roles y registro de auditoría** (`@evolvix/db` `createAccessRuntime`; `User`, `AuditEvent`, migración `users_audit`):
+    cada persona entra con su correo y su contraseña (scrypt N=2¹⁵, ≥ 12 caracteres; correo desconocido, contraseña mala o usuario desactivado
+    dan la misma respuesta y el mismo tiempo). La contraseña compartida del equipo sigue entrando como **propietario** (correo vacío). La
+    cookie (v2) firma el usuario y su rol con HMAC; las v1 siguen valiendo como propietario. Roles:
+    - **Propietario**: todo, y solo él usuarios, registro de auditoría, decisiones de producto, política (aceptar calibración, volver a la del
+      código), piloto automático y delegación;
+    - **Operador**: el día a día (nichos, subidas, evaluaciones, agentes, enjambre, análisis, alertas, ventas, Top 5);
+    - **Lector**: mira; ninguna escritura.
+    Dos capas: el `middleware.ts` responde 403 a un lector que lanza una server action o escribe en la API y a quien no es propietario en
+    `/usuarios` y `/auditoria`; cada una de las 45 server actions empieza por `guard(acción, rol mínimo, argumentos)`, que vuelve a leer el usuario
+    en la BD (desactivarlo corta el acceso al instante) y registra el evento **OK o DENIED** con la sala, la IP y un resumen de los argumentos
+    (contraseñas, claves y tokens como «[oculto]», textos cortados a 80). También se registran entradas (OK y fallidas) y salidas (`POST /salir`,
+    que un lector puede usar). Las decisiones del Command Center guardan el nombre de quien decide. Salas `/usuarios` (crear, cambiar rol,
+    activar/desactivar, cambiar contraseña; nadie se quita a sí mismo el rol de propietario) y `/auditoria` (200 últimos, filtros por persona,
+    acción y resultado). Sin contraseña configurada (SANDBOX local) el acceso sigue abierto y se registra como «Acceso abierto». 549 tests.
 
-### Estado del sistema (2026-12-08)
+### Estado del sistema (2026-12-09)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 546 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1-9 de la lista de 10 hechas (546 tests).
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 549 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 19 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
+  registro de auditoría, la última).
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
@@ -1287,6 +1308,10 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   siguiente ciclo. Los procesos que lanza el CEO a mano (chat, Sala de Juntas) no se bloquean: el tope es del piloto automático.
 - **Latido del worker (mejora 9)**: `/api/health` es la única ruta que el middleware deja sin sesión; no devuelve datos ni nombres. El
   cron del servidor usa el servicio `tools` (una ejecución corta cada 5 min). Si el webhook no está configurado, el aviso queda solo en la app.
+- **Usuarios y auditoría (mejora 10)**: el middleware corre en el edge y no escribe en la BD, así que sus 403 no quedan en el registro; las
+  server actions (donde ocurre todo cambio) sí, también las denegadas. Cambiar la contraseña de un usuario no cierra sus sesiones abiertas
+  (desactivarlo sí). Una server action no puede usar `arguments`: `guard` recibe la lista explícita de parámetros. El registro no se edita ni
+  se borra desde la app. La salida es una ruta `POST /salir` (no una server action) para que un lector también pueda salir.
 - **Top 5 y marcas (F17)**:
   - **Informa, no decide**: no crea evaluaciones ni mueve etapas; aprobar sigue siendo del CEO delegado (o del CEO). Filtros, pesos y mapa de
     sectores en `WINNERS_POLICY` (versionada); el informe guarda la versión de la política y la del Gatekeeper con que se calculó.

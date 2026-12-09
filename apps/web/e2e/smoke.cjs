@@ -455,6 +455,31 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("competitors:", await page.getByTestId("competitor-row").count(), "rows ·", entrants, "new ·", watchMsg.replace(/\s+/g, " ").slice(0, 90));
   await page.screenshot({ path: OUT + "31-competidores.png", fullPage: true });
 
+  // Mejora 10 · users with roles and the audit trail (open access in the smoke: the actor is «Acceso abierto», an owner)
+  if ((await page.getAttribute('[data-testid="who"]', "data-role")) !== "OWNER") throw new Error("roles: falta el indicador de quién eres");
+  await page.goto(BASE + "/usuarios");
+  const smokeEmail = `lector.${Date.now().toString(36)}@example.com`;
+  const createForm = page.getByTestId("user-create");
+  await createForm.locator('input[name="name"]').fill("Lector smoke");
+  await createForm.locator('input[name="email"]').fill(smokeEmail);
+  await createForm.locator('select[name="role"]').selectOption("VIEWER");
+  await createForm.locator('input[name="password"]').fill("clave-del-lector-1");
+  await createForm.getByRole("button", { name: "Crear usuario" }).click();
+  await page.getByTestId("users-ok").waitFor({ timeout: 15000 });
+  const row = page.locator(`[data-testid="user-row"][data-email="${smokeEmail}"]`);
+  if ((await row.getAttribute("data-role")) !== "VIEWER") throw new Error("usuarios: el lector no aparece con su rol");
+  await row.getByTestId("user-toggle").click();
+  await page.locator(`[data-testid="user-row"][data-email="${smokeEmail}"][data-active="0"]`).waitFor({ timeout: 15000 });
+  await page.screenshot({ path: OUT + "32-usuarios.png", fullPage: true });
+  await page.goto(BASE + "/auditoria?action=UserAction");
+  const auditRows = await page.getByTestId("audit-row").count();
+  if (auditRows < 2) throw new Error(`auditoría: ${auditRows} eventos de usuarios (esperaba crear + desactivar)`);
+  const auditText = await page.getByTestId("audit-row").first().innerText();
+  if (auditText.includes("clave-del-lector")) throw new Error("auditoría: aparece una contraseña");
+  await page.goto(BASE + "/auditoria");
+  console.log("users + audit:", auditRows, "user events ·", await page.getByTestId("audit-row").count(), "events in total");
+  await page.screenshot({ path: OUT + "33-auditoria.png", fullPage: true });
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

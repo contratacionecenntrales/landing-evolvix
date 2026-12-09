@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap, RefreshCw, Settings2, Trophy } from "lucide-react";
+import { Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap, RefreshCw, Settings2, Trophy, Users, ScrollText } from "lucide-react";
 import { alertCounts } from "@/lib/ops";
 import { learningNotice } from "@/lib/learning";
 import { improvementNotice } from "@/lib/improvement";
 import { autopilotNotice } from "@/lib/autopilot";
-import { accessConfig, SESSION_COOKIE, verifySession } from "@/lib/session";
-import { logoutAction } from "./acceso/actions";
+import { accessConfig, readSession, SESSION_COOKIE } from "@/lib/session";
+import { OPEN_ACCESS } from "@/lib/guard";
+import { ROLE_NAME } from "@/lib/roles";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -41,7 +42,8 @@ export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const access = accessConfig(process.env);
   // Signed out (only the sign-in page reaches here): no navigation and no data at all.
-  if (access.enabled && !(await verifySession((await cookies()).get(SESSION_COOKIE)?.value, process.env, Date.now()))) {
+  const who = access.enabled ? await readSession((await cookies()).get(SESSION_COOKIE)?.value, process.env, Date.now()) : OPEN_ACCESS;
+  if (!who) {
     return (
       <html lang="es">
         <body className="min-h-screen"><main className="p-6">{children}</main></body>
@@ -95,9 +97,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   ) : null}
                 </Link>
               ))}
+              {who.role === "OWNER" && [
+                { href: "/usuarios", label: "Usuarios y roles", Icon: Users },
+                { href: "/auditoria", label: "Registro de auditoría", Icon: ScrollText },
+              ].map(({ href, label, Icon }) => (
+                <Link key={href} href={href} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-2">
+                  <Icon aria-hidden className="size-4 text-ink-2" />{label}
+                </Link>
+              ))}
             </nav>
+            <div className="mt-6 text-xs text-ink-2" data-testid="who" data-role={who.role}>{who.name} · {ROLE_NAME[who.role]}</div>
             {access.enabled ? (
-              <form action={logoutAction} className="mt-6">
+              <form action="/salir" method="post" className="mt-2">
                 <button type="submit" data-testid="logout" className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-ink-2 hover:bg-surface-2">
                   <LogOut aria-hidden className="size-4" />Salir
                 </button>

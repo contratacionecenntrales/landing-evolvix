@@ -1240,3 +1240,44 @@ model WorkerHeartbeat {
   downNotifiedAt DateTime?
   updatedAt      DateTime  @updatedAt
 }
+
+/// Mejora 10 · roles: OWNER decides money and policy and manages users; OPERATOR runs the system; VIEWER only reads.
+enum UserRole {
+  OWNER
+  OPERATOR
+  VIEWER
+}
+
+/// Mejora 10 · a person with access. The shared password (EVOLVIX_ACCESS_PASSWORD) still signs in as the owner.
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  role         UserRole
+  /// scrypt$N$r$p$salt$hash (base64url); never the password.
+  passwordHash String
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// Mejora 10 · audit trail: who did what and when (every server action, sign-ins and denials). Field values are
+/// summarised and secrets are never stored.
+model AuditEvent {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  actorId   String?
+  actorName String
+  role      String
+  action    String
+  /// OK, DENIED or FAILED.
+  outcome   String
+  path      String?
+  detail    Json
+  ip        String?
+
+  @@index([at])
+  @@index([actorId, at])
+}

@@ -1,5 +1,6 @@
 "use server";
 
+import { guard } from "@/lib/guard";
 import { revalidatePath } from "next/cache";
 import { DECISION_LABEL, fmt } from "@evolvix/jarvis";
 import { z } from "zod";
@@ -18,12 +19,13 @@ const schema = z.object({
 
 /** The CEO approves / rejects / holds a product. Jarvis only proposes; this is the decision. */
 export async function decideAction(_: DecisionState, fd: FormData): Promise<DecisionState> {
+  const who = await guard("decideAction", "OWNER", [_, fd]);
   const str = (k: string) => { const v = fd.get(k); return typeof v === "string" && v !== "" ? v : null; };
   const parsed = schema.safeParse({
     productId: str("productId"), evaluationId: str("evaluationId"), jarvisRunId: str("jarvisRunId"), type: str("type"), rationale: str("rationale") ?? "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Decisión inválida." };
-  const { productName } = await recordDecision({ ...parsed.data, decidedAt: new Date() });
+  const { productName } = await recordDecision({ ...parsed.data, decidedAt: new Date(), decidedBy: who.id ? who.name : "CEO" });
   revalidatePath("/jarvis");
   revalidatePath("/");
   return { ok: true, message: `${DECISION_LABEL[parsed.data.type]}: ${productName}. Registrado en el pipeline y en la memoria de Jarvis.` };
@@ -44,6 +46,7 @@ const opportunitySchema = z.object({
  * `Radar · <producto>` for the 12-point validation; every decision is kept (history) and remembered by Jarvis.
  */
 export async function decideOpportunityAction(_: OpportunityState, fd: FormData): Promise<OpportunityState> {
+  await guard("decideOpportunityAction", "OPERATOR", [_, fd]);
   const parsed = opportunitySchema.safeParse(Object.fromEntries([...fd.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""])));
   if (!parsed.success) return { error: "Decisión inválida." };
   const { missionId, opportunityKey, action, note } = parsed.data;

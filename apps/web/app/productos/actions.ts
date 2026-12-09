@@ -1,5 +1,6 @@
 "use server";
 
+import { guard } from "@/lib/guard";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getOps, getQueue } from "@/lib/ops";
@@ -16,6 +17,7 @@ function refresh(productId?: string) {
 
 /** Cross-market Amazon study now (one product or all): inline without Redis, queued with REDIS_URL. */
 export async function studyNowAction(_: StudyState, fd: FormData): Promise<StudyState> {
+  await guard("studyNowAction", "OPERATOR", [_, fd]);
   const productId = fd.get("productId");
   const one = typeof productId === "string" && productId ? productId : undefined;
   try {
@@ -41,6 +43,7 @@ const asinSchema = z.object({
 
 /** Link the product to a reference ASIN (own or the competitor to benchmark) and study it right away. */
 export async function setAsinAction(_: StudyState, fd: FormData): Promise<StudyState> {
+  await guard("setAsinAction", "OPERATOR", [_, fd]);
   const parsed = asinSchema.safeParse({ productId: fd.get("productId"), asin: fd.get("asin") });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "ASIN no válido." };
   const { productId, asin } = parsed.data;

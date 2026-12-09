@@ -51,3 +51,4 @@ export { createSpendRuntime, startOfLocalDay, type SpendRuntime } from "./spend-
 export { createReviewMiningRuntime, competitorAsins, reviewCountry, type ReviewMiningResult, type ReviewMiningRuntime } from "./reviews-runtime.js";
 export { createDemandRuntime, type DemandRuntime, type ProductDemand } from "./demand-runtime.js";
 export { createCompetitorWatchRuntime, type CompetitorWatchRuntime } from "./competitors-runtime.js";
+export { createAccessRuntime, hashPassword, verifyPassword, summarizeArgs, ROLES, ROLE_LABEL, MIN_USER_PASSWORD, type AccessRuntime, type AuditInput, type Role } from "./access-runtime.js";

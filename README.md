@@ -346,6 +346,21 @@ Con un ciclo cada 30 minutos, el uso de Claude y de los scrapers crece solo. Cad
 - Al llegar al tope, el piloto automático deja de lanzar misiones o revisiones hasta el día siguiente; todo lo demás sigue funcionando.
 - Dónde verlo: tarjeta «Gasto de hoy» en Configuración y `pnpm ops:spend`. En SANDBOX el gasto es cero.
 
+## Usuarios con roles y registro de auditoría
+
+Con el acceso protegido (`EVOLVIX_ACCESS_PASSWORD` + `EVOLVIX_SESSION_SECRET`), el propietario crea en **Usuarios y roles** (`/usuarios`) una
+cuenta por persona: nombre, correo, rol y contraseña (≥ 12 caracteres, guardada con scrypt). Cada uno entra con su correo; la contraseña
+compartida (correo vacío) sigue entrando como propietario.
+
+| Rol | Puede |
+|---|---|
+| Propietario | Todo: usuarios, registro de auditoría, decisiones de producto, política, piloto automático y delegación |
+| Operador | El día a día: nichos, subidas, evaluaciones, agentes, enjambre, análisis, alertas, ventas |
+| Lector | Mirar; ninguna acción que cambie datos |
+
+**Registro de auditoría** (`/auditoria`): quién hizo qué, cuándo y desde dónde, también lo denegado, las entradas y las salidas. Contraseñas y
+claves aparecen como «[oculto]». Desactivar un usuario le corta el acceso en su siguiente acción.
+
 ## CEO delegado (Fase 16)
 
 El CEO ha delegado las decisiones. En cada ciclo del piloto automático, después de que Jarvis revise los productos con los 6 agentes,

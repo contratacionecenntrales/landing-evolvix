@@ -1,5 +1,6 @@
 "use server";
 
+import { guard } from "@/lib/guard";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseBulkCandidates } from "@evolvix/connectors";
@@ -21,6 +22,7 @@ async function startFromCsv(text: string, fileName: string, trigger: string) {
 }
 
 export async function uploadBatchAction(_: BatchState, fd: FormData): Promise<BatchState> {
+  await guard("uploadBatchAction", "OPERATOR", [_, fd]);
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Selecciona un archivo CSV (descarga la plantilla si no la tienes)." };
   if (file.size > MAX_BYTES) return { error: "El archivo supera 20 MB: divídelo en varios análisis." };
@@ -37,23 +39,27 @@ export async function uploadBatchAction(_: BatchState, fd: FormData): Promise<Ba
 }
 
 export async function sandboxBatchAction(): Promise<void> {
+  await guard("sandboxBatchAction", "OPERATOR", []);
   const r = await startFromCsv(await sandboxBatch(), "lote-sandbox-60.csv", "web:sandbox");
   if ("error" in r) throw new Error(r.error);
   redirect(`/analisis-masivo?run=${r.runId}`);
 }
 
 export async function pipelineBatchAction(): Promise<void> {
+  await guard("pipelineBatchAction", "OPERATOR", []);
   const { runId } = await getPortfolio().fromPipeline("web:pipeline");
   redirect(`/analisis-masivo?run=${runId}`);
 }
 
 export async function newRoundAction(previousRunId: string): Promise<void> {
+  await guard("newRoundAction", "OPERATOR", [previousRunId]);
   const { runId } = await getPortfolio().newRound(previousRunId, "web:round");
   redirect(`/analisis-masivo?run=${runId}`);
 }
 
 /** Finalist → niche «Lote · …» + product + full Gatekeeper evaluation; the CEO decides from there. */
 export async function promoteAction(runId: string, candidateId: string): Promise<void> {
+  await guard("promoteAction", "OPERATOR", [runId, candidateId]);
   const r = await getPortfolio().promote(runId, candidateId);
   revalidatePath("/");
   redirect(`/evaluaciones/${r.evaluationId}`);

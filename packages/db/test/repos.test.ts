@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createDemandRuntime, createRepos, createReviewMiningRuntime, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createCompetitorWatchRuntime, startOfLocalDay } from "../src/index.js";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createDemandRuntime, createRepos, createReviewMiningRuntime, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createCompetitorWatchRuntime, createAccessRuntime, summarizeArgs, verifyPassword, startOfLocalDay } from "../src/index.js";
 import { AUTOPILOT_POLICY, DELEGATION_POLICY, OPS_POLICY, WINNERS_POLICY, type TopPicksReport } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -978,4 +978,51 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       await db!.decision.deleteMany({ where: { decidedBy: DELEGATION_POLICY.decidedBy, decidedAt: at } });
     }
   }, 120_000);
+
+  it("Mejora 10 · usuarios con roles y registro de auditoría (scrypt, desactivar corta el acceso, secretos ocultos)", async () => {
+    const at = new Date("2030-03-01T10:00:00Z");
+    const access = createAccessRuntime({ db: db!, clock: () => at });
+    const email = `ana.${process.pid}.${Date.now().toString(36)}@example.com`;
+    try {
+      await expect(access.createUser({ email, name: "Ana", role: "VIEWER", password: "corta" }, "test")).rejects.toThrow(/12 caracteres/);
+      await expect(access.createUser({ email: "no-es-correo", name: "Ana", role: "VIEWER", password: "una-clave-larga-1" }, "test")).rejects.toThrow(/Correo/);
+      const u = await access.createUser({ email: `  ${email.toUpperCase()} `, name: "Ana", role: "VIEWER", password: "una-clave-larga-1" }, "test");
+      expect(u).toMatchObject({ email, role: "VIEWER", active: true, createdBy: "test" });
+      expect(u).not.toHaveProperty("passwordHash");
+      const row = await db!.user.findUniqueOrThrow({ where: { id: u.id } });
+      expect(row.passwordHash).toMatch(/^scrypt\$32768\$8\$1\$/);
+      expect(row.passwordHash).not.toContain("una-clave");
+      expect(await verifyPassword("una-clave-larga-1", row.passwordHash)).toBe(true);
+      await expect(access.createUser({ email, name: "Otra", role: "OWNER", password: "una-clave-larga-1" }, "test")).rejects.toThrow(/Ya existe/);
+
+      expect(await access.authenticate(email, "mal-la-clave-xx")).toBeNull();
+      expect(await access.authenticate("nadie@example.com", "una-clave-larga-1")).toBeNull();
+      expect(await access.authenticate(email.toUpperCase(), "una-clave-larga-1")).toEqual({ id: u.id, email, name: "Ana", role: "VIEWER" });
+      expect((await db!.user.findUniqueOrThrow({ where: { id: u.id } })).lastLoginAt?.toISOString()).toBe(at.toISOString());
+
+      await access.update(u.id, { role: "OPERATOR" });
+      expect(await access.current(u.id)).toEqual({ id: u.id, name: "Ana", role: "OPERATOR" });
+      await access.update(u.id, { active: false });
+      expect(await access.current(u.id)).toBeNull();
+      expect(await access.authenticate(email, "una-clave-larga-1")).toBeNull();
+      await access.update(u.id, { active: true, password: "otra-clave-larga-2" });
+      expect(await access.authenticate(email, "una-clave-larga-1")).toBeNull();
+      expect(await access.authenticate(email, "otra-clave-larga-2")).not.toBeNull();
+
+      const fd = new FormData();
+      fd.set("userId", u.id); fd.set("password", "otra-clave-larga-2"); fd.set("note", "x".repeat(200)); fd.set("$ACTION_ID_abc", "");
+      const detail = summarizeArgs(["ROLE", fd]);
+      expect(JSON.stringify(detail)).not.toContain("otra-clave");
+      expect(JSON.stringify(detail)).toContain("[oculto]");
+      expect(JSON.stringify(detail)).not.toContain("x".repeat(100));
+      await access.record({ actorId: u.id, actorName: "Ana", role: "OPERATOR", action: "decideAction", outcome: "OK", path: "/jarvis", detail });
+      await access.record({ actorId: u.id, actorName: "Ana", role: "VIEWER", action: "decideAction", outcome: "DENIED", path: "/jarvis" });
+      const mine = (await access.trail({ actor: "ana", action: "decide" })).filter((e) => e.actorId === u.id);
+      expect(mine.map((e) => e.outcome)).toEqual(["DENIED", "OK"]);
+      expect((await access.trail({ outcome: "DENIED", actor: "Ana" })).every((e) => e.outcome === "DENIED")).toBe(true);
+    } finally {
+      await db!.auditEvent.deleteMany({ where: { at } });
+      await db!.user.deleteMany({ where: { email } });
+    }
+  }, 60_000);
 });

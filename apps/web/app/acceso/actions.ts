@@ -2,7 +2,8 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { accessConfig, checkPassword, issueSession, loginLimiter, safeNext, SESSION_COOKIE } from "@/lib/session";
+import { createAccessRuntime } from "@evolvix/db";
+import { accessConfig, checkPassword, issueSession, loginLimiter, safeNext, SESSION_COOKIE, SHARED_OWNER, type SessionUser } from "@/lib/session";
 
 export type LoginState = { error?: string } | undefined;
 
@@ -19,19 +20,24 @@ export async function loginAction(_: LoginState, form: FormData): Promise<LoginS
   const id = await clientId();
   const now = Date.now();
   if (limiter.blocked(id, now)) return { error: "Demasiados intentos. Espera 15 minutos." };
-  const ok = await checkPassword(String(form.get("password") ?? ""), process.env);
-  if (!ok) {
+  const email = String(form.get("email") ?? "").trim();
+  const password = String(form.get("password") ?? "");
+  const access = createAccessRuntime();
+  // Mejora 10 · a named user (e-mail + own password) or the team's shared password (the owner)
+  let user: SessionUser | null = null;
+  if (email) {
+    const u = await access.authenticate(email, password);
+    if (u) user = { id: u.id, name: u.name, role: u.role };
+  } else if (await checkPassword(password, process.env)) user = SHARED_OWNER;
+  if (!user) {
     limiter.fail(id, now);
+    await access.record({ actorName: email ? email.toLowerCase() : "contraseña compartida", role: "—", action: "login", outcome: "DENIED", ip: id === "local" ? null : id });
     await new Promise((r) => setTimeout(r, 400));
-    return { error: "Contraseña incorrecta." };
+    return { error: email ? "Correo o contraseña incorrectos, o usuario desactivado." : "Contraseña incorrecta." };
   }
   limiter.reset(id);
-  const { token, maxAge } = await issueSession(process.env, now);
+  await access.record({ actorId: user.id, actorName: user.name, role: user.role, action: "login", outcome: "OK", ip: id === "local" ? null : id });
+  const { token, maxAge } = await issueSession(process.env, now, user);
   (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: cfg.secureCookie, maxAge, path: "/" });
   redirect(safeNext(String(form.get("next") ?? "")));
-}
-
-export async function logoutAction(): Promise<void> {
-  (await cookies()).delete(SESSION_COOKIE);
-  redirect("/acceso");
 }
