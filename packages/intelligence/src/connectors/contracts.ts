@@ -15,7 +15,7 @@ import { num, pick } from "./trace.js";
 
 type Obj = Record<string, unknown>;
 
-export type ContractKey = "TIKTOK_SHOP" | "META_ADS_SCRAPER" | "FACTORY" | "SCRAPED_LISTING";
+export type ContractKey = "TIKTOK_SHOP" | "META_ADS_SCRAPER" | "FACTORY" | "SCRAPED_LISTING" | "AMAZON_REVIEWS";
 export type FieldLevel = "critical" | "important";
 
 export interface ContractField {
@@ -71,6 +71,16 @@ export const DATA_CONTRACTS: Record<ContractKey, DataContract> = {
       { field: "id", label: "id del producto", level: "critical", aliases: ["goods_id", "product_id", "productId", "item_id", "id"] },
       { field: "title", label: "título", level: "critical", aliases: ["title", "product_title", "name"] },
       { field: "price", label: "precio", level: "critical", aliases: ["price.amount", "sale_price", "price"], numeric: true },
+    ],
+  },
+  // Mejora 3 · competitor reviews (review mining for M08): a review without stars or text cannot be classified
+  AMAZON_REVIEWS: {
+    key: "AMAZON_REVIEWS", source: "Reseñas de Amazon (scraper)",
+    fields: [
+      { field: "rating", label: "estrellas", level: "critical", aliases: ["ratingScore", "rating", "stars", "reviewRating", "score"] },
+      { field: "text", label: "texto de la reseña", level: "critical", aliases: ["reviewDescription", "reviewText", "text", "body", "content", "review"] },
+      { field: "asin", label: "ASIN", level: "important", aliases: ["productAsin", "asin", "product_asin", "originalAsin"] },
+      { field: "date", label: "fecha", level: "important", aliases: ["date", "reviewDate", "review_date", "reviewedIn"] },
     ],
   },
 };

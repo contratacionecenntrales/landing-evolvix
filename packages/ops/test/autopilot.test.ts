@@ -46,6 +46,17 @@ describe("planAutopilotCycle", () => {
     expect(free.actions.map((a) => a.kind)).toEqual(["MISSION", "REEVALUATE", "REVIEW"]);
   });
 
+  it("mejora 3 · mines competitors' reviews for products without M08 data, one per cycle, and holds Jarvis a cycle", () => {
+    const products = [product({ productId: "a", totalScore: 80 }), product({ productId: "b", totalScore: 70 })];
+    const reviewMining = [{ productId: "a", evaluationId: "ev-a", name: "a" }, { productId: "b", evaluationId: "ev-b", name: "b" }];
+    const plan = planAutopilotCycle(facts({ lastMissionAt: NOW, products, reviewMining }));
+    expect(plan.actions.map((a) => `${a.kind}:${"productId" in a ? a.productId : ""}`)).toEqual(["MINE_REVIEWS:a", "REVIEW:b"]);
+    expect(plan.notes.join(" ")).toMatch(/1 producto\(s\) más esperan las reseñas/);
+    const capped = planAutopilotCycle(facts({ lastMissionAt: NOW, products, reviewMining, spendBlocked: { llm: false, scrapers: true } }));
+    expect(capped.actions.some((a) => a.kind === "MINE_REVIEWS")).toBe(false);
+    expect(capped.notes.join(" ")).toMatch(/esperan las reseñas de la competencia/);
+  });
+
   it("re-evaluates old evaluations of active products only, oldest first, capped", () => {
     const old = (id: string, day: string, extra: Partial<AutopilotProductFact> = {}) => product({ productId: id, evaluatedAt: `2026-11-${day}T00:00:00.000Z`, ...extra });
     const plan = planAutopilotCycle(facts({

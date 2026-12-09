@@ -135,6 +135,7 @@ evolvix/
 │   │   ├── src/managers/         #   Head of Market Intelligence (consolidación, conflictos, ruido)
 │   │   │                         #   · product-supply.ts: Head of Product & Supply Chain (Sourcing + CFO + Compliance)
 │   │   │                         #   · product-growth.ts: Head of Growth & Launch (Listing + Media Buyer)
+│   │   ├── src/reviews.ts        #   mejora 3: reseñas de la competencia por Apify (contrato AMAZON_REVIEWS, SANDBOX fixtures/reviews.json)
 │   │   ├── src/sourcing.ts       #   Pantalla 3: cotizaciones × marketplaces con el Gatekeeper, FDA/CE con evidencia, fábricas del radar
 │   │   ├── src/jarvis-review.ts  #   nivel 3: VALIDAR / PEDIR MÁS DATOS / DESCARTAR por oportunidad
 │   │   ├── src/engine.ts         #   SwarmEngine: plan → Promise.allSettled de los scouts → manager → Jarvis
@@ -404,6 +405,7 @@ bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → recons
 bash deploy/hostalia/captura.sh [FUENTE…]        # F12·E2: primera captura real anonimizada (exige LIVE) → captures/captura-<instante>.tar.gz
 pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
 pnpm ops:autopilot --delegate | --no-delegate  # F16: delegar las decisiones en el CEO delegado (por defecto) o volver a decidir tú
+pnpm ops:reviews [productId…]   # mejora 3: reseñas 1-3★ de los 5 competidores principales (Apify) → evaluación con M08
 pnpm ops:spend            # mejora 8: uso LIVE de hoy de Claude y scrapers frente a los topes diarios (euros solo con precios)
 pnpm ops:heartbeat        # mejora 9: ¿late el worker? avisa por el webhook si cae o vuelve (cron del servidor cada 5 min); código 1 si está caído
 pnpm ops:winners [--json]  # F17: Top 5 de hoy (como mucho 5 que superan todos los filtros) y marcas por sector
@@ -899,13 +901,22 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     `EVOLVIX_DAILY_CAP_EUR` limita el total): no se inventan precios. Al tope, el piloto automático no lanza misiones (scrapers) o
     revisiones (Claude) hasta mañana y lo dice en el plan; re-evaluaciones, Top 5, decisiones y el resto siguen. Tarjeta «Gasto de hoy»
     en Configuración y `pnpm ops:spend`. 517 tests.
+  - **3 · Minería automática de reseñas de la competencia → M08** (`@evolvix/intelligence` `createReviewSource`, contrato `AMAZON_REVIEWS`,
+    política `evolvix-intel-2026.12.1`; `@evolvix/db` `createReviewMiningRuntime`; acción `MINE_REVIEWS` del piloto, `evolvix-autopilot-2026.12.1`):
+    un producto activo cuya última evaluación no trae reseñas (M08 sin datos) pero sí competidores con ASIN (Xray) → los **5 competidores con
+    más ingresos** → reseñas por un actor de Apify (`APIFY_AMAZON_REVIEWS_ACTOR`, plantilla opcional `APIFY_AMAZON_REVIEWS_INPUT` con `{{asin}}`,
+    `{{country}}`, `{{maxItems}}`; 100 por ASIN) con contrato de datos (estrellas y texto en ≥ 95 %) → dataset `COMPETITOR_REVIEWS` (los agentes y
+    Jarvis lo reutilizan) → clasificación con el léxico de los agentes (`analyzeReviews`, 1-3★) → **evaluación nueva con los defectos**
+    (`triggeredBy: reviews:<origen>`, sin mover la etapa). Un ASIN que falla se omite con su motivo; con menos de 20 reseñas no se evalúa nada.
+    Un producto por ciclo, no se reintenta en 7 días, frenado por el tope de scrapers (mejora 8). SANDBOX: `fixtures/reviews.json`
+    (`scripts/build-review-fixtures.py`: top 5 del Xray de cada nicho SANDBOX, textos fijos). `pnpm ops:reviews [productId…]`. 524 tests.
 
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 517 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2, 8 y 9 de la lista de 10 hechas (517 tests).
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 524 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2, 3, 8 y 9 de la lista de 10 hechas (524 tests).
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
@@ -1207,6 +1218,10 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Umbrales en `DELEGATION_POLICY` (versionada); el CEO puede quitar la delegación en cualquier momento (Configuración o CLI).
   - Desde `2026.12.1` una aprobación exige superar todos los filtros del Top 5 del día (`WinnersReport.picks.screened`): el dinero solo va a lo
     que aguanta estrés, colchón, competencia y el sesgo de los lanzamientos reales. Un informe sin `screened` (anterior) cuenta como no calculado.
+- **Reseñas de la competencia (mejora 3)**: solo productos sin reseñas en su evaluación; nunca sustituye defectos que puso una persona o un
+  agente. La clasificación es léxica (temas de `AGENT_POLICY.reviews`, pensados para cocina/hogar): en otras categorías muchas reseñas quedan
+  sin clasificar y M08 puntúa con lo que encuentra. **Verificar con el primer actor real** los nombres de campos (alias en `reviews.ts` y en el
+  contrato) y su input (`APIFY_AMAZON_REVIEWS_INPUT`).
 - **Control de gasto (mejora 8)**: mide lo que el sistema registra (tokens por ejecución, resultados por informe), no la factura del
   proveedor: los topes son un freno prudente, no contabilidad. Un turno ya empezado termina aunque cruce el tope; el freno actúa en el
   siguiente ciclo. Los procesos que lanza el CEO a mano (chat, Sala de Juntas) no se bloquean: el tope es del piloto automático.

@@ -286,6 +286,17 @@ sí mismo, la comprobación corre fuera de él:
   externo como UptimeRobot o Better Stack.
 - **Configuración**: indicador «Worker (latido)».
 
+## Reseñas de la competencia (métrica 8, automática)
+
+La métrica 8 (diferenciación) necesita las reseñas de 1 a 3 estrellas de la competencia. Ya no hace falta pegarlas:
+
+- Cuando un producto activo se evalúa sin reseñas, el piloto automático toma los 5 competidores con más ingresos de su Xray.
+- Pide sus reseñas a Apify (`APIFY_TOKEN` + `APIFY_AMAZON_REVIEWS_ACTOR`) y las clasifica en defectos (fugas, tapa, rotura, olor…).
+- Con los defectos encontrados, vuelve a evaluar el producto. La etapa no cambia.
+- Va un producto por ciclo, y el tope diario de scrapers lo frena.
+- A mano: `pnpm ops:reviews [productId…]`.
+- Las reseñas quedan guardadas en el producto, y los agentes y Jarvis las usan.
+
 ## Control de gasto (topes diarios)
 
 Con un ciclo cada 30 minutos, el uso de Claude y de los scrapers crece solo. Cada día (hora de Madrid) el sistema suma lo gastado en LIVE

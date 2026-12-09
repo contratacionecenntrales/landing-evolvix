@@ -29,6 +29,7 @@ import { JarvisDataRepo } from "./jarvis-data.js";
 import { activeGatekeeperPolicy, createLearningRuntime } from "./learning.js";
 import { MemoryRepo } from "./memory.js";
 import { createSwarmRuntime, type SwarmRuntime } from "./swarm-runtime.js";
+import { createReviewMiningRuntime } from "./reviews-runtime.js";
 import { createSpendRuntime } from "./spend-runtime.js";
 import { createWinnersRuntime } from "./winners-runtime.js";
 
@@ -38,6 +39,8 @@ const SETTING_ID = "autopilot";
 const LOST_CYCLE_MS = 3 * 3_600_000;
 /** A swarm mission still QUEUED/RUNNING after this long is not "in flight" any more (the sweep of missions is the swarm's). */
 const LOST_MISSION_MS = 6 * 3_600_000;
+/** Mejora 3 · a product whose review mining ran (well or not) is not mined again for this many days. */
+const REVIEW_RETRY_DAYS = 7;
 /** Scheduled task of the code agent (Claude Code, F14): documented in docs/mejora-continua.md. */
 export const CODE_AGENT_CRON = "11 */6 * * *";
 
@@ -48,6 +51,8 @@ export interface ActionResult {
   detail: string;
   missionId?: string;
   evaluationId?: string;
+  /** Mejora 3 · the product of a MINE_REVIEWS action (to avoid retrying it every cycle). */
+  productId?: string;
   runId?: string;
   proposal?: string | null;
   error?: string;
@@ -90,6 +95,7 @@ export function createAutopilotRuntime(opts: {
   const memory = new JarvisMemory(createEmbedder(env), new MemoryRepo(db));
   const winners = createWinnersRuntime({ db, env, clock });
   const spend = createSpendRuntime({ db, env, clock });
+  const reviewMining = createReviewMiningRuntime({ db, env, clock });
 
   async function setting() {
     const s = await db.autopilotSetting.findUnique({ where: { id: SETTING_ID } });
@@ -121,6 +127,10 @@ export function createAutopilotRuntime(opts: {
     ]);
     const evalIds = products.flatMap((p) => p.evaluations.map((e) => e.id));
     const spent = await spend.today();
+    // Mejora 3 · products tried in the last REVIEW_RETRY_DAYS are not tried again every 30 min (the reason is in that cycle)
+    const recent = await db.autopilotCycle.findMany({ where: { startedAt: { gte: new Date(now.getTime() - REVIEW_RETRY_DAYS * 86_400_000) } }, select: { results: true } });
+    const tried = new Set(recent.flatMap((c) => ((c.results ?? []) as unknown as ActionResult[]).filter((r) => r.kind === "MINE_REVIEWS" && r.productId).map((r) => r.productId!)));
+    const toMine = reviewMining.unconfigured ? [] : (await reviewMining.candidates(50)).filter((c) => !tried.has(c.productId));
     const decided = new Set((evalIds.length ? await db.decision.findMany({ where: { evaluationId: { in: evalIds } }, select: { evaluationId: true } }) : []).map((d) => d.evaluationId));
     return {
       now: now.toISOString(), mode, paused: s.paused, themes: [...new Set([...s.themes, ...brandThemes])], cycleRunning: running > 0,
@@ -128,6 +138,7 @@ export function createAutopilotRuntime(opts: {
       missionInFlight: inFlight > 0, reviewsLast24h: reviewsAgg._sum.reviews ?? 0, lastReportDate: lastReport?.reportDate ?? null,
       lastWinnersDate: lastWinners?.reportDate ?? null,
       spendBlocked: spent.blocked,
+      reviewMining: toMine,
       products: products.map((p) => {
         const e = p.evaluations[0];
         return {
@@ -165,6 +176,11 @@ export function createAutopilotRuntime(opts: {
         const saved = await evaluations.save({ input, result, productId: prev.productId, triggeredBy: `autopilot:${cycleId}`, keepStage: true });
         return { kind: a.kind, target: a.name, status: "SUCCEEDED", evaluationId: saved.id, detail: `${result.verdict} ${result.totalScore.toFixed(1)}/100 (${gatekeeper.version}).` };
       }
+      if (a.kind === "MINE_REVIEWS") {
+        const m = await reviewMining.mine(a.productId, `autopilot:${cycleId}`);
+        if (m.status !== "EVALUATED") throw Object.assign(new Error(m.detail), { productId: a.productId });
+        return { kind: a.kind, target: a.name, status: "SUCCEEDED", productId: a.productId, ...(m.evaluationId ? { evaluationId: m.evaluationId } : {}), detail: m.detail };
+      }
       if (a.kind === "WINNERS") {
         const w = await winners.run(`autopilot:${cycleId}`);
         const brands = w.brands.filter((b) => b.status === "PROPUESTA").length;
@@ -179,7 +195,7 @@ export function createAutopilotRuntime(opts: {
       };
     } catch (e) {
       const target = a.kind === "MISSION" ? a.query : a.kind === "WINNERS" ? `Top 5 de ${a.date}` : a.name;
-      return { kind: a.kind, target, status: "FAILED", detail: "Falló.", error: shortError(e), ...((e as { runId?: string }).runId ? { runId: (e as { runId: string }).runId } : {}) };
+      return { kind: a.kind, target, status: "FAILED", detail: "Falló.", error: shortError(e), ...(a.kind === "MINE_REVIEWS" ? { productId: a.productId } : {}), ...((e as { runId?: string }).runId ? { runId: (e as { runId: string }).runId } : {}) };
     }
   }
 

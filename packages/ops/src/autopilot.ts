@@ -16,7 +16,7 @@
 import { OPS_POLICY } from "./policy.js";
 
 export const AUTOPILOT_POLICY = {
-  version: "evolvix-autopilot-2026.12",
+  version: "evolvix-autopilot-2026.12.1", // .1: review mining of competitors (mejora 3)
   /** How often the worker runs a cycle (minutes). */
   cycleEveryMinutes: 30, // F17: day and night (was 60)
   /** One swarm mission at most this often (scraper credits in LIVE). */
@@ -32,6 +32,8 @@ export const AUTOPILOT_POLICY = {
   /** Active products whose latest evaluation is older than this are re-evaluated (markets and policy move). */
   reevaluateAfterDays: 7,
   maxReevaluationsPerCycle: 10,
+  /** Mejora 3 · products without review data whose competitors' reviews are mined per cycle (scraper items in LIVE). */
+  maxReviewMiningPerCycle: 1,
   /** Pipeline stages the autopilot works on (decided, launched, rejected or archived products are left alone). */
   activeStages: ["DISCOVERED", "SCREENING", "REVIEW"] as readonly string[],
   /** Verdicts worth the six agents (a REJECT already has its answer). */
@@ -91,11 +93,14 @@ export interface AutopilotFacts {
   lastWinnersDate?: string | null;
   /** Mejora 8 · today's spend caps reached (spendStatus().blocked); undefined = no spend control. */
   spendBlocked?: { llm: boolean; scrapers: boolean };
+  /** Mejora 3 · products whose last evaluation lacks review data (M08) and names competitor ASINs, not tried in the last days. */
+  reviewMining?: Array<{ productId: string; evaluationId: string; name: string }>;
 }
 
 export type AutopilotAction =
   | { kind: "MISSION"; query: string; theme: number; reason: string }
   | { kind: "REEVALUATE"; productId: string; evaluationId: string; name: string; reason: string }
+  | { kind: "MINE_REVIEWS"; productId: string; evaluationId: string; name: string; reason: string }
   | { kind: "REVIEW"; productId: string; evaluationId: string; name: string; reason: string }
   | { kind: "WINNERS"; date: string; reason: string };
 
@@ -158,6 +163,17 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
   }
   if (stale.length > policy.maxReevaluationsPerCycle) notes.push(`${stale.length - policy.maxReevaluationsPerCycle} evaluación(es) antiguas más esperan al siguiente ciclo.`);
   const reevaluating = new Set(stale.slice(0, policy.maxReevaluationsPerCycle).map((p) => p.productId));
+
+  // 2a · Mejora 3 · competitors' 1–3★ reviews for M08 (a new evaluation with the defects found; the product waits a cycle for Jarvis)
+  const toMine = (f.reviewMining ?? []).filter((p) => !reevaluating.has(p.productId));
+  if (toMine.length && f.spendBlocked?.scrapers) notes.push(`Tope diario de scrapers alcanzado: ${toMine.length} producto(s) esperan las reseñas de la competencia.`);
+  else {
+    for (const p of toMine.slice(0, policy.maxReviewMiningPerCycle)) {
+      actions.push({ kind: "MINE_REVIEWS", productId: p.productId, evaluationId: p.evaluationId, name: p.name, reason: "Sin reseñas de la competencia: M08 (diferenciación) no puntúa." });
+      reevaluating.add(p.productId);
+    }
+    if (toMine.length > policy.maxReviewMiningPerCycle) notes.push(`${toMine.length - policy.maxReviewMiningPerCycle} producto(s) más esperan las reseñas de la competencia.`);
+  }
 
   // 2b · F17 · Plataforma y Resultados: the day's Top 5 and brand plans, once a day, after the re-evaluations
   if (f.lastWinnersDate !== undefined) {

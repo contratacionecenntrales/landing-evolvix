@@ -35,3 +35,4 @@ export {
   type QuoteInput, type QuoteCell, type QuoteRow, type RequirementAlert, type SourcingBoard, type FactoryLead,
 } from "./sourcing.js";
 export { checkContract, enforceContract, DataContractError, DATA_CONTRACTS, type ContractCheck, type ContractKey, type DataContract, type FieldCoverage } from "./connectors/contracts.js";
+export { createReviewSource, normalizeReviews, reviewsInput, starRating, ReviewSourceNotConfiguredError, REVIEW_RECORDINGS, SANDBOX_REVIEWS_ACTOR, type ReviewSource, type ScrapedReview } from "./reviews.js";

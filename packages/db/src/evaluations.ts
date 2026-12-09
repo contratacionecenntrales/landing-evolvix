@@ -78,7 +78,7 @@ export class EvaluationsRepo {
 
   list(limit = 50) {
     return this.db.gatekeeperEvaluation.findMany({
-      orderBy: { evaluatedAt: "desc" },
+      orderBy: [{ evaluatedAt: "desc" }, { id: "desc" }], // ties (same instant) → the newest row first
       take: limit,
       select: {
         id: true, totalScore: true, verdict: true, evaluatedAt: true, policyVersion: true,

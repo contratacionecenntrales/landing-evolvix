@@ -22,7 +22,7 @@ const STATE: Record<ConnectionState, { label: string; cls: string }> = {
 const WORKER: Record<string, string> = { OK: "En marcha", LATE: "Con retraso", DOWN: "Caído", NEVER: "Sin arrancar", NOT_EXPECTED: "Sin worker" };
 const SPEND: Record<string, string> = { OK: "dentro del tope", WARN: "cerca del tope", CAPPED: "tope alcanzado" };
 const CYCLE: Record<string, string> = { SUCCEEDED: "correcto", PARTIAL: "con fallos", FAILED: "falló", RUNNING: "en curso" };
-const ACTION: Record<string, string> = { MISSION: "Misión del enjambre", REEVALUATE: "Re-evaluación", REVIEW: "Revisión de Jarvis + 6 agentes", WINNERS: "Top 5 y marcas", DECIDE: "CEO delegado" };
+const ACTION: Record<string, string> = { MISSION: "Misión del enjambre", REEVALUATE: "Re-evaluación", REVIEW: "Revisión de Jarvis + 6 agentes", WINNERS: "Top 5 y marcas", MINE_REVIEWS: "Reseñas de la competencia (M08)", DECIDE: "CEO delegado" };
 const DELEGATED: Record<string, string> = { PRODUCT: "Producto", OPPORTUNITY: "Oportunidad", POLICY: "Política", RESULT: "Resultado" };
 const INBOX: Record<string, string> = {
   APPROVE_PRODUCT: "Aprobar producto", ORDER_INVENTORY: "Pedir inventario · publicar", POLICY_CHANGE: "Cambiar la política",

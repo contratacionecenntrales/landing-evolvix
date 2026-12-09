@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, startOfLocalDay } from "../src/index.js";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createReviewMiningRuntime, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, startOfLocalDay } from "../src/index.js";
 import { AUTOPILOT_POLICY, DELEGATION_POLICY, OPS_POLICY, WINNERS_POLICY, type TopPicksReport } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -761,6 +761,42 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect(tight.blocked.llm).toBe(true);
     } finally {
       await db!.agentRun.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
+
+  it("Mejora 3 · minería de reseñas: competidores del Xray → reseñas (SANDBOX) → dataset → evaluación con M08, sin mover la etapa", async () => {
+    const at = new Date("2030-09-01T08:00:00.000Z");
+    const xrayAsins = ["B0C7K2M4QX", "B0B1R8TQ2N", "B0BXV5P1LM", "B0CJ4H9W2R", "B0D2PQ7Z8A", "B0NORECORD1"];
+    const { reviews: _drop, ...rest } = SILICONE_CONTAINERS;
+    const input = { ...rest, id: "mining-test", name: "Minería de reseñas (test)", signals: { ...rest.signals, competitors: rest.signals.competitors.map((c, i) => ({ ...c, asin: xrayAsins[i] })) } } as typeof SILICONE_CONTAINERS;
+    const first = evaluateCandidate(input, { evaluatedAt: at });
+    expect(first.metrics.find((m) => m.id === "M08_DIFFERENTIATION")?.dataComplete).toBe(false);
+    const saved = await repos.evaluations.save({ input, result: first, triggeredBy: "test" });
+    const productId = saved.productId;
+    try {
+      const rt = createReviewMiningRuntime({ db: db!, env: { EVOLVIX_MODE: "SANDBOX" }, clock: () => at });
+      expect((await rt.candidates(500)).some((c) => c.productId === productId)).toBe(true);
+      const stage = (await db!.product.findUniqueOrThrow({ where: { id: productId } })).stage;
+      const r = await rt.mine(productId, "test");
+      // top 5 by monthly revenue (61k, 38k, 27.4k, 22.5k, 18.8k): one has no recording → skipped with its reason, never invented
+      expect(r).toMatchObject({ status: "EVALUATED", asins: ["B0C7K2M4QX", "B0B1R8TQ2N", "B0NORECORD1", "B0BXV5P1LM", "B0CJ4H9W2R"], fetched: 88 });
+      expect(r.failures).toEqual([{ asin: "B0NORECORD1", error: expect.stringMatching(/sin grabación/) }]);
+      expect(r.negatives).toBe(64); // 16 of 22 per batch are 1–3★
+      expect(r.defects.map((d) => d.theme)).toContain("Fugas / cierre no hermético");
+      const ev = await db!.gatekeeperEvaluation.findUniqueOrThrow({ where: { id: r.evaluationId! }, include: { metrics: true } });
+      expect(ev.triggeredBy).toBe("reviews:test");
+      expect(ev.metrics.find((m) => m.metricId === "M08_DIFFERENTIATION")?.dataComplete).toBe(true);
+      expect((await db!.product.findUniqueOrThrow({ where: { id: productId } })).stage).toBe(stage);
+      expect((await db!.productDataset.findUniqueOrThrow({ where: { id: r.datasetId! } })).rowCount).toBe(88);
+      // the product now has review data: no longer a candidate
+      expect((await rt.candidates(500)).some((c) => c.productId === productId)).toBe(false);
+      // LIVE without the actor: never fetched, the reason is given
+      const live = await createReviewMiningRuntime({ db: db!, env: { EVOLVIX_MODE: "LIVE", APIFY_TOKEN: "x" }, clock: () => at }).mine(productId, "test");
+      expect(live).toMatchObject({ status: "FAILED", fetched: 0 });
+      expect(live.detail).toMatch(/APIFY_AMAZON_REVIEWS_ACTOR/);
+    } finally {
+      // out of the active pipeline so the autopilot tests of the shared database never pick it up
+      await db!.product.update({ where: { id: productId }, data: { stage: "ARCHIVED" } });
     }
   });
 

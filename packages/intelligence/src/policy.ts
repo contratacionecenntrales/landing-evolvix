@@ -1,5 +1,5 @@
 /**
- * Market-intelligence policy `evolvix-intel-2026.12`: scoring curves, lexicons, source reliability,
+ * Market-intelligence policy `evolvix-intel-2026.12.1` (.1: review mining, mejora 3): scoring curves, lexicons, source reliability,
  * noise thresholds, conflict rules and Jarvis' proposal rule. Configuration, not logic — change it
  * by bumping the version (every report and brief records the version it used).
  */
@@ -95,6 +95,8 @@ export interface IntelPolicy {
   jarvis: { validateMin: number; discardBelow: number };
   /** F10 data contracts of the scraped sources: share of raw items that must carry each field. */
   contracts: { minCoverage: { critical: number; important: number } };
+  /** Mejora 3 · review mining: competitors (top by monthly revenue) and reviews per ASIN asked to the scraper. */
+  reviews: { competitors: number; maxPerAsin: number; minReviews: number };
   /** Demoability (1-5) for the 12-point form: base + one point per visual hook type seen in the top videos. */
   demoability: { base: number; visualHooks: HookType[] };
   /** Head of Product & Supply Chain: consolidation rules over Sourcing, CFO and Compliance. */
@@ -132,7 +134,7 @@ export interface IntelPolicy {
 const W = (s: string) => s.split("|");
 
 export const INTEL_POLICY: IntelPolicy = {
-  version: "evolvix-intel-2026.12",
+  version: "evolvix-intel-2026.12.1",
   plan: {
     marketWords: {
       usa: ["US"], "ee uu": ["US"], eeuu: ["US"], "estados unidos": ["US"], us: ["US"],
@@ -335,6 +337,8 @@ export const INTEL_POLICY: IntelPolicy = {
     // commission, creators, MOQ, supplier: most items (a renamed field would bias the score towards 0)
     minCoverage: { critical: 0.95, important: 0.6 },
   },
+  // top 5 competitors × 100 reviews ≈ 500 scraper items per product (spend cap: 3000/day); fewer than 20 → not enough to mine
+  reviews: { competitors: 5, maxPerAsin: 100, minReviews: 20 },
   demoability: { base: 2, visualHooks: ["DEMO", "BEFORE_AFTER", "POV"] },
   supply: { marginTolerance: 0.03, maxQuoteLeadTimeDays: 45, minFxBufferPct: 5, vetoOrder: ["GATEKEEPER", "COMPLIANCE", "CFO", "SOURCING"] },
   sourcing: {
