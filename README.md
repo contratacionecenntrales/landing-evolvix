@@ -286,6 +286,17 @@ sí mismo, la comprobación corre fuera de él:
   externo como UptimeRobot o Better Stack.
 - **Configuración**: indicador «Worker (latido)».
 
+## Control de gasto (topes diarios)
+
+Con un ciclo cada 30 minutos, el uso de Claude y de los scrapers crece solo. Cada día (hora de Madrid) el sistema suma lo gastado en LIVE
+(tokens de Claude y resultados de scrapers) y lo compara con un tope diario:
+
+- Topes por defecto: 2.000.000 tokens y 3000 resultados. Se cambian con `EVOLVIX_DAILY_CAP_LLM_TOKENS` y `EVOLVIX_DAILY_CAP_SCRAPER_ITEMS`.
+- Euros: solo si pones los precios de tu plan (`EVOLVIX_LLM_EUR_PER_MTOK_IN`, `EVOLVIX_LLM_EUR_PER_MTOK_OUT`,
+  `EVOLVIX_SCRAPER_EUR_PER_1000_ITEMS`). Con los tres, `EVOLVIX_DAILY_CAP_EUR` limita el total. El sistema no inventa precios.
+- Al llegar al tope, el piloto automático deja de lanzar misiones o revisiones hasta el día siguiente; todo lo demás sigue funcionando.
+- Dónde verlo: tarjeta «Gasto de hoy» en Configuración y `pnpm ops:spend`. En SANDBOX el gasto es cero.
+
 ## CEO delegado (Fase 16)
 
 El CEO ha delegado las decisiones. En cada ciclo del piloto automático, después de que Jarvis revise los productos con los 6 agentes,

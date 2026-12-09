@@ -36,6 +36,16 @@ describe("planAutopilotCycle", () => {
     expect(planAutopilotCycle(facts({ themes: ["  "] })).notes.join(" ")).toMatch(/Sin temas/);
   });
 
+  it("mejora 8 · stops missions and reviews when today's spend cap is reached, the rest keeps going", () => {
+    const products = [product({ productId: "p80", totalScore: 80 }), product({ productId: "old", evaluatedAt: "2026-11-01T00:00:00.000Z", proposed: true })];
+    const capped = planAutopilotCycle(facts({ products, spendBlocked: { llm: true, scrapers: true } }));
+    expect(capped.actions.map((a) => a.kind)).toEqual(["REEVALUATE"]);
+    expect(capped.notes.join(" ")).toMatch(/Tope diario de scrapers/);
+    expect(capped.notes.join(" ")).toMatch(/Tope diario de Claude alcanzado: 1 producto/);
+    const free = planAutopilotCycle(facts({ products, spendBlocked: { llm: false, scrapers: false } }));
+    expect(free.actions.map((a) => a.kind)).toEqual(["MISSION", "REEVALUATE", "REVIEW"]);
+  });
+
   it("re-evaluates old evaluations of active products only, oldest first, capped", () => {
     const old = (id: string, day: string, extra: Partial<AutopilotProductFact> = {}) => product({ productId: id, evaluatedAt: `2026-11-${day}T00:00:00.000Z`, ...extra });
     const plan = planAutopilotCycle(facts({

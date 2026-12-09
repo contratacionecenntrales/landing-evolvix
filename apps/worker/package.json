@@ -20,6 +20,7 @@
     "improve": "tsx src/cli.ts improve",
     "winners": "tsx src/cli.ts winners",
     "heartbeat": "tsx src/cli.ts heartbeat",
+    "spend": "tsx src/cli.ts spend",
     "autopilot": "tsx src/cli.ts autopilot"
   },
   "dependencies": {

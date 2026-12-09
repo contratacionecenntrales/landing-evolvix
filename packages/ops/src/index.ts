@@ -19,3 +19,4 @@ export * from "./autopilot.js";
 export * from "./delegation.js";
 export * from "./winners.js";
 export * from "./heartbeat.js";
+export * from "./spend.js";

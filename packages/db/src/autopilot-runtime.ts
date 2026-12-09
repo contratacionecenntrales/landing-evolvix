@@ -29,6 +29,7 @@ import { JarvisDataRepo } from "./jarvis-data.js";
 import { activeGatekeeperPolicy, createLearningRuntime } from "./learning.js";
 import { MemoryRepo } from "./memory.js";
 import { createSwarmRuntime, type SwarmRuntime } from "./swarm-runtime.js";
+import { createSpendRuntime } from "./spend-runtime.js";
 import { createWinnersRuntime } from "./winners-runtime.js";
 
 type Env = Record<string, string | undefined>;
@@ -88,6 +89,7 @@ export function createAutopilotRuntime(opts: {
   const learning = createLearningRuntime({ db, env, clock });
   const memory = new JarvisMemory(createEmbedder(env), new MemoryRepo(db));
   const winners = createWinnersRuntime({ db, env, clock });
+  const spend = createSpendRuntime({ db, env, clock });
 
   async function setting() {
     const s = await db.autopilotSetting.findUnique({ where: { id: SETTING_ID } });
@@ -118,12 +120,14 @@ export function createAutopilotRuntime(opts: {
       mode === "LIVE" ? winners.brandThemes() : Promise.resolve([] as string[]),
     ]);
     const evalIds = products.flatMap((p) => p.evaluations.map((e) => e.id));
+    const spent = await spend.today();
     const decided = new Set((evalIds.length ? await db.decision.findMany({ where: { evaluationId: { in: evalIds } }, select: { evaluationId: true } }) : []).map((d) => d.evaluationId));
     return {
       now: now.toISOString(), mode, paused: s.paused, themes: [...new Set([...s.themes, ...brandThemes])], cycleRunning: running > 0,
       autopilotMissions: missionAgg._sum.missions ?? 0, lastMissionAt: lastMission?.startedAt.toISOString() ?? null,
       missionInFlight: inFlight > 0, reviewsLast24h: reviewsAgg._sum.reviews ?? 0, lastReportDate: lastReport?.reportDate ?? null,
       lastWinnersDate: lastWinners?.reportDate ?? null,
+      spendBlocked: spent.blocked,
       products: products.map((p) => {
         const e = p.evaluations[0];
         return {
@@ -398,7 +402,7 @@ export function createAutopilotRuntime(opts: {
   /** Decisions taken by the delegated CEO (Configuración: what was decided, why, and the way back). */
   async function delegatedLog(limit = 30) {
     const [products, opportunities, policies, cycles] = await Promise.all([
-      db.decision.findMany({ where: { decidedBy: delegation.decidedBy }, orderBy: { decidedAt: "desc" }, take: limit, include: { product: { select: { id: true, name: true, stage: true } } } }),
+      db.decision.findMany({ where: { decidedBy: delegation.decidedBy }, orderBy: [{ decidedAt: "desc" }, { id: "desc" }], take: limit, include: { product: { select: { id: true, name: true, stage: true } } } }),
       db.opportunityDecision.findMany({ where: { note: { startsWith: delegation.decidedBy } }, orderBy: { decidedAt: "desc" }, take: limit, include: { project: { select: { id: true, name: true } } } }),
       db.calibrationRun.findMany({ where: { decisionNote: { startsWith: delegation.decidedBy } }, orderBy: { decidedAt: "desc" }, take: 5, select: { id: true, status: true, proposedVersion: true, decidedAt: true, decisionNote: true } }),
       db.autopilotCycle.findMany({ where: { decisions: { gt: 0 } }, orderBy: { startedAt: "desc" }, take: 20, select: { id: true, startedAt: true, results: true } }),

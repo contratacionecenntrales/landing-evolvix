@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSwarmRuntime, createWinnersRuntime } from "../src/index.js";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, startOfLocalDay } from "../src/index.js";
 import { AUTOPILOT_POLICY, DELEGATION_POLICY, OPS_POLICY, WINNERS_POLICY, type TopPicksReport } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -745,6 +745,25 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     }
   });
 
+  it("Mejora 8 · gasto del día: solo LIVE desde la medianoche de Madrid, topes y bloqueo del piloto", async () => {
+    // 2030-08-10 00:30 Madrid (CEST) = 2030-08-09 22:30 UTC; a LIVE run at 23:00 Madrid the day before does not count
+    const now = new Date("2030-08-10T10:00:00.000Z");
+    expect(startOfLocalDay(now, "Europe/Madrid").toISOString()).toBe("2030-08-09T22:00:00.000Z");
+    const ids: string[] = [];
+    try {
+      for (const [at, mode, tin, tout] of [["2030-08-09T22:30:00Z", "LIVE", 600_000, 100_000], ["2030-08-10T09:00:00Z", "LIVE", 200_000, 50_000], ["2030-08-09T21:00:00Z", "LIVE", 9_000_000, 0], ["2030-08-10T09:30:00Z", "SANDBOX", 9_000_000, 0]] as const) {
+        ids.push((await db!.agentRun.create({ data: { agent: "CFO", task: "spend test", input: {}, mode, status: "SUCCEEDED", tokensIn: tin, tokensOut: tout, startedAt: new Date(at) } })).id);
+      }
+      const live = createSpendRuntime({ db: db!, env: { EVOLVIX_MODE: "LIVE", EVOLVIX_DAILY_CAP_LLM_TOKENS: "1000000" }, clock: () => now });
+      const s = await live.today();
+      expect(s).toMatchObject({ date: "2030-08-10", mode: "LIVE", llm: { used: 950_000, runs: 2, state: "WARN" }, blocked: { llm: false } });
+      const tight = await createSpendRuntime({ db: db!, env: { EVOLVIX_MODE: "LIVE", EVOLVIX_DAILY_CAP_LLM_TOKENS: "900000" }, clock: () => now }).today();
+      expect(tight.blocked.llm).toBe(true);
+    } finally {
+      await db!.agentRun.deleteMany({ where: { id: { in: ids } } });
+    }
+  });
+
   it("F15 · piloto automático: pausa, ciclo completo (misión, re-evaluación, revisión de Jarvis con los agentes), informe y bandeja del CEO", async () => {
     // far ahead: every evaluation is old; only one action of each kind, so the shared test database stays bounded
     const at = new Date("2030-05-06T08:00:00.000Z"); // 10:00 in Madrid (before the F14 window of 2031) → the daily report goes out
@@ -849,6 +868,8 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       await db!.agentRun.updateMany({ where: { id: { in: runIds } }, data: { parentRunId: null } });
       await db!.agentRun.deleteMany({ where: { id: { in: runIds } } });
       await db!.winnersReport.deleteMany({ where: { reportDate: "2030-05-06" } });
+      // its delegated decisions share the same instant: left behind they would crowd the delegated log of the next run
+      await db!.decision.deleteMany({ where: { decidedBy: DELEGATION_POLICY.decidedBy, decidedAt: at } });
     }
   }, 120_000);
 });

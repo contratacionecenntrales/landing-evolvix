@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Ban, CirclePause, CirclePlay, Gavel, Inbox, Play, Plane, Settings2, Undo2 } from "lucide-react";
+import { Ban, CirclePause, Coins, CirclePlay, Gavel, Inbox, Play, Plane, Settings2, Undo2 } from "lucide-react";
 import type { ConnectionState } from "@evolvix/ops";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatTile } from "@/components/stat-tile";
-import { createHeartbeatRuntime } from "@evolvix/db";
+import { createHeartbeatRuntime, createSpendRuntime } from "@evolvix/db";
 import { getAutopilot } from "@/lib/autopilot";
 import { getConnections } from "@/lib/connections";
 import { revertDecisionAction, runCycleAction, saveThemesAction, setAutopilotAction, setDelegatedAction } from "./actions";
@@ -20,6 +20,7 @@ const STATE: Record<ConnectionState, { label: string; cls: string }> = {
   MANUAL: { label: "Subida manual", cls: "" },
 };
 const WORKER: Record<string, string> = { OK: "En marcha", LATE: "Con retraso", DOWN: "Caído", NEVER: "Sin arrancar", NOT_EXPECTED: "Sin worker" };
+const SPEND: Record<string, string> = { OK: "dentro del tope", WARN: "cerca del tope", CAPPED: "tope alcanzado" };
 const CYCLE: Record<string, string> = { SUCCEEDED: "correcto", PARTIAL: "con fallos", FAILED: "falló", RUNNING: "en curso" };
 const ACTION: Record<string, string> = { MISSION: "Misión del enjambre", REEVALUATE: "Re-evaluación", REVIEW: "Revisión de Jarvis + 6 agentes", WINNERS: "Top 5 y marcas", DECIDE: "CEO delegado" };
 const DELEGATED: Record<string, string> = { PRODUCT: "Producto", OPPORTUNITY: "Oportunidad", POLICY: "Política", RESULT: "Resultado" };
@@ -29,7 +30,7 @@ const INBOX: Record<string, string> = {
 };
 
 export default async function ConfiguracionPage() {
-  const [ov, conn, worker] = await Promise.all([getAutopilot().overview(), getConnections().overview(), createHeartbeatRuntime().health()]);
+  const [ov, conn, worker, spend] = await Promise.all([getAutopilot().overview(), getConnections().overview(), createHeartbeatRuntime().health(), createSpendRuntime().today()]);
   const paused = ov.setting.paused;
   const delegated = ov.setting.delegated;
   type Result = { kind: string; target: string; status: string; detail: string; error?: string };
@@ -71,6 +72,22 @@ export default async function ConfiguracionPage() {
         <StatTile label="Último ciclo" value={when(ov.cycles[0]?.startedAt)} hint={ov.cycles[0] ? `${CYCLE[ov.cycles[0].status] ?? ov.cycles[0].status} · ${ov.cycles[0].trigger}` : "Aún no ha corrido"} />
         <StatTile label="Ritmo" value={`cada ${ov.policy.cycleEveryMinutes} min`} hint={ov.worker ? "en el worker" : "sin worker: usa «Ejecutar un ciclo ahora» o pnpm ops:autopilot"} />
       </div>
+
+      <Card data-testid="spend" data-blocked={String(spend.blocked.llm || spend.blocked.scrapers)}>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Coins aria-hidden className="size-4" />Gasto de hoy ({spend.date})</CardTitle>
+          <CardDescription>
+            Topes diarios de Claude y de los scrapers (solo cuenta LIVE). Al llegar al tope el piloto deja de lanzar misiones o revisiones hasta mañana;
+            todo lo demás sigue. Topes: EVOLVIX_DAILY_CAP_LLM_TOKENS, EVOLVIX_DAILY_CAP_SCRAPER_ITEMS y, con precios, EVOLVIX_DAILY_CAP_EUR · {spend.policyVersion}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-3 sm:grid-cols-3">
+          <StatTile label="Claude (tokens)" value={`${Math.round(spend.llm.ratio * 100)} %`} hint={`${spend.llm.used.toLocaleString("es-ES")} de ${spend.llm.cap.toLocaleString("es-ES")} · ${SPEND[spend.llm.state]}`} />
+          <StatTile label="Scrapers (resultados)" value={`${Math.round(spend.scrapers.ratio * 100)} %`} hint={`${spend.scrapers.used.toLocaleString("es-ES")} de ${spend.scrapers.cap.toLocaleString("es-ES")} · ${SPEND[spend.scrapers.state]}`} />
+          <StatTile label="Euros" value={spend.eur.used === null ? "Sin precios" : `${spend.eur.used.toFixed(2).replace(".", ",")} €`} hint={spend.eur.used === null ? `faltan ${spend.eur.missingPrices.join(", ")}` : spend.eur.cap === null ? "sin tope en euros" : `de ${spend.eur.cap.toFixed(2).replace(".", ",")} € · ${SPEND[spend.eur.state ?? "OK"]}`} />
+          <ul className="text-sm text-ink-2 sm:col-span-3" data-testid="spend-lines">{spend.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+        </CardContent>
+      </Card>
 
       <Card data-testid="autopilot" data-paused={String(paused)}>
         <CardHeader>

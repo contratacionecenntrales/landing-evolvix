@@ -394,6 +394,11 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   const health = await (await fetch(BASE + "/api/health")).json();
   if (!workerStatus || health.web !== "ok" || health.database !== "ok" || health.worker !== workerStatus) throw new Error(`health: ${workerStatus} ${JSON.stringify(health)}`);
   console.log("worker:", workerStatus, "| /api/health:", JSON.stringify(health));
+  // Mejora 8: today's spend (SANDBOX costs nothing → never blocked)
+  const spendBlocked = await page.getAttribute('[data-testid="spend"]', "data-blocked");
+  const spendLines = await page.locator('[data-testid="spend-lines"] li').allInnerTexts();
+  if (spendBlocked !== "false" || !spendLines.some((l) => /SANDBOX/.test(l))) throw new Error(`spend: ${spendBlocked} ${spendLines.join(" | ")}`);
+  console.log("spend:", spendLines.join(" | "));
   const wasPaused = (await page.getAttribute('[data-testid="autopilot"]', "data-paused")) === "true";
   if (wasPaused) { await page.click('[data-testid="autopilot-toggle"]'); await page.locator('[data-testid="autopilot"][data-paused="false"]').waitFor({ timeout: 15000 }); }
   await page.click('[data-testid="autopilot-toggle"]');

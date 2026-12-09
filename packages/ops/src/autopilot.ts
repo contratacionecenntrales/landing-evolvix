@@ -89,6 +89,8 @@ export interface AutopilotFacts {
   lastReportDate: string | null;
   /** F17 · local date of the last Top 5 report; undefined = the runtime does not schedule it (pure tests of F15). */
   lastWinnersDate?: string | null;
+  /** Mejora 8 · today's spend caps reached (spendStatus().blocked); undefined = no spend control. */
+  spendBlocked?: { llm: boolean; scrapers: boolean };
 }
 
 export type AutopilotAction =
@@ -136,6 +138,7 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
   const themes = f.themes.map((t) => t.trim()).filter(Boolean);
   const due = !f.lastMissionAt || now - new Date(f.lastMissionAt).getTime() >= policy.missionEveryHours * HOUR;
   if (!themes.length) notes.push("Sin temas de investigación: añade al menos uno en Configuración.");
+  else if (f.spendBlocked?.scrapers) notes.push("Tope diario de scrapers alcanzado: la misión espera a mañana (Configuración → Gasto).");
   else if (f.missionInFlight) notes.push("Hay una misión del enjambre en curso: la siguiente espera a que termine.");
   else if (!due) notes.push(`Misión del enjambre: una cada ${policy.missionEveryHours} h (la última fue ${f.lastMissionAt}).`);
   else {
@@ -164,7 +167,7 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
   }
 
   // 3 · Jarvis + the six agents: products with a fresh evaluation and no proposal yet (a re-evaluated one waits a cycle)
-  const budget = Math.max(0, Math.min(policy.maxReviewsPerCycle, policy.maxReviewsPerDay - f.reviewsLast24h));
+  const budget = f.spendBlocked?.llm ? 0 : Math.max(0, Math.min(policy.maxReviewsPerCycle, policy.maxReviewsPerDay - f.reviewsLast24h));
   const toReview = active
     .filter((p) => p.evaluationId && p.verdict && policy.reviewVerdicts.includes(p.verdict) && !p.proposed && !p.decided && !reevaluating.has(p.productId))
     .sort((a, b) => (b.totalScore ?? 0) - (a.totalScore ?? 0) || a.productId.localeCompare(b.productId));
@@ -172,7 +175,8 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
     actions.push({ kind: "REVIEW", productId: p.productId, evaluationId: p.evaluationId!, name: p.name, reason: `${p.verdict} ${(p.totalScore ?? 0).toFixed(1)}/100 sin propuesta de Jarvis.` });
   }
   if (toReview.length > budget) {
-    notes.push(budget === 0 && f.reviewsLast24h >= policy.maxReviewsPerDay
+    notes.push(f.spendBlocked?.llm ? `Tope diario de Claude alcanzado: ${toReview.length} producto(s) esperan revisión hasta mañana (Configuración → Gasto).`
+      : budget === 0 && f.reviewsLast24h >= policy.maxReviewsPerDay
       ? `Tope diario de revisiones con los agentes alcanzado (${policy.maxReviewsPerDay} en 24 h): ${toReview.length} producto(s) esperan.`
       : `${toReview.length - budget} producto(s) más esperan revisión (máximo ${policy.maxReviewsPerCycle} por ciclo).`);
   }

@@ -173,6 +173,8 @@ evolvix/
 │   │   ├── src/autopilot.ts      #   F15: planAutopilotCycle, ceoInbox, autopilotReport, automationCatalog (puros)
 │   │   ├── src/delegation.ts     #   F16: planDelegatedDecisions (CEO delegado: reglas de producto, política, oportunidad, resultado)
 │   │   ├── src/winners.ts        #   F17: dailyTopPicks (Analista Top 5) + brandArchitecture (Arquitecto de marcas), puros
+│   │   ├── src/heartbeat.ts      #   mejora 9: assessWorkerHealth (latido del worker), puro
+│   │   ├── src/spend.ts          #   mejora 8: spendStatus + spendConfig (topes diarios de Claude y scrapers), puros
 │   │   ├── src/portfolio-watch.ts#   F8: portfolioAlerts (finalista perdido/nuevo, colchón estrecho o erosionado, escenario roto)
 │   │   ├── src/notifier.ts       #   webhook compatible con Slack (LIVE) / solo en la app
 │   │   └── src/store.ts          #   OpsStore (puerto) · memory-store.ts (tests)
@@ -402,6 +404,7 @@ bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → recons
 bash deploy/hostalia/captura.sh [FUENTE…]        # F12·E2: primera captura real anonimizada (exige LIVE) → captures/captura-<instante>.tar.gz
 pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
 pnpm ops:autopilot --delegate | --no-delegate  # F16: delegar las decisiones en el CEO delegado (por defecto) o volver a decidir tú
+pnpm ops:spend            # mejora 8: uso LIVE de hoy de Claude y scrapers frente a los topes diarios (euros solo con precios)
 pnpm ops:heartbeat        # mejora 9: ¿late el worker? avisa por el webhook si cae o vuelve (cron del servidor cada 5 min); código 1 si está caído
 pnpm ops:winners [--json]  # F17: Top 5 de hoy (como mucho 5 que superan todos los filtros) y marcas por sector
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
@@ -888,13 +891,21 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     monitor externo (solo palabras de estado: web, base de datos, worker; 503 si algo cae) y el indicador «Worker (latido)» en
     Configuración. Retraso ≥ 3 min, caído ≥ 10 min. Aviso por el webhook (LIVE) **una vez** al caer (`downNotifiedAt`) y otra al volver.
     Sin Redis no se espera worker (`NOT_EXPECTED`, nunca avisa). 511 tests.
+  - **8 · Control de gasto con topes diarios** (`@evolvix/ops` `spendStatus` + `spendConfig`, puros, política `evolvix-spend-2026.12`;
+    `@evolvix/db` `createSpendRuntime`, sin migración): cada día local (Europe/Madrid) se mide el uso **LIVE** desde las tablas propias
+    (tokens de entrada y salida de `AgentRun`, resultados de `IntelligenceReport`). Topes por defecto 2.000.000 tokens de Claude y
+    3000 resultados de scrapers (`EVOLVIX_DAILY_CAP_LLM_TOKENS`, `EVOLVIX_DAILY_CAP_SCRAPER_ITEMS`); aviso al 80 %. Euros **solo** si el
+    CEO pone los precios de su plan (`EVOLVIX_LLM_EUR_PER_MTOK_IN` / `_OUT`, `EVOLVIX_SCRAPER_EUR_PER_1000_ITEMS`; con los tres,
+    `EVOLVIX_DAILY_CAP_EUR` limita el total): no se inventan precios. Al tope, el piloto automático no lanza misiones (scrapers) o
+    revisiones (Claude) hasta mañana y lo dice en el plan; re-evaluaciones, Top 5, decisiones y el resto siguen. Tarjeta «Gasto de hoy»
+    en Configuración y `pnpm ops:spend`. 517 tests.
 
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 511 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2 y 9 de la lista de 10 hechas (511 tests).
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 517 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2, 8 y 9 de la lista de 10 hechas (517 tests).
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
@@ -1196,6 +1207,9 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Umbrales en `DELEGATION_POLICY` (versionada); el CEO puede quitar la delegación en cualquier momento (Configuración o CLI).
   - Desde `2026.12.1` una aprobación exige superar todos los filtros del Top 5 del día (`WinnersReport.picks.screened`): el dinero solo va a lo
     que aguanta estrés, colchón, competencia y el sesgo de los lanzamientos reales. Un informe sin `screened` (anterior) cuenta como no calculado.
+- **Control de gasto (mejora 8)**: mide lo que el sistema registra (tokens por ejecución, resultados por informe), no la factura del
+  proveedor: los topes son un freno prudente, no contabilidad. Un turno ya empezado termina aunque cruce el tope; el freno actúa en el
+  siguiente ciclo. Los procesos que lanza el CEO a mano (chat, Sala de Juntas) no se bloquean: el tope es del piloto automático.
 - **Latido del worker (mejora 9)**: `/api/health` es la única ruta que el middleware deja sin sesión; no devuelve datos ni nombres. El
   cron del servidor usa el servicio `tools` (una ejecución corta cada 5 min). Si el webhook no está configurado, el aviso queda solo en la app.
 - **Top 5 y marcas (F17)**:
