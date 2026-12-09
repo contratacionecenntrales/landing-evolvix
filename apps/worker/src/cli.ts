@@ -9,6 +9,7 @@
  * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; recalibrates if results changed).
  * pnpm ops:preflight                — F12: can this server run for real (database, migrations, Redis, access, LLM) and the route to the first real niche. Exit 1 if something blocks.
  * pnpm ops:improve                  — F14: audit the system now (continuous improvement): prioritised backlog of what keeps failing or drifting. --json for the code agent.
+ * pnpm ops:heartbeat               — Mejora 9: external check of the worker heartbeat (host cron every 5 min): deduplicated webhook notice when it goes down or recovers; exit 1 if down.
  * pnpm ops:winners [--json]           — F17: the day's Top 5 (at most 5 products that pass every gate) and the brand plans by sector.
  * pnpm ops:autopilot [--plan|--pause|--resume|--delegate|--no-delegate] — F15: run one autopilot cycle now (missions, re-evaluations, Jarvis reviews and, F16, the delegated CEO's decisions), only show the plan, or flip the switches.
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
@@ -16,7 +17,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime, createWinnersRuntime, type ReadinessRunOptions } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime, createWinnersRuntime, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
@@ -210,6 +211,11 @@ try {
       console.log(`Mejora continua · ${r.found} mejora(s) · ${r.created} nueva(s) · ${r.reopened} reabierta(s) · ${r.resolved} resuelta(s) sola(s)`);
       console.log(improvementDigest(r.findings, 20));
     }
+  } else if (cmd === "heartbeat") {
+    const h = await createHeartbeatRuntime({ db: rt.db }).check();
+    const icon = { OK: "✅", LATE: "🟠", DOWN: "🔴", NEVER: "⚪", NOT_EXPECTED: "·" }[h.status];
+    console.log(`${icon} Worker ${h.status} · ${h.message}${h.delivered ? ` · aviso ${h.notify === "DOWN" ? "de caída" : "de recuperación"}: ${h.delivered}` : ""}`);
+    if (h.status === "DOWN" || h.status === "NEVER") process.exitCode = 1;
   } else if (cmd === "winners") {
     const w = await createWinnersRuntime({ db: rt.db }).run("cli");
     if (rest.includes("--json")) console.log(JSON.stringify({ report: w.report, brands: w.brands }, null, 2));
@@ -248,7 +254,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|winners|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|winners|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

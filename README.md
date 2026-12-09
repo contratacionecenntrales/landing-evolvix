@@ -275,6 +275,17 @@ La empresa trabaja sola y te deja las decisiones de dinero:
   qué hacen y qué gastan) y las 12 conexiones con los nombres de sus variables (nunca los valores).
 - En la terminal: `pnpm ops:autopilot` (un ciclo ahora), `--plan` (qué haría y la bandeja), `--pause` / `--resume`.
 
+## Vigilancia del worker (latido)
+
+El worker (`pnpm worker` o el servicio `worker` de Docker) escribe un latido cada minuto. Como un proceso caído no puede avisar de
+sí mismo, la comprobación corre fuera de él:
+
+- **Cron del servidor** cada 5 minutos (`pnpm ops:heartbeat`, lo instala `deploy/hostalia/instalar.sh`): si el worker lleva 10 minutos
+  sin latir, avisa por el webhook (`EVOLVIX_ALERT_WEBHOOK_URL`, solo en LIVE) una vez, y otra cuando vuelve.
+- **`GET /api/health`**: público y sin datos (solo `ok`, `web`, `database`, `worker`). Responde 503 si algo cae; sirve para un monitor
+  externo como UptimeRobot o Better Stack.
+- **Configuración**: indicador «Worker (latido)».
+
 ## CEO delegado (Fase 16)
 
 El CEO ha delegado las decisiones. En cada ciclo del piloto automático, después de que Jarvis revise los productos con los 6 agentes,

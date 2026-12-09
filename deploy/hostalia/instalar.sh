@@ -144,6 +144,16 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 CRON
 chmod 644 /etc/cron.d/evolvix-backup
 
+# ── 5 · latido del worker (mejora 9) ─────────────────────────────────────────────────
+say "Vigilancia del worker cada 5 min (aviso por el webhook si deja de latir y cuando vuelve)"
+cat > /etc/cron.d/evolvix-heartbeat <<CRON
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+*/5 * * * * root cd $ROOT && docker compose -f docker-compose.prod.yml run --rm -T tools pnpm -s ops:heartbeat >> /var/log/evolvix-heartbeat.log 2>&1
+CRON
+chmod 644 /etc/cron.d/evolvix-heartbeat
+echo "  Además, GET /api/health (público, sin datos) sirve para un monitor externo (UptimeRobot, Better Stack…): 503 si la web, la BD o el worker caen."
+
 say "Listo"
 if grep -qE '^EVOLVIX_DOMAIN=.+' .env; then
   echo "  Abre https://$(grep -E '^EVOLVIX_DOMAIN=' .env | cut -d= -f2) (el certificado tarda un minuto la primera vez)."

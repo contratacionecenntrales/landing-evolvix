@@ -237,7 +237,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -359,6 +359,7 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   con `decidedBy = "CEO delegado (piloto automático)"`, `OpportunityDecision`, `CalibrationRun`, `SalesReading` → `LaunchOutcome`)
 - **F17** `WinnersReport` (uno por fecha local Europe/Madrid: Top 5 con evidencia y riesgos, productos excluidos por filtro, propuestas de
   marca, versiones de política; recalcular el mismo día lo sustituye)
+- **Mejora 9** `WorkerHeartbeat` (una fila `worker`: arranque, último latido, modo, versión, `downNotifiedAt` del aviso de caída)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -401,6 +402,7 @@ bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → recons
 bash deploy/hostalia/captura.sh [FUENTE…]        # F12·E2: primera captura real anonimizada (exige LIVE) → captures/captura-<instante>.tar.gz
 pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
 pnpm ops:autopilot --delegate | --no-delegate  # F16: delegar las decisiones en el CEO delegado (por defecto) o volver a decidir tú
+pnpm ops:heartbeat        # mejora 9: ¿late el worker? avisa por el webhook si cae o vuelve (cron del servidor cada 5 min); código 1 si está caído
 pnpm ops:winners [--json]  # F17: Top 5 de hoy (como mucho 5 que superan todos los filtros) y marcas por sector
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
 pnpm ops:connections [--probe]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura
@@ -879,13 +881,20 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     empeora fuera de muestra y es estable; una calibración sin esta prueba (anterior) se rechaza y se recalibra con los próximos
     resultados. Sala `/aprendizaje`: tabla «Con lanzamientos que no ha visto». En los datos de demostración la propuesta mejora dentro de
     la muestra pero la AUC fuera de muestra baja de 0,989 a 0,956: el CEO delegado la rechaza (antes la aceptaba). 507 tests.
+  - **9 · Latido del worker con aviso externo** (`@evolvix/ops` `assessWorkerHealth`, puro, política `evolvix-heartbeat-2026.12`;
+    `@evolvix/db` `createHeartbeatRuntime`; tabla `WorkerHeartbeat`, migración `worker_heartbeat`): el worker escribe un latido cada
+    60 s. La comprobación nunca corre dentro del worker (no puede avisar de su propia caída): cron del servidor cada 5 min
+    (`pnpm ops:heartbeat`, instalado por `deploy/hostalia/instalar.sh`; código 1 si está caído), `GET /api/health` **público** para un
+    monitor externo (solo palabras de estado: web, base de datos, worker; 503 si algo cae) y el indicador «Worker (latido)» en
+    Configuración. Retraso ≥ 3 min, caído ≥ 10 min. Aviso por el webhook (LIVE) **una vez** al caer (`downNotifiedAt`) y otra al volver.
+    Sin Redis no se espera worker (`NOT_EXPECTED`, nunca avisa). 511 tests.
 
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 507 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1-2 de la lista de 10 hechas (507 tests).
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 511 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2 y 9 de la lista de 10 hechas (511 tests).
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
@@ -1187,6 +1196,8 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Umbrales en `DELEGATION_POLICY` (versionada); el CEO puede quitar la delegación en cualquier momento (Configuración o CLI).
   - Desde `2026.12.1` una aprobación exige superar todos los filtros del Top 5 del día (`WinnersReport.picks.screened`): el dinero solo va a lo
     que aguanta estrés, colchón, competencia y el sesgo de los lanzamientos reales. Un informe sin `screened` (anterior) cuenta como no calculado.
+- **Latido del worker (mejora 9)**: `/api/health` es la única ruta que el middleware deja sin sesión; no devuelve datos ni nombres. El
+  cron del servidor usa el servicio `tools` (una ejecución corta cada 5 min). Si el webhook no está configurado, el aviso queda solo en la app.
 - **Top 5 y marcas (F17)**:
   - **Informa, no decide**: no crea evaluaciones ni mueve etapas; aprobar sigue siendo del CEO delegado (o del CEO). Filtros, pesos y mapa de
     sectores en `WINNERS_POLICY` (versionada); el informe guarda la versión de la política y la del Gatekeeper con que se calculó.

@@ -1227,3 +1227,15 @@ model WinnersReport {
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 }
+
+/// Mejora 9 · heartbeat of the worker process (one row, id "worker"); checked from outside the worker.
+model WorkerHeartbeat {
+  id             String    @id
+  startedAt      DateTime
+  beatAt         DateTime
+  mode           String
+  version        String
+  /// When the «worker down» notice was sent; cleared by the recovery notice.
+  downNotifiedAt DateTime?
+  updatedAt      DateTime  @updatedAt
+}

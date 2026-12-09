@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatTile } from "@/components/stat-tile";
+import { createHeartbeatRuntime } from "@evolvix/db";
 import { getAutopilot } from "@/lib/autopilot";
 import { getConnections } from "@/lib/connections";
 import { revertDecisionAction, runCycleAction, saveThemesAction, setAutopilotAction, setDelegatedAction } from "./actions";
@@ -18,6 +19,7 @@ const STATE: Record<ConnectionState, { label: string; cls: string }> = {
   MISSING: { label: "Sin configurar", cls: "text-ink-2" },
   MANUAL: { label: "Subida manual", cls: "" },
 };
+const WORKER: Record<string, string> = { OK: "En marcha", LATE: "Con retraso", DOWN: "Caído", NEVER: "Sin arrancar", NOT_EXPECTED: "Sin worker" };
 const CYCLE: Record<string, string> = { SUCCEEDED: "correcto", PARTIAL: "con fallos", FAILED: "falló", RUNNING: "en curso" };
 const ACTION: Record<string, string> = { MISSION: "Misión del enjambre", REEVALUATE: "Re-evaluación", REVIEW: "Revisión de Jarvis + 6 agentes", WINNERS: "Top 5 y marcas", DECIDE: "CEO delegado" };
 const DELEGATED: Record<string, string> = { PRODUCT: "Producto", OPPORTUNITY: "Oportunidad", POLICY: "Política", RESULT: "Resultado" };
@@ -27,7 +29,7 @@ const INBOX: Record<string, string> = {
 };
 
 export default async function ConfiguracionPage() {
-  const [ov, conn] = await Promise.all([getAutopilot().overview(), getConnections().overview()]);
+  const [ov, conn, worker] = await Promise.all([getAutopilot().overview(), getConnections().overview(), createHeartbeatRuntime().health()]);
   const paused = ov.setting.paused;
   const delegated = ov.setting.delegated;
   type Result = { kind: string; target: string; status: string; detail: string; error?: string };
@@ -60,7 +62,10 @@ export default async function ConfiguracionPage() {
         </div>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-5">
+        <div data-testid="worker-health" data-status={worker.status}>
+          <StatTile label="Worker (latido)" value={WORKER[worker.status] ?? worker.status} hint={worker.message} />
+        </div>
         <StatTile label="Piloto automático" value={paused ? "En pausa" : "En marcha"} hint={ov.setting.changedAt ? `cambiado ${when(ov.setting.changedAt)}` : `${ov.policy.version}`} />
         <StatTile label="Decisiones" value={delegated ? "Delegadas" : "Las tomas tú"} hint={delegated ? `${ov.delegatedDecisions.length} tomadas · ${ov.inbox.length} pendientes` : `${ov.inbox.length} te esperan`} />
         <StatTile label="Último ciclo" value={when(ov.cycles[0]?.startedAt)} hint={ov.cycles[0] ? `${CYCLE[ov.cycles[0].status] ?? ov.cycles[0].status} · ${ov.cycles[0].trigger}` : "Aún no ha corrido"} />

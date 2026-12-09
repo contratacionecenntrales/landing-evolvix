@@ -9,6 +9,8 @@ export async function middleware(req: NextRequest) {
   const cfg = accessConfig(process.env);
   const path = req.nextUrl.pathname;
   const isApi = path.startsWith("/api/");
+  // Mejora 9: public liveness for an external uptime monitor (status words only, no data)
+  if (path === "/api/health") return NextResponse.next();
   if (!cfg.enabled) {
     if (!cfg.required && !cfg.misconfigured) return NextResponse.next();
     const why = cfg.misconfigured

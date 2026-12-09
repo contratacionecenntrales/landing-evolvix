@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSwarmRuntime, createWinnersRuntime } from "../src/index.js";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createRepos, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSwarmRuntime, createWinnersRuntime } from "../src/index.js";
 import { AUTOPILOT_POLICY, DELEGATION_POLICY, OPS_POLICY, WINNERS_POLICY, type TopPicksReport } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -720,6 +720,30 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       await db!.improvementFinding.deleteMany({ where: { key: "agent-failures:MEDIA_BUYER" } });
     }
   }, 30_000);
+
+  it("Mejora 9 · latido del worker: caída avisada una vez desde fuera del worker y recuperación", async () => {
+    let now = new Date("2030-07-01T10:00:00.000Z");
+    const sent: string[] = [];
+    const notifier = { channel: "test", notify: async (items: Array<{ title: string }>) => { sent.push(...items.map((i) => i.title)); return { channel: "test", delivered: true, detail: "ok" }; } };
+    const hb = createHeartbeatRuntime({ db: db!, env: { REDIS_URL: "redis://x" }, clock: () => now, notifier });
+    await db!.workerHeartbeat.deleteMany({});
+    try {
+      expect((await hb.health()).status).toBe("NEVER");
+      await hb.beat(new Date("2030-07-01T09:00:00.000Z"));
+      expect(await hb.check()).toMatchObject({ status: "OK", uptimeSeconds: 3600, delivered: null });
+      now = new Date("2030-07-01T10:15:00.000Z"); // 15 min without a beat
+      expect(await hb.check()).toMatchObject({ status: "DOWN", notify: "DOWN", delivered: "ok" });
+      expect((await hb.check()).delivered).toBeNull(); // deduplicated
+      await hb.beat(new Date("2030-07-01T10:14:00.000Z")); // restarted
+      expect(await hb.check()).toMatchObject({ status: "OK", notify: "RECOVERED" });
+      expect((await hb.check()).notify).toBeNull();
+      expect(sent).toEqual(["Worker de Evolvix caído", "Worker de Evolvix recuperado"]);
+      // without Redis there is no worker to expect
+      expect((await createHeartbeatRuntime({ db: db!, env: {}, clock: () => new Date("2031-01-01T00:00:00Z") }).health()).status).toBe("NOT_EXPECTED");
+    } finally {
+      await db!.workerHeartbeat.deleteMany({});
+    }
+  });
 
   it("F15 · piloto automático: pausa, ciclo completo (misión, re-evaluación, revisión de Jarvis con los agentes), informe y bandeja del CEO", async () => {
     // far ahead: every evaluation is old; only one action of each kind, so the shared test database stays bounded

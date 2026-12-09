@@ -17,8 +17,8 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1360, height: 900 } });
   const errors = [];
-  page.on("pageerror", (e) => errors.push(String(e)));
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("pageerror", (e) => errors.push(String(e).slice(0, 90) + " @ " + page.url()));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 90) + " @ " + page.url()); });
 
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "1-panel.png", fullPage: true });
@@ -389,6 +389,11 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   const sources = await page.locator('[data-testid="settings-connection"]').count();
   const autos = await page.locator('[data-testid="automation"]').count();
   if (sources !== 12 || autos !== 10) throw new Error(`configuración: ${sources} fuentes · ${autos} tareas`);
+  // Mejora 9: worker heartbeat tile and the public health endpoint (no session needed, status words only)
+  const workerStatus = await page.getAttribute('[data-testid="worker-health"]', "data-status");
+  const health = await (await fetch(BASE + "/api/health")).json();
+  if (!workerStatus || health.web !== "ok" || health.database !== "ok" || health.worker !== workerStatus) throw new Error(`health: ${workerStatus} ${JSON.stringify(health)}`);
+  console.log("worker:", workerStatus, "| /api/health:", JSON.stringify(health));
   const wasPaused = (await page.getAttribute('[data-testid="autopilot"]', "data-paused")) === "true";
   if (wasPaused) { await page.click('[data-testid="autopilot-toggle"]'); await page.locator('[data-testid="autopilot"][data-paused="false"]').waitFor({ timeout: 15000 }); }
   await page.click('[data-testid="autopilot-toggle"]');

@@ -3,7 +3,7 @@
  * Registers the scheduled jobs (daily briefing, marketplace sync; policy evolvix-ops) and runs every
  * job enqueued by the Command Center or by the schedules. Requires REDIS_URL and DATABASE_URL.
  */
-import { createAgentRuntime, createAutopilotRuntime, createImprovementRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
+import { createAgentRuntime, createAutopilotRuntime, createHeartbeatRuntime, createImprovementRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
 import { OPS_POLICY } from "@evolvix/ops";
 import { BullQueue, startAgentWorker, startPortfolioWorker, startSwarmWorker, startWorker } from "@evolvix/ops/bull";
 
@@ -14,6 +14,12 @@ if (!url) {
 }
 
 const rt = createOpsRuntime();
+// Mejora 9: heartbeat every minute; the check runs outside the worker (host cron `pnpm ops:heartbeat`, GET /api/health)
+const heartbeat = createHeartbeatRuntime({ db: rt.db });
+const bootAt = new Date();
+const beat = () => heartbeat.beat(bootAt).catch((e: unknown) => console.error(`latido: ${e instanceof Error ? e.message : String(e)}`));
+await beat();
+const beatTimer = setInterval(() => void beat(), heartbeat.policy.beatEverySeconds * 1000);
 const queue = new BullQueue(url);
 const schedules = await queue.registerSchedules();
 const worker = startWorker(url, rt.ops);
@@ -58,6 +64,7 @@ for (const s of schedules) console.log(`  ⏱  ${s.id.padEnd(17)} ${s.pattern}  
 console.log("  🐝 swarm-mission     cola «swarm» (misiones del enjambre)");
 console.log("  📊 portfolio-run     cola «portfolio» (análisis masivo por rondas)");
 console.log(`  ✈  piloto automático cada ${autopilot.policy.cycleEveryMinutes} min (${autopilot.policy.version}; interruptor en /configuracion)`);
+console.log(`  💓 latido           cada ${heartbeat.policy.beatEverySeconds} s (${heartbeat.policy.version}; comprobación externa: pnpm ops:heartbeat, GET /api/health)`);
 console.log(`  🔁 mejora continua  cada ${improvement.policy.everyMinutes} min (${improvement.policy.version})`);
 console.log(`  🤖 agent-run         cola «agents» (agentes y delegaciones de Jarvis, ${OPS_POLICY.agents.concurrency} a la vez)`);
 for (const c of rt.connectors()) console.log(`  ⇄  ${c.channel.padEnd(20)} ${c.mode.padEnd(12)} ${c.detail}`);
@@ -70,6 +77,7 @@ async function shutdown(signal: string) {
   clearInterval(sweepTimer);
   clearInterval(improveTimer);
   clearInterval(autopilotTimer);
+  clearInterval(beatTimer);
   await agentWorker.close();
   await queue.close();
   await rt.db.$disconnect();
