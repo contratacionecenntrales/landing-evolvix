@@ -7,8 +7,9 @@
  *   score; a daily cap keeps the portfolio small); REJECT and HOLD are always followed. Since 2026.12.1 an approval also
  *   needs today's Top 5 screening (F17): the product must clear every gate of the Analista Top 5 (stress, cushions,
  *   competition, blocking alerts, real-launch bias); one that fails a gate goes to «más datos» with the gate named;
- * - policy change: accept a calibration only if, in its own back-test, it does not lose winners, does not let more
- *   losers through and does not worsen the AUC; otherwise reject it;
+ * - policy change: accept a calibration only if, in its own back-test AND out of sample (2026.12.2: k-fold, every
+ *   launch scored by a policy calibrated without it), it does not lose winners, does not let more losers through and
+ *   does not worsen the AUC, and the folds reproduce it (stable); otherwise reject it;
  * - swarm opportunity: open the niche for the 12-point validation when Jarvis says VALIDATE above a minimum score;
  * - launch result: confirm the sales reading with the TACoS read from Amazon Ads (no TACoS read → it waits for data).
  *
@@ -19,7 +20,7 @@
  */
 
 export const DELEGATION_POLICY = {
-  version: "evolvix-delegation-2026.12.1",
+  version: "evolvix-delegation-2026.12.2",
   decidedBy: "CEO delegado (piloto automático)",
   product: {
     /** APPROVE needs the Gatekeeper's PASS and at least this score (PASS starts at 70: a margin over the line). */
@@ -37,6 +38,8 @@ export const DELEGATION_POLICY = {
   calibration: {
     /** Accept only when the proposed back-test keeps every one of these (tolerance for the AUC). */
     aucTolerance: 0.005,
+    /** Also out of sample (k-fold); a calibration without that check (older runs) is rejected: it is recalibrated. */
+    requireOutOfSample: true,
   },
 } as const;
 import type { PolicyWiden } from "./autopilot.js";
@@ -54,6 +57,12 @@ export interface DelegationFacts {
     id: string; version: string | null;
     base: { scoreAuc: number | null; winnersCaught: number | null; losersPassed: number };
     proposed: { scoreAuc: number | null; winnersCaught: number | null; losersPassed: number };
+    /** k-fold check of the calibration engine (null when the run predates it). */
+    outOfSample?: null | {
+      folds: number; foldsWithProposal: number; stable: boolean;
+      base: { scoreAuc: number | null; winnersCaught: number | null; losersPassed: number };
+      proposed: { scoreAuc: number | null; winnersCaught: number | null; losersPassed: number };
+    };
   };
   readings: Array<{ readingId: string; product: string; marketplace: string; suggestedTacos: number | null }>;
 }
@@ -104,17 +113,31 @@ export function planDelegatedDecisions(f: DelegationFacts, policy: DelegationPol
     decisions.push({ ...base, type: "APPROVE", rationale: `Gatekeeper PASS ${p.score.toFixed(1)}/100 y Jarvis propone aprobar con el equipo de acuerdo.${screened} ${p.rationale}`.trim() });
   }
 
-  // 2 · Policy change: accept only a calibration that is not worse anywhere in its own back-test
+  // 2 · Policy change: accept only a calibration that is not worse anywhere, in its own back-test and out of sample
   const c = f.calibration;
   if (c) {
-    const reasons: string[] = [];
     const tol = policy.calibration.aucTolerance;
-    if (c.base.scoreAuc !== null && (c.proposed.scoreAuc === null || c.proposed.scoreAuc < c.base.scoreAuc - tol)) reasons.push(`la AUC baja (${c.base.scoreAuc.toFixed(3)} → ${c.proposed.scoreAuc?.toFixed(3) ?? "—"})`);
-    if ((c.proposed.winnersCaught ?? 0) < (c.base.winnersCaught ?? 0)) reasons.push(`pierde ganadores (${pct(c.base.winnersCaught ?? 0)} → ${pct(c.proposed.winnersCaught ?? 0)})`);
-    if (c.proposed.losersPassed > c.base.losersPassed) reasons.push(`deja pasar más perdedores (${c.base.losersPassed} → ${c.proposed.losersPassed})`);
+    type S = { scoreAuc: number | null; winnersCaught: number | null; losersPassed: number };
+    const worse = (b: S, p: S) => {
+      const r: string[] = [];
+      if (b.scoreAuc !== null && (p.scoreAuc === null || p.scoreAuc < b.scoreAuc - tol)) r.push(`la AUC baja (${b.scoreAuc.toFixed(3)} → ${p.scoreAuc?.toFixed(3) ?? "—"})`);
+      if ((p.winnersCaught ?? 0) < (b.winnersCaught ?? 0)) r.push(`pierde ganadores (${pct(b.winnersCaught ?? 0)} → ${pct(p.winnersCaught ?? 0)})`);
+      if (p.losersPassed > b.losersPassed) r.push(`deja pasar más perdedores (${b.losersPassed} → ${p.losersPassed})`);
+      return r;
+    };
+    const reasons = worse(c.base, c.proposed).map((x) => `en su prueba ${x}`);
+    const o = c.outOfSample ?? null;
+    if (policy.calibration.requireOutOfSample) {
+      if (!o) reasons.push("no tiene prueba fuera de muestra (calibración anterior a la validación cruzada; se recalibrará con los próximos resultados)");
+      else {
+        if (!o.stable) reasons.push(`no es estable: solo ${o.foldsWithProposal} de ${o.folds} particiones proponen un cambio sin ver sus lanzamientos`);
+        reasons.push(...worse(o.base, o.proposed).map((x) => `fuera de muestra ${x}`));
+      }
+    }
+    const oos = o ? ` y fuera de muestra (${o.folds} particiones, AUC ${o.base.scoreAuc?.toFixed(3) ?? "—"} → ${o.proposed.scoreAuc?.toFixed(3) ?? "—"})` : "";
     decisions.push(reasons.length
-      ? { kind: "POLICY", runId: c.id, decision: "REJECT", rationale: `Rechazada: en su prueba ${reasons.join(", ")}.` }
-      : { kind: "POLICY", runId: c.id, decision: "ACCEPT", rationale: `Aceptada ${c.version ?? ""}: en su prueba no pierde ganadores, no deja pasar más perdedores y la AUC no empeora.`.replace("  ", " ") });
+      ? { kind: "POLICY", runId: c.id, decision: "REJECT", rationale: `Rechazada: ${reasons.join("; ")}.` }
+      : { kind: "POLICY", runId: c.id, decision: "ACCEPT", rationale: `Aceptada ${c.version ?? ""}: en su prueba${oos} no pierde ganadores, no deja pasar más perdedores y la AUC no empeora.`.replace("  ", " ") });
   }
 
   // 3 · Swarm opportunities: open the niche for the 12-point validation

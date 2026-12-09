@@ -217,6 +217,23 @@ export default async function LearningPage() {
                       <li key={c.id} className="flex flex-wrap items-center gap-1 py-0.5">{c.name} <Badge className={OUTCOME_CLS[c.outcome]}>{OUTCOME_LABEL[c.outcome]}</Badge>: <VerdictBadge verdict={c.from as Verdict} /> → <VerdictBadge verdict={c.to as Verdict} /> <span className="text-ink-2">({c.fromScore} → {c.toScore})</span></li>
                     ))}</ul>
                   )}
+                  {p.backtest.outOfSample ? (() => { const o = p.backtest.outOfSample; return (
+                    <div className="flex flex-col gap-1" data-testid="out-of-sample">
+                      <h3 className="pt-2 text-sm font-semibold">Con lanzamientos que no ha visto</h3>
+                      <p className="text-xs text-ink-2">
+                        Validación cruzada en {o.folds} particiones: cada lanzamiento se puntúa con una política calibrada sin él ({o.launches} lanzamientos).
+                        {o.stable ? ` ${o.foldsWithProposal} de ${o.folds} particiones reproducen el cambio.` : ` Solo ${o.foldsWithProposal} de ${o.folds} particiones proponen un cambio: inestable.`} El CEO delegado solo la acepta si aquí tampoco empeora.
+                      </p>
+                      <Table>
+                        <thead><tr><Th /><Th className="text-right">Ahora</Th><Th className="text-right">Propuesta</Th></tr></thead>
+                        <tbody>
+                          <tr><Td>AUC fuera de muestra</Td><Td className="text-right tabular">{auc(o.base.scoreAuc)}</Td><Td className="text-right tabular">{auc(o.proposed.scoreAuc)}</Td></tr>
+                          <tr><Td>Ganadores con PASS</Td><Td className="text-right tabular">{o.base.winnersCaught === null ? "—" : pct(o.base.winnersCaught, 0)}</Td><Td className="text-right tabular">{o.proposed.winnersCaught === null ? "—" : pct(o.proposed.winnersCaught, 0)}</Td></tr>
+                          <tr><Td>Perdedores que habrían pasado</Td><Td className="text-right tabular">{o.base.losersPassed}</Td><Td className="text-right tabular">{o.proposed.losersPassed}</Td></tr>
+                        </tbody>
+                      </Table>
+                    </div>
+                  ); })() : <p className="text-xs text-ink-2">Sin prueba fuera de muestra (calibración anterior a la validación cruzada).</p>}
                 </div>
                 <div className="flex flex-col gap-2" data-testid="shadow">
                   <h3 className="text-sm font-semibold">Qué cambiaría en tu pipeline</h3>

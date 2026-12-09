@@ -109,6 +109,29 @@ describe("calibration · engine", () => {
     expect(again).toEqual(r);
   });
 
+  it("checks the proposal out of sample: each fold is calibrated without its launches and scored on them", () => {
+    const r = calibratePolicy(dataset(), { evaluatedAt: AT });
+    const o = r.proposal!.backtest.outOfSample!;
+    // 14 mature launches in 5 folds (3,3,3,3,2): every training set has 11-12 launches
+    expect(o).toMatchObject({ folds: 5, launches: 14 });
+    expect(o.base).toEqual(r.proposal!.backtest.base); // the current policy on the same launches
+    expect(o.proposed.scoreAuc).not.toBeNull();
+    expect(o.stable).toBe(o.foldsWithProposal >= 3);
+    // the folds themselves run without the check (no recursion) and the whole thing is deterministic
+    expect(calibratePolicy(dataset(), { evaluatedAt: AT, crossValidate: false }).proposal!.backtest.outOfSample).toBeUndefined();
+    expect(calibratePolicy([...dataset()].reverse(), { evaluatedAt: AT }).proposal!.backtest.outOfSample).toEqual(o);
+  });
+
+  it("a proposal no training fold can reproduce is marked unstable and scores like the current policy out of sample", () => {
+    // 12 launches: enough to propose, but each fold trains on 9-10 (< 12) → no fold proposes
+    const records = [...dataset().slice(0, 6), ...dataset().slice(8, 14)];
+    const r = calibratePolicy(records, { evaluatedAt: AT });
+    const o = r.proposal!.backtest.outOfSample!;
+    expect(o.foldsWithProposal).toBe(0);
+    expect(o.stable).toBe(false);
+    expect(o.proposed).toEqual(o.base);
+  });
+
   it("never relaxes a knockout when the forecast was pessimistic", () => {
     const r = calibratePolicy(dataset(-0.05), { evaluatedAt: AT });
     expect(r.proposal?.policy.unitEconomics.minNetMargin ?? DEFAULT_POLICY.unitEconomics.minNetMargin).toBe(DEFAULT_POLICY.unitEconomics.minNetMargin);

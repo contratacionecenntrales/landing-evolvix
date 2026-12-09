@@ -871,13 +871,21 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     diario; sin el Top 5 de hoy (antes de las 06:00) o si el producto no estaba en él → aplazado, nada se registra. REJECT y HOLD no esperan.
     Tests de la BD compartida más estables: misiones con desempate por id (antes, con la misma fecha, el orden era aleatorio) y el test del
     piloto borra sus turnos de Jarvis de 2030. 504 tests (… · 92 ops · …).
+  - **2 · La calibración se prueba con lanzamientos que no ha visto** (`evolvix-calibration-2026.12.1`, `crossValidation: { folds: 5,
+    minFoldsWithProposal: 3 }`; `evolvix-delegation-2026.12.2`): validación cruzada determinista (lanzamientos maduros ordenados por id,
+    el i-ésimo a la partición i mod k). Cada partición se calibra sin sus lanzamientos y la política que propone (o la actual, si su
+    entrenamiento no basta) los puntúa; todos juntos se comparan con la política actual (`proposal.backtest.outOfSample`: AUC, ganadores
+    con PASS, perdedores que pasarían; `stable` = al menos 3 de 5 particiones proponen un cambio). El CEO delegado acepta solo si tampoco
+    empeora fuera de muestra y es estable; una calibración sin esta prueba (anterior) se rechaza y se recalibra con los próximos
+    resultados. Sala `/aprendizaje`: tabla «Con lanzamientos que no ha visto». En los datos de demostración la propuesta mejora dentro de
+    la muestra pero la AUC fuera de muestra baja de 0,989 a 0,956: el CEO delegado la rechaza (antes la aceptaba). 507 tests.
 
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 504 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores.
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 507 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1-2 de la lista de 10 hechas (507 tests).
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
@@ -1097,7 +1105,8 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     no constantes en la lógica.
   - Cada trabajo lee la política al empezar (`activeGatekeeperPolicy`): una aceptación vale desde el siguiente trabajo o petición.
   - La comprobación es **dentro de la muestra** (los mismos lanzamientos que generan la propuesta): orienta, no garantiza. La
-    contracción λ y los topes evitan sobreajustar con pocos lanzamientos.
+    contracción λ y los topes evitan sobreajustar con pocos lanzamientos. Desde `2026.12.1` hay además una **validación cruzada de 5
+    particiones** (fuera de muestra); es la que decide el CEO delegado.
   - Sesgo de selección: casi todo lo lanzado tuvo PASS o REVIEW, así que el umbral de revisión (55) no se calibra.
   - Recalibrar una política calibrada vuelve a nombrarla desde la versión raíz del código (un solo sufijo `-cal.`).
   - El TACoS se registra sobre ingresos sin IVA (misma base que el margen); margen tras publicidad = margen neto − TACoS.

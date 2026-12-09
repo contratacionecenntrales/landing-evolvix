@@ -232,7 +232,7 @@ export function createAutopilotRuntime(opts: {
     const screened = (winnersRow?.picks as { screened?: Array<{ productId: string; gate: string | null }> } | null)?.screened;
     const topPicks = screened ? { date: today, screened: Object.fromEntries(screened.map((x) => [x.productId, x.gate])) } : null;
     const pending = f.calibrationPending ? await db.calibrationRun.findUnique({ where: { id: f.calibrationPending.id }, select: { result: true } }) : null;
-    const backtest = (pending?.result as { proposal?: { backtest?: { base: DelegationStats; proposed: DelegationStats } } } | null)?.proposal?.backtest ?? null;
+    const backtest = (pending?.result as { proposal?: { backtest?: { base: DelegationStats; proposed: DelegationStats; outOfSample?: NonNullable<DelegationFacts["calibration"]>["outOfSample"] } } } | null)?.proposal?.backtest ?? null;
     const readings = await db.salesReading.findMany({
       where: { status: "READY", confirmedAt: null, tracking: { active: true } },
       orderBy: [{ readAt: "desc" }, { id: "asc" }],
@@ -244,7 +244,7 @@ export function createAutopilotRuntime(opts: {
       approvedToday,
       topPicks,
       opportunities: f.opportunities.map((o) => ({ missionId: o.missionId, key: o.key, name: o.name, score: o.score })),
-      calibration: f.calibrationPending && backtest ? { id: f.calibrationPending.id, version: f.calibrationPending.version, base: backtest.base, proposed: backtest.proposed } : null,
+      calibration: f.calibrationPending && backtest ? { id: f.calibrationPending.id, version: f.calibrationPending.version, base: backtest.base, proposed: backtest.proposed, outOfSample: backtest.outOfSample ?? null } : null,
       // the newest unconfirmed reading of each launch
       readings: readings.filter((r) => (seen.has(r.trackingId) ? false : (seen.add(r.trackingId), true))).map((r) => ({
         readingId: r.id, product: r.tracking.product.name, marketplace: r.tracking.marketplace,

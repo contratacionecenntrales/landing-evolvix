@@ -60,6 +60,8 @@ export interface CalibrationOptions {
   evaluatedAt: Date | string;
   basePolicy?: GatekeeperPolicy;
   policy?: CalibrationPolicy;
+  /** Run the out-of-sample check (default true; the folds themselves run without it). */
+  crossValidate?: boolean;
 }
 
 // ─── Outputs ──────────────────────────────────────────────────────────────────
@@ -116,7 +118,24 @@ export interface CalibrationProposal {
     base: BacktestStats;
     proposed: BacktestStats;
     verdictChanges: Array<{ id: string; name: string; outcome: OutcomeClass; from: Verdict; to: Verdict; fromScore: number; toScore: number }>;
+    /**
+     * Out-of-sample (k-fold): every mature launch scored by a policy calibrated WITHOUT it, against the current
+     * policy on the same launches. Absent in calibrations older than evolvix-calibration-2026.12.1.
+     */
+    outOfSample?: OutOfSampleCheck;
   };
+}
+
+export interface OutOfSampleCheck {
+  folds: number;
+  /** Folds whose training launches were enough to propose a change (the rest keep the current policy). */
+  foldsWithProposal: number;
+  /** Mature launches scored out of sample. */
+  launches: number;
+  base: BacktestStats;
+  proposed: BacktestStats;
+  /** The fold proposals agree enough to trust the full one (foldsWithProposal ≥ minFoldsWithProposal). */
+  stable: boolean;
 }
 
 export interface CalibrationResult {
@@ -466,9 +485,42 @@ export function calibratePolicy(records: readonly LaunchRecord[], options: Calib
     .filter(({ r, after }) => after.verdict !== r.result.verdict)
     .map(({ r, after }) => ({ id: r.a.id, name: r.a.name, outcome: r.a.outcome!, from: r.result.verdict, to: after.verdict, fromScore: r.result.totalScore, toScore: after.totalScore }));
 
-  result.proposal = { version: next.version, policy: next, changes, backtest: { inSample: true, base: baseStats, proposed: proposedStats, verdictChanges } };
+  const outOfSample = options.crossValidate === false ? undefined : crossValidate(records, mature, options, cp, base, evaluatedAt);
+  result.proposal = { version: next.version, policy: next, changes, backtest: { inSample: true, base: baseStats, proposed: proposedStats, verdictChanges, ...(outOfSample ? { outOfSample } : {}) } };
   result.proposalReason = `${changes.length} cambio(s) propuesto(s) con ${n} lanzamientos maduros (λ = ${lambda.toFixed(2)}). Decide el CEO.`;
   return result;
+}
+
+/**
+ * k-fold cross-validation, deterministic: mature launches sorted by id, launch i goes to fold i mod k. Each fold is
+ * calibrated on every other record (immature ones included: they only count in the report) and the policy it
+ * proposes (or the current one, if its training set cannot propose) scores the fold's launches.
+ */
+function crossValidate(
+  records: readonly LaunchRecord[], mature: ReadonlyArray<{ rec: LaunchRecord; input: CandidateInput; result: GatekeeperResult; a: LaunchAnalysis }>,
+  options: CalibrationOptions, cp: CalibrationPolicy, base: GatekeeperPolicy, evaluatedAt: string,
+): OutOfSampleCheck {
+  const k = Math.max(2, Math.min(cp.crossValidation.folds, mature.length));
+  const sorted = [...mature].sort((x, y) => x.rec.id.localeCompare(y.rec.id));
+  const baseRows: Array<{ outcome: OutcomeClass; score: number; verdict: Verdict }> = [];
+  const heldRows: typeof baseRows = [];
+  let foldsWithProposal = 0;
+  for (let f = 0; f < k; f++) {
+    const fold = sorted.filter((_, i) => i % k === f);
+    const out = new Set(fold.map((r) => r.rec.id));
+    const train = calibratePolicy(records.filter((r) => !out.has(r.id)), { ...options, crossValidate: false });
+    const policy = train.proposal?.policy ?? base;
+    if (train.proposal) foldsWithProposal++;
+    for (const r of fold) {
+      const held = policy === base ? r.result : evaluateCandidate(r.input, { evaluatedAt, policy });
+      baseRows.push({ outcome: r.a.outcome!, score: r.result.totalScore, verdict: r.result.verdict });
+      heldRows.push({ outcome: r.a.outcome!, score: held.totalScore, verdict: held.verdict });
+    }
+  }
+  return {
+    folds: k, foldsWithProposal, launches: sorted.length, base: backtestStats(baseRows), proposed: backtestStats(heldRows),
+    stable: foldsWithProposal >= cp.crossValidation.minFoldsWithProposal,
+  };
 }
 
 /** Re-score candidates with two policies and list the verdicts that would change (shadow run over the pipeline). */

@@ -278,13 +278,13 @@ La empresa trabaja sola y te deja las decisiones de dinero:
 ## CEO delegado (Fase 16)
 
 El CEO ha delegado las decisiones. En cada ciclo del piloto automático, después de que Jarvis revise los productos con los 6 agentes,
-el **CEO delegado** decide lo que antes esperaba en la bandeja. Lo hace con reglas fijas y prudentes (`evolvix-delegation-2026.12.1`,
+el **CEO delegado** decide lo que antes esperaba en la bandeja. Lo hace con reglas fijas y prudentes (`evolvix-delegation-2026.12.2`,
 en `packages/ops/src/delegation.ts`):
 
 | Qué | Regla |
 |---|---|
 | Producto | Sigue a Jarvis cuando descarta o pide datos. Aprueba solo con PASS ≥ 72, **si supera todos los filtros del Top 5 de hoy** (estrés, colchones, competencia, alertas y sesgo real) y, como mucho, 2 productos nuevos al día (los mejores primero). Si falla un filtro, «más datos» con el filtro nombrado; antes del Top 5 del día (06:00), espera. |
-| Política | Acepta una calibración solo si en su prueba no pierde ganadores, no deja pasar más perdedores y la AUC no empeora. |
+| Política | Acepta una calibración solo si no pierde ganadores, no deja pasar más perdedores y la AUC no empeora, **también con lanzamientos que no ha visto** (validación cruzada de 5 particiones) y si las particiones reproducen el cambio. |
 | Oportunidad del enjambre | Si Jarvis dice VALIDAR y el cribado es ≥ 60/100, abre el nicho `Radar · …` para la validación de 12 puntos. |
 | Resultado de lanzamiento | Confirma la lectura de ventas con el TACoS leído de Amazon Ads. Sin ese dato, espera. |
 

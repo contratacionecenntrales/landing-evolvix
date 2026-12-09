@@ -30,11 +30,23 @@ describe("F16 · CEO delegado", () => {
   });
 
   it("acepta una calibración que no empeora nada en su prueba y rechaza la que pierde ganadores o deja pasar perdedores", () => {
-    const good = planDelegatedDecisions({ ...base, calibration: { id: "c1", version: "v-cal", base: { scoreAuc: 0.7, winnersCaught: 0.6, losersPassed: 2 }, proposed: { scoreAuc: 0.74, winnersCaught: 0.6, losersPassed: 1 } } });
+    const oos = { folds: 5, foldsWithProposal: 5, stable: true, base: { scoreAuc: 0.7, winnersCaught: 0.6, losersPassed: 2 }, proposed: { scoreAuc: 0.72, winnersCaught: 0.6, losersPassed: 2 } };
+    const good = planDelegatedDecisions({ ...base, calibration: { id: "c1", version: "v-cal", base: { scoreAuc: 0.7, winnersCaught: 0.6, losersPassed: 2 }, proposed: { scoreAuc: 0.74, winnersCaught: 0.6, losersPassed: 1 }, outOfSample: oos } });
     expect(good.decisions[0]).toMatchObject({ kind: "POLICY", decision: "ACCEPT", runId: "c1" });
     const bad = planDelegatedDecisions({ ...base, calibration: { id: "c2", version: "v", base: { scoreAuc: 0.7, winnersCaught: 0.6, losersPassed: 1 }, proposed: { scoreAuc: 0.72, winnersCaught: 0.5, losersPassed: 2 } } });
     expect(bad.decisions[0]).toMatchObject({ kind: "POLICY", decision: "REJECT" });
     expect(bad.decisions[0]!.rationale).toMatch(/pierde ganadores.*más perdedores/);
+  });
+
+  it("exige la prueba fuera de muestra: rechaza la que no la tiene, la inestable y la que empeora con lanzamientos no vistos", () => {
+    const inSample = { base: { scoreAuc: 0.7, winnersCaught: 0.6, losersPassed: 2 }, proposed: { scoreAuc: 0.8, winnersCaught: 0.8, losersPassed: 0 } };
+    const oos = { folds: 5, foldsWithProposal: 4, stable: true, base: { scoreAuc: 0.7, winnersCaught: 0.6, losersPassed: 2 }, proposed: { scoreAuc: 0.71, winnersCaught: 0.6, losersPassed: 2 } };
+    const plan = (o: typeof oos | null) => planDelegatedDecisions({ ...base, calibration: { id: "c", version: "v", ...inSample, outOfSample: o } }).decisions[0]!;
+    expect(plan(oos)).toMatchObject({ decision: "ACCEPT", rationale: expect.stringMatching(/fuera de muestra \(5 particiones/) });
+    expect(plan(null)).toMatchObject({ decision: "REJECT", rationale: expect.stringMatching(/no tiene prueba fuera de muestra/) });
+    expect(plan({ ...oos, foldsWithProposal: 1, stable: false })).toMatchObject({ decision: "REJECT", rationale: expect.stringMatching(/no es estable: solo 1 de 5/) });
+    // looks better in sample, but lets a loser through on launches it did not see: overfitting
+    expect(plan({ ...oos, proposed: { scoreAuc: 0.69, winnersCaught: 0.6, losersPassed: 3 } })).toMatchObject({ decision: "REJECT", rationale: expect.stringMatching(/fuera de muestra deja pasar más perdedores \(2 → 3\)/) });
   });
 
   it("abre nicho solo para oportunidades con cribado suficiente y confirma resultados solo con el TACoS leído", () => {

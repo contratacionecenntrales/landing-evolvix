@@ -59,10 +59,15 @@ export interface CalibrationPolicy {
   };
   /** Input-side recommendations (not policy): relative deviation that is worth telling the CEO about. */
   recommendations: { priceGap: number; returnRateGap: number; landedGap: number; acosGap: number };
+  /**
+   * Out-of-sample check (2026.12.1): k-fold cross-validation. Each fold is calibrated without its launches and
+   * scored on them; the held-out verdicts of all folds are compared with the current policy on the same launches.
+   */
+  crossValidation: { folds: number; minFoldsWithProposal: number };
 }
 
 export const CALIBRATION_POLICY: CalibrationPolicy = {
-  version: "evolvix-calibration-2026.12",
+  version: "evolvix-calibration-2026.12.1",
   minObservedDays: 60,
   daysPerMonth: 30.4375,
   outcome: {
@@ -81,6 +86,7 @@ export const CALIBRATION_POLICY: CalibrationPolicy = {
   },
   verdict: { searchMin: 55, searchMax: 85, maxShift: 5, minGapToReview: 5 },
   recommendations: { priceGap: 0.05, returnRateGap: 0.02, landedGap: 0.05, acosGap: 0.05 },
+  crossValidation: { folds: 5, minFoldsWithProposal: 3 },
 };
 
 export const OUTCOME_LABEL: Record<OutcomeClass, string> = { WINNER: "Ganador", MARGINAL: "Marginal", LOSER: "Perdedor" };
