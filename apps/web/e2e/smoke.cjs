@@ -396,7 +396,7 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.goto(BASE + "/configuracion");
   const sources = await page.locator('[data-testid="settings-connection"]').count();
   const autos = await page.locator('[data-testid="automation"]').count();
-  if (sources !== 12 || autos !== 10) throw new Error(`configuración: ${sources} fuentes · ${autos} tareas`);
+  if (sources !== 13 || autos !== 10) throw new Error(`configuración: ${sources} fuentes · ${autos} tareas`);
   // Mejora 9: worker heartbeat tile and the public health endpoint (no session needed, status words only)
   const workerStatus = await page.getAttribute('[data-testid="worker-health"]', "data-status");
   const health = await (await fetch(BASE + "/api/health")).json();

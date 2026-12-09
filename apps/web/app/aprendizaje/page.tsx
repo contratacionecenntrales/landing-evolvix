@@ -29,7 +29,7 @@ const OUTCOME_CLS: Record<OutcomeClass, string> = { WINNER: "border-good text-go
 const RUN_STATUS: Record<string, string> = { PROPOSED: "Pendiente de tu decisión", NO_PROPOSAL: "Sin propuesta", ACCEPTED: "Aceptada", REJECTED: "Rechazada", SUPERSEDED: "Sustituida por otra" };
 
 const ADS_STATUS: Record<ReadingAdvertising["status"], string> = {
-  READ: "Leída", PENDING: "Informe en preparación", NO_PROFILE: "Sin perfil de anunciante", UNCONFIGURED: "Amazon Ads sin conectar",
+  READ: "Leída", PENDING: "Informe en preparación", NO_PROFILE: "Sin perfil de anunciante", UNCONFIGURED: "Publicidad sin conectar",
   NOT_AVAILABLE: "Aún sin un día completo", FAILED: "Lectura fallida",
 };
 
@@ -110,7 +110,7 @@ export default async function LearningPage() {
             <CardDescription>
               Cada lunes ({OPS_POLICY.schedule.launchSalesCron.split(" ").slice(0, 2).reverse().join(":").replace(/^(\d):/, "0$1:")} {OPS_POLICY.schedule.timezone}) se leen las ventas de cada lanzamiento que sigues: Amazon por la Sales API de SP-API, TikTok Shop por sus liquidaciones.
               El margen sale de las tarifas reales al precio que pagaron los compradores; el coste aterrizado, las devoluciones y el almacenaje siguen siendo los de la evaluación (previsión).
-              En Amazon, con la Amazon Ads API conectada, el ACOS y el TACoS de Sponsored Products llegan precargados; en TikTok Shop el TACoS lo pones tú.
+              En Amazon, con la Amazon Ads API conectada, el ACOS y el TACoS de Sponsored Products llegan precargados; en TikTok Shop, con TikTok API for Business, el de las campañas que llevan el id del producto en el nombre. Sin ellas, el TACoS lo pones tú.
               En los dos casos <strong>nada se registra hasta que confirmas</strong>.
             </CardDescription>
           </div>

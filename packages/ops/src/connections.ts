@@ -6,10 +6,10 @@
 
 export type ConnectionKey =
   | "HELIUM10" | "AMAZON_NA" | "AMAZON_EU" | "ANTHROPIC" | "APIFY" | "META_ADS" | "BRIGHTDATA"
-  | "TIKTOK_SHOP" | "AMAZON_ADS" | "WALMART" | "VOYAGE" | "WEBHOOK";
+  | "TIKTOK_SHOP" | "AMAZON_ADS" | "TIKTOK_ADS" | "WALMART" | "VOYAGE" | "WEBHOOK";
 
 export type ConnectionCategory = "Datos de mercado" | "Búsqueda de productos" | "Inteligencia artificial" | "Operación";
-export type ProbeKind = "LWA" | "ADS" | "WALMART" | "TIKTOK" | "APIFY" | "META" | "ANTHROPIC" | "VOYAGE" | null;
+export type ProbeKind = "LWA" | "ADS" | "TIKTOK_ADS" | "WALMART" | "TIKTOK" | "APIFY" | "META" | "ANTHROPIC" | "VOYAGE" | null;
 
 /** Every group must be satisfied; a group is satisfied when ANY of its variables is set. */
 type Requirement = { anyOf: string[]; label?: string };
@@ -150,7 +150,20 @@ export const CONNECTIONS: ConnectionDef[] = [
     ],
   },
   {
-    key: "WALMART", name: "Walmart Marketplace API", category: "Operación", priority: 10, probe: "WALMART",
+    key: "TIKTOK_ADS", name: "TikTok API for Business (publicidad)", category: "Operación", priority: 10, probe: "TIKTOK_ADS",
+    unlocks: "Cuando vendas en TikTok Shop: gasto de las campañas de cada producto → TACoS y ACOS de TikTok sin teclear en los resultados que alimentan la calibración.",
+    requires: [{ anyOf: ["TIKTOK_ADS_ACCESS_TOKEN"] }, { anyOf: ["TIKTOK_ADS_ADVERTISER_ID"] }],
+    signup: "https://business-api.tiktok.com/portal/docs",
+    guide: [
+      "Crea una app en TikTok API for Business (business-api.tiktok.com) con permiso de lectura de informes (Reporting) y anunciante.",
+      "Autoriza la app con tu cuenta de TikTok Ads Manager y copia el token de acceso de larga duración → TIKTOK_ADS_ACCESS_TOKEN.",
+      "Copia el id de la cuenta publicitaria (Ads Manager → Configuración de la cuenta) → TIKTOK_ADS_ADVERTISER_ID.",
+      "Pon el id del producto de TikTok Shop en el nombre de sus campañas (p. ej. «GMV Max · 1729… · contenedores»): así el sistema sabe qué gasto es de cada producto.",
+      "Pulsa «Probar»: lee la moneda y la zona horaria del anunciante.",
+    ],
+  },
+  {
+    key: "WALMART", name: "Walmart Marketplace API", category: "Operación", priority: 11, probe: "WALMART",
     unlocks: "Precio, reseñas y vendedores de Walmart para la Market Matrix y el arbitraje.",
     requires: [{ anyOf: ["WALMART_CLIENT_ID"] }, { anyOf: ["WALMART_CLIENT_SECRET"] }],
     signup: "https://seller.walmart.com",
@@ -160,7 +173,7 @@ export const CONNECTIONS: ConnectionDef[] = [
     ],
   },
   {
-    key: "VOYAGE", name: "Voyage AI (memoria de Jarvis)", category: "Inteligencia artificial", priority: 11, probe: "VOYAGE",
+    key: "VOYAGE", name: "Voyage AI (memoria de Jarvis)", category: "Inteligencia artificial", priority: 12, probe: "VOYAGE",
     unlocks: "Memoria semántica real de Jarvis: recuerda decisiones y criterios por significado, no solo por palabras.",
     requires: [{ anyOf: ["VOYAGE_API_KEY"] }, { anyOf: ["EVOLVIX_EMBEDDING_MODEL"], label: "EVOLVIX_EMBEDDING_MODEL (modelo de 1024 dimensiones)" }],
     signup: "https://www.voyageai.com",
@@ -170,7 +183,7 @@ export const CONNECTIONS: ConnectionDef[] = [
     ],
   },
   {
-    key: "WEBHOOK", name: "Avisos a Slack", category: "Operación", priority: 12, probe: null,
+    key: "WEBHOOK", name: "Avisos a Slack", category: "Operación", priority: 13, probe: null,
     noProbeReason: "No se prueba automáticamente para no publicar mensajes: llega con la siguiente alerta crítica o el briefing.",
     unlocks: "Alertas críticas y el briefing diario en tu canal de Slack.",
     requires: [{ anyOf: ["EVOLVIX_ALERT_WEBHOOK_URL"] }],

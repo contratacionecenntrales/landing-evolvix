@@ -5,7 +5,7 @@
  * so the CEO can check the keys before switching EVOLVIX_MODE to LIVE. Secrets are never part of a result.
  */
 import {
-  ADS_LWA_TOKEN_URLS, AmazonAdsClient, HttpError, LwaTokenProvider, AMAZON_MARKETPLACES, parseJson, TikTokShopClient, TikTokTokenProvider, WalmartClient,
+  ADS_LWA_TOKEN_URLS, AmazonAdsClient, HttpError, LwaTokenProvider, AMAZON_MARKETPLACES, parseJson, TikTokAdsClient, TikTokShopClient, TikTokTokenProvider, WalmartClient,
   type Clock, type Transport,
 } from "@evolvix/marketplaces";
 import { CONNECTIONS, connectionStatus, type ConnectionKey } from "./connections.js";
@@ -91,6 +91,11 @@ export async function probeConnection(key: ConnectionKey, env: Env, deps: ProbeD
         const bad = checks.filter((c) => !c.ok);
         detail = checks.map((c) => `${c.name}: ${c.detail}`).join(" · ");
         if (bad.length) throw new Error(detail);
+        break;
+      }
+      case "TIKTOK_ADS": {
+        const adv = await new TikTokAdsClient({ accessToken: v("TIKTOK_ADS_ACCESS_TOKEN"), advertiserId: v("TIKTOK_ADS_ADVERTISER_ID") }, deps.transport).advertiser();
+        detail = `TikTok Ads autorizó el anunciante (moneda ${adv.currency || "—"}, zona horaria ${adv.timezone || "—"}).`;
         break;
       }
       case "WALMART":

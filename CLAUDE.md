@@ -78,7 +78,7 @@ que cada elegido pasó cada filtro) y el **Arquitecto de marcas** agrupa los gan
 | Puesta en marcha (F12·E3) | `@evolvix/ops` `assessPreflight` + `goLivePlan` (puros, política `evolvix-golive-2026.12`) · `@evolvix/db` `createGoLiveRuntime` (BD, migraciones, pgvector, Redis, acceso, LLM, datos de demostración; ruta de 9 pasos hasta el primer nicho real) · acceso por contraseña (`middleware.ts` + `lib/session.ts`: cookie HMAC-SHA256 de 12 h, obligatorio en LIVE) · sala `/puesta-en-marcha` · `pnpm ops:preflight` · `Dockerfile` + `docker-compose.prod.yml` (Postgres, Redis, migraciones, web, worker, herramientas y HTTPS con Caddy) · `pnpm db:seed --essentials` (por defecto en LIVE) |
 | Multimercado (F13 ✅) | formulario del nicho con «Otros mercados» (`lib/candidate-form.ts`: campos `m_<MP>_*`, arancel heredado solo dentro de la misma aduana) → un `CandidateInput` con todos los mercados; M11 y la economía por mercado sin cambios en el motor |
 | Mejora continua (F14 ✅) | `@evolvix/ops` `auditImprovements` + `reconcileImprovements` (puros, política `evolvix-improve-2026.12`: agentes y scouts que fallan, contratos de datos, formatos reales que difieren, sesgo de previsión, decisiones esperando, alertas repetidas, trabajos que fallan, datos que faltan, evaluaciones antiguas) · `@evolvix/db` `createImprovementRuntime` · `ImprovementFinding`, `ImprovementRun` · el worker audita cada 15 min · sala `/mejora-continua` · `pnpm ops:improve [--json]` · agente de código cada 6 h (`docs/mejora-continua.md`): una mejora por pasada en una rama, nunca fusiona |
-| Piloto automático (F15 ✅) | `@evolvix/ops` `planAutopilotCycle` + `ceoInbox` + `autopilotReport` + `automationCatalog` (puros, política `evolvix-autopilot-2026.12`) · `@evolvix/db` `createAutopilotRuntime` (misión del enjambre en rotación, re-evaluación, turno de Jarvis con los 6 agentes) · `AutopilotSetting`, `AutopilotCycle` · el worker corre un ciclo cada 30 min (F17; antes 60) · sala `/configuracion` (interruptor, temas, bandeja del CEO, tareas automáticas, 12 conexiones) · `pnpm ops:autopilot [--plan\|--pause\|--resume]` |
+| Piloto automático (F15 ✅) | `@evolvix/ops` `planAutopilotCycle` + `ceoInbox` + `autopilotReport` + `automationCatalog` (puros, política `evolvix-autopilot-2026.12`) · `@evolvix/db` `createAutopilotRuntime` (misión del enjambre en rotación, re-evaluación, turno de Jarvis con los 6 agentes) · `AutopilotSetting`, `AutopilotCycle` · el worker corre un ciclo cada 30 min (F17; antes 60) · sala `/configuracion` (interruptor, temas, bandeja del CEO, tareas automáticas, 13 conexiones) · `pnpm ops:autopilot [--plan\|--pause\|--resume]` |
 | CEO delegado (F16 ✅) | `@evolvix/ops` `planDelegatedDecisions` (puro, política `evolvix-delegation-2026.12`) · `createAutopilotRuntime` `decide` / `delegatedLog` / `revertDecision` · `AutopilotSetting.delegated` (por defecto sí) · desde `2026.12.1` solo aprueba lo que supera los filtros del Top 5 de hoy, `AutopilotCycle.decisions` · sección «CEO delegado» en `/configuracion` (reglas, decisiones con motivo, «Deshacer», aplazadas) · `pnpm ops:autopilot --delegate\|--no-delegate` |
 | Top 5 y marcas (F17 ✅) | `@evolvix/ops` `dailyTopPicks` + `brandArchitecture` + `winnersLines` (puros, política `evolvix-winners-2026.12`) · `@evolvix/db` `createWinnersRuntime` (pipeline → `evaluatePortfolio` → filtros → marcas) · `WinnersReport` (uno por día local) · acción `WINNERS` del piloto (primer ciclo desde las 06:00) · departamento `PLATFORM` en el organigrama · sala `/ganadores` · `pnpm ops:winners [--json]` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
@@ -105,7 +105,7 @@ evolvix/
 │       │   │                     #   F6: /sala-de-juntas · /radar · /sourcing (Pantalla 3) · /laboratorio (Pantalla 5)
 │       │   │                     #   F10: /conexiones · /aprendizaje (resultados reales, propuesta, decisión del CEO)
 │       │   │                     #   F14: /mejora-continua (lista priorizada, aceptar/descartar, auditar ahora)
-│       │   │                     #   F15: /configuracion (piloto automático, temas, bandeja del CEO, tareas automáticas, 12 conexiones)
+│       │   │                     #   F15: /configuracion (piloto automático, temas, bandeja del CEO, tareas automáticas, 13 conexiones)
 │       │   │                     #   F17: /ganadores (Top 5 del día con evidencia y riesgos, marcas por sector, 7 días)
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
@@ -945,13 +945,23 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     sin conector de stock (lo dice). SANDBOX: `amazon-inventory.json` (`scripts/build-amazon-inventory.py`: 2 páginas, contenedores en 2 SKU con
     480 + 240 en camino, ventilador 470, un ASIN ajeno) → contenedores «reponer ya» (12,3 uds/día, punto de pedido 788, pedido ~1.170 uds,
     ~6.400 $). 543 tests.
+  - **7 · TACoS de TikTok Shop por API** (`@evolvix/marketplaces` `TikTokAdsClient`: TikTok API for Business v1.3, `advertiser/info` + informe
+    integrado BASIC campaña × día en tramos de ≤ 30 días y todas sus páginas; política `tiktokAds`): `TIKTOK_ADS_ACCESS_TOKEN` + `TIKTOK_ADS_ADVERTISER_ID`.
+    El gasto de un producto es el de las campañas **cuyo nombre lleva el id del producto de TikTok Shop** (convención comprobable en Ads Manager);
+    ventana = todo el periodo de la lectura en días completos de la zona horaria del anunciante; base del TACoS = ingresos liquidados de la misma
+    lectura (pueden faltar los pedidos más recientes: el TACoS puede salir algo alto, se avisa); ACOS = gasto / compras atribuidas en la tienda.
+    Divisa distinta entre la cuenta y la tienda → sin TACoS, con el motivo; ninguna campaña con el id → «introduce el TACoS a mano». El borrador de
+    la lectura lleva TACoS y ACOS como con Amazon Ads, y el CEO delegado confirma con él (`evolvix-delegation` sin cambio de reglas). Nueva fuente
+    **TikTok API for Business** (13 conexiones; prueba = moneda y zona horaria del anunciante). SANDBOX: `tiktok-ads.json`
+    (`scripts/build-tiktok-ads.py`: campaña «GMV Max · <id> · contenedores» y una de marca que se ignora, 2 páginas) → contenedores en TikTok US:
+    TACoS ≈ 13,6 %, ACOS ≈ 32 %. 546 tests.
 
 ### Estado del sistema (2026-12-08)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 543 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1, 2, 3, 4, 5, 6, 8 y 9 de la lista de 10 hechas (543 tests).
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). 546 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 17 salas sin errores. Mejoras 1-9 de la lista de 10 hechas (546 tests).
 - **Lo único externo**: claves reales en el servidor y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
 - El agente de código (cada 6 h) sigue proponiendo mejoras en sus ramas `claude/mejora-continua-*`.
@@ -1267,6 +1277,11 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **Inventario (mejora 6)**: propone, nunca pide ni paga. El stock es el de FBA (`fulfillable` + en camino; lo reservado ya está vendido); el
   ritmo es una media (ventana de Amazon Ads o lanzamiento completo), no una previsión estacional. Coste aterrizado y depósito salen de la
   evaluación (estimados). **Verificar con la primera cuenta real** los campos de `getInventorySummaries` (solo cambian `sp-api.ts` y el gateway).
+- **TikTok Ads (mejora 7)**: la atribución por producto es por **nombre de campaña** (TikTok no reparte el gasto por producto en el informe
+  básico): una campaña sin el id no cuenta y una con varios productos se atribuye entera a cada uno (no mezclar productos en una campaña o
+  corregir al confirmar). **Verificar con la primera cuenta real** los nombres de métricas (`total_onsite_shopping_value`, `onsite_shopping`) y el
+  formato de `timezone`; si difieren, solo cambian `tiktok/ads.ts` y el generador SANDBOX. Una sola cuenta publicitaria (US); para la UE, otra
+  variable cuando haga falta.
 - **Control de gasto (mejora 8)**: mide lo que el sistema registra (tokens por ejecución, resultados por informe), no la factura del
   proveedor: los topes son un freno prudente, no contabilidad. Un turno ya empezado termina aunque cruce el tope; el freno actúa en el
   siguiente ciclo. Los procesos que lanza el CEO a mano (chat, Sala de Juntas) no se bloquean: el tope es del piloto automático.

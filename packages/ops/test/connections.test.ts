@@ -20,7 +20,7 @@ describe("Conexiones: status from variable names (F10)", () => {
   it("an empty environment: everything missing, Helium 10 first, SANDBOX, no secrets anywhere", () => {
     const o = connectionsOverview({});
     expect(o.mode).toBe("SANDBOX");
-    expect(o.connections.map((c) => c.key)).toEqual(["HELIUM10", "AMAZON_NA", "ANTHROPIC", "APIFY", "AMAZON_EU", "META_ADS", "BRIGHTDATA", "TIKTOK_SHOP", "AMAZON_ADS", "WALMART", "VOYAGE", "WEBHOOK"]);
+    expect(o.connections.map((c) => c.key)).toEqual(["HELIUM10", "AMAZON_NA", "ANTHROPIC", "APIFY", "AMAZON_EU", "META_ADS", "BRIGHTDATA", "TIKTOK_SHOP", "AMAZON_ADS", "TIKTOK_ADS", "WALMART", "VOYAGE", "WEBHOOK"]);
     expect(o.ready).toBe(0);
     expect(o.next?.key).toBe("HELIUM10");
     expect(o.connections.find((c) => c.key === "AMAZON_NA")).toMatchObject({ state: "MISSING", missing: ["SPAPI_LWA_CLIENT_ID", "SPAPI_LWA_CLIENT_SECRET", "SPAPI_REFRESH_TOKEN_NA"], live: false });
@@ -89,6 +89,21 @@ describe("Probar conexión (F10)", () => {
     const empty = await probeConnection("AMAZON_ADS", ads, deps(none.transport));
     expect(empty.ok).toBe(false);
     expect(empty.detail).toMatch(/sin perfiles de vendedor/);
+  });
+
+  it("TikTok Ads (mejora 7): the advertiser's currency and time zone with the access token; an API error code fails without echoing it", async () => {
+    const env = { TIKTOK_ADS_ACCESS_TOKEN: SECRET, TIKTOK_ADS_ADVERTISER_ID: "7300000000000000001" };
+    const { transport, requests } = router([[/business-api\.tiktok\.com\/open_api\/v1\.3\/advertiser\/info/, json(200, { code: 0, message: "OK", data: { list: [{ advertiser_id: "7300000000000000001", currency: "USD", timezone: "America/Los_Angeles" }] } })]]);
+    const r = await probeConnection("TIKTOK_ADS", env, deps(transport));
+    expect(r).toMatchObject({ key: "TIKTOK_ADS", ok: true });
+    expect(r.detail).toMatch(/USD.*America\/Los_Angeles/);
+    expect(requests[0]!.headers["access-token"] ?? requests[0]!.headers["Access-Token"]).toBe(SECRET);
+    expect(JSON.stringify(r)).not.toContain(SECRET);
+    const bad = router([[/advertiser\/info/, json(200, { code: 40105, message: "Access token is expired" })]]);
+    const f = await probeConnection("TIKTOK_ADS", env, deps(bad.transport));
+    expect(f.ok).toBe(false);
+    expect(f.detail).toMatch(/expired/);
+    expect(JSON.stringify(f)).not.toContain(SECRET);
   });
 
   it("Apify: token plus every configured actor; a missing actor fails the check and names it", async () => {

@@ -2,6 +2,7 @@ import { MARKETPLACE_PROFILES, type MarketplaceId } from "@evolvix/gatekeeper";
 import { AdsReportPendingError, type AdsProfile, type AdvertisedProductRow, type AmazonAdsClient } from "./amazon/ads.js";
 import { amazonMarketplace, type AmazonMarketplace, type SpApiRegion } from "./amazon/endpoints.js";
 import { amazonFeeQuote, amazonObservation } from "./amazon/map.js";
+import type { TikTokAdsClient, TikTokCampaignDayRow } from "./tiktok/ads.js";
 import type { CatalogItem, InventorySummary, ItemOffersPayload, SpApiClient } from "./amazon/sp-api.js";
 import { rateCardQuote } from "./fees.js";
 import { HttpError, type Clock } from "./http.js";
@@ -20,8 +21,10 @@ export interface MarketplaceConnectors {
   walmart: Connector<WalmartClient> | null;
   /** F11·E2 · Amazon Ads API per region (its own LWA app and refresh token, separate from SP-API). */
   ads?: Partial<Record<SpApiRegion, Connector<AmazonAdsClient>>>;
+  /** Mejora 7 · TikTok API for Business (advertiser token): spend of the campaigns of a TikTok Shop product. */
+  tiktokAds?: Connector<TikTokAdsClient> | null;
   /** Why a channel is not configured (LIVE without credentials). */
-  unconfigured: Partial<Record<ConnectorChannel | `AMAZON_${SpApiRegion}` | `ADS_${SpApiRegion}`, string>>;
+  unconfigured: Partial<Record<ConnectorChannel | `AMAZON_${SpApiRegion}` | `ADS_${SpApiRegion}` | "TIKTOK_ADS", string>>;
 }
 
 export type ConnectorStatus = { channel: string; mode: ConnectorMode | "UNCONFIGURED"; detail: string };
@@ -242,6 +245,10 @@ export class MarketplaceGateway {
         }
       } catch (e) { out.errors.push({ step: "settlements", message: msg(e) }); }
       out.calls = client.calls - before;
+      if (out.grossRevenue !== null) {
+        out.advertising = await this.tiktokAdvertising(ref.externalId, from, ref.to, out.grossRevenue, out.currency);
+        out.calls += out.advertising.calls;
+      }
       return out;
     }
 
@@ -349,6 +356,57 @@ export class MarketplaceGateway {
       });
     } catch (e) {
       if (e instanceof AdsReportPendingError) return done({ status: "PENDING", detail: `${e.message}: la próxima lectura lo recoge.` });
+      return done({ status: "FAILED", detail: msg(e) });
+    }
+  }
+
+  /**
+   * Mejora 7 · TikTok Ads spend of the product's campaigns (name carries the TikTok product id) over the whole sales
+   * window, in complete days of the advertiser's time zone. The TACoS base is the settled revenue of the same reading.
+   * Never fails the sales reading: a problem is a status with its reason.
+   */
+  private async tiktokAdvertising(productId: string, from: Date, to: Date, settledRevenue: number, currency: string): Promise<LaunchAdvertising> {
+    const conn = this.connectors.tiktokAds;
+    const empty: LaunchAdvertising = {
+      status: "UNCONFIGURED", mode: "UNCONFIGURED", source: null, from: null, to: null, days: 0, timeZone: null, coversLaunch: false,
+      spend: null, attributedSales: null, adOrders: null, adUnits: null, clicks: null, impressions: null,
+      windowUnits: null, windowGrossRevenue: null, detail: null, calls: 0,
+    };
+    if (!conn) return { ...empty, detail: this.connectors.unconfigured.TIKTOK_ADS ?? "TikTok Ads sin credenciales" };
+    const client = conn.client;
+    const before = client.calls;
+    const out: LaunchAdvertising = { ...empty, mode: conn.mode, source: "TIKTOK_ADS_CAMPAIGNS" };
+    const done = (o: Partial<LaunchAdvertising>): LaunchAdvertising => ({ ...out, ...o, calls: client.calls - before });
+    try {
+      const adv = await client.advertiser();
+      const tz = adv.timezone || "UTC";
+      if (adv.currency && adv.currency !== currency) {
+        return done({ status: "FAILED", timeZone: tz, detail: `La cuenta de TikTok Ads factura en ${adv.currency} y la tienda vende en ${currency}: el TACoS no se calcula para no mezclar divisas.` });
+      }
+      const start = dayIn(from, tz);
+      const end = addDays(dayIn(to, tz), -1);
+      if (start > end) return done({ status: "NOT_AVAILABLE", timeZone: tz, detail: "Aún no hay un día completo de publicidad desde el lanzamiento." });
+      const rows: TikTokCampaignDayRow[] = [];
+      for (let chunkStart = start; chunkStart <= end; chunkStart = addDays(chunkStart, this.policy.tiktokAds.maxReportDays)) {
+        const chunkEnd = [addDays(chunkStart, this.policy.tiktokAds.maxReportDays - 1), end].sort()[0]!;
+        rows.push(...(await client.campaignDays(chunkStart, chunkEnd)).filter((r) => r.day >= chunkStart && r.day <= chunkEnd));
+      }
+      const mine = rows.filter((r) => r.campaignName.includes(productId));
+      if (!mine.length) {
+        return done({ status: "NOT_AVAILABLE", from: start, to: end, days: daysBetween(start, end) + 1, timeZone: tz,
+          detail: `Ninguna campaña de TikTok Ads lleva el id del producto (${productId}) en el nombre: añádelo al nombre de sus campañas o introduce el TACoS a mano.` });
+      }
+      const r2 = (n: number) => Math.round(n * 100) / 100;
+      const sum = (f: (r: TikTokCampaignDayRow) => number) => mine.reduce((a, r) => a + f(r), 0);
+      const campaigns = [...new Set(mine.map((r) => r.campaignName))];
+      return done({
+        status: "READ", from: start, to: end, days: daysBetween(start, end) + 1, timeZone: tz, coversLaunch: true,
+        spend: r2(sum((r) => r.spend)), attributedSales: r2(sum((r) => r.attributedValue)), adOrders: sum((r) => r.attributedOrders),
+        clicks: sum((r) => r.clicks), impressions: sum((r) => r.impressions),
+        windowGrossRevenue: r2(settledRevenue),
+        detail: `${campaigns.length} campaña(s): ${campaigns.join(" · ")}`,
+      });
+    } catch (e) {
       return done({ status: "FAILED", detail: msg(e) });
     }
   }

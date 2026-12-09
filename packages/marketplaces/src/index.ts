@@ -17,3 +17,4 @@ export { ReplayTransport, type Recording, type ReplayLogEntry } from "./sandbox/
 export { createMarketplaceGateway, SANDBOX_RECORDINGS, type GatewayOptions } from "./factory.js";
 export { SANDBOX_LISTINGS, type SandboxListing } from "./sandbox/listings.js";
 export { anonymizeCapture, capturingTransport, recordingGroups, parseCaptureFile, findLeaks, secretValues, CaptureLeakError, CAPTURE_POLICY, type CaptureFile, type AnonymisedCapture, type CapturedExchange, type CaptureReport } from "./capture.js";
+export { TikTokAdsClient, TIKTOK_ADS_ENDPOINT, type TikTokAdvertiser, type TikTokCampaignDayRow } from "./tiktok/ads.js";

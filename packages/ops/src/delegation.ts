@@ -11,7 +11,7 @@
  *   launch scored by a policy calibrated without it), it does not lose winners, does not let more losers through and
  *   does not worsen the AUC, and the folds reproduce it (stable); otherwise reject it;
  * - swarm opportunity: open the niche for the 12-point validation when Jarvis says VALIDATE above a minimum score;
- * - launch result: confirm the sales reading with the TACoS read from Amazon Ads (no TACoS read → it waits for data).
+ * - launch result: confirm the sales reading with the TACoS read from Amazon Ads or TikTok Ads (no TACoS read → it waits for data).
  *
  * Never delegated (the system cannot do it): paying a supplier, publishing a listing, putting keys on the server.
  * Jarvis still only proposes: the delegated CEO is this rule set, not the LLM.
@@ -148,10 +148,10 @@ export function planDelegatedDecisions(f: DelegationFacts, policy: DelegationPol
   if (opps.length > policy.opportunity.maxPerCycle) deferred.push(`${opps.length - policy.opportunity.maxPerCycle} oportunidad(es) más para el siguiente ciclo.`);
   for (const o of f.opportunities.filter((x) => x.score < policy.opportunity.minScore)) deferred.push(`${o.name}: cribado ${Math.round(o.score * 100)}/100, por debajo de ${Math.round(policy.opportunity.minScore * 100)}: no se abre nicho.`);
 
-  // 4 · Launch results: confirm with the TACoS read from Amazon Ads
+  // 4 · Launch results: confirm with the TACoS read from Amazon Ads or TikTok Ads (mejora 7)
   for (const r of f.readings) {
     if (r.suggestedTacos === null) { deferred.push(`${r.product} (${r.marketplace}): falta el TACoS (sin publicidad leída por API): se necesita el gasto en anuncios.`); continue; }
-    decisions.push({ kind: "RESULT", readingId: r.readingId, name: `${r.product} (${r.marketplace})`, tacos: r.suggestedTacos, rationale: `Confirmado con el TACoS de Amazon Ads (${pct(r.suggestedTacos)}).` });
+    decisions.push({ kind: "RESULT", readingId: r.readingId, name: `${r.product} (${r.marketplace})`, tacos: r.suggestedTacos, rationale: `Confirmado con el TACoS leído por API (${r.marketplace.startsWith("TIKTOK") ? "TikTok Ads" : "Amazon Ads"}: ${pct(r.suggestedTacos)}).` });
   }
 
   return { policyVersion: policy.version, decisions, deferred };

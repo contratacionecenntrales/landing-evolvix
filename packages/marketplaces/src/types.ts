@@ -183,7 +183,7 @@ export interface LaunchInventory {
 export interface LaunchAdvertising {
   status: AdvertisingStatus;
   mode: ConnectorMode | "UNCONFIGURED";
-  source: "AMAZON_ADS_SPONSORED_PRODUCTS" | null;
+  source: "AMAZON_ADS_SPONSORED_PRODUCTS" | "TIKTOK_ADS_CAMPAIGNS" | null;
   /** Days of the window (advertiser's time zone), inclusive; null when nothing was read. */
   from: string | null;
   to: string | null;

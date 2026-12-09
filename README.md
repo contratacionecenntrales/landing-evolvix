@@ -204,7 +204,7 @@ curso, con el motivo, para que puedas reintentarlas.
 
 ## Conexiones con el mercado real (Fase 10 · etapa 1)
 
-La sala **Conexiones** muestra las 12 fuentes de datos por orden de impacto, qué le falta a cada una y la guía para abrirla.
+La sala **Conexiones** muestra las 13 fuentes de datos por orden de impacto, qué le falta a cada una y la guía para abrirla.
 Las claves van solo en las variables de entorno del servidor: la sala ve sus nombres, nunca sus valores.
 - **Probar conexión** hace una llamada de solo lectura para confirmar que las claves funcionan, también en modo demostración.
 - **Contratos de datos**: antes de puntuar, la primera respuesta real de cada scraper se valida campo a campo. Si el proveedor
@@ -272,7 +272,7 @@ La empresa trabaja sola y te deja las decisiones de dinero:
   oportunidades del enjambre y confirmar resultados. El sistema nunca hace nada de eso solo; el contador de la navegación dice cuántas esperan.
 - **Informe diario** a partir de las 07:00 (Madrid): qué hizo la empresa en 24 h y qué te espera (webhook en LIVE).
 - **Configuración** reúne además el interruptor del piloto automático, los temas de investigación, todas las tareas automáticas (cuándo,
-  qué hacen y qué gastan) y las 12 conexiones con los nombres de sus variables (nunca los valores).
+  qué hacen y qué gastan) y las 13 conexiones con los nombres de sus variables (nunca los valores).
 - En la terminal: `pnpm ops:autopilot` (un ciclo ahora), `--plan` (qué haría y la bandeja), `--pause` / `--resume`.
 
 ## Vigilancia del worker (latido)
@@ -326,6 +326,14 @@ y el plazo de reposición de la evaluación:
 - «Reponer ya» o «Riesgo de rotura» (si el lote nuevo no llegaría a tiempo aunque pidas hoy) avisan en «Alertas».
 - Pedido sugerido (unidades, coste aterrizado y depósito al proveedor) en «Lo que el sistema no puede hacer por ti»: **el pago es tuyo**.
 - Dónde verlo: columna «Stock» en Aprendizaje y `pnpm ops:sales`. TikTok Shop y Walmart aún no tienen lectura de stock.
+
+## TACoS de TikTok Shop sin teclear
+
+Con `TIKTOK_ADS_ACCESS_TOKEN` y `TIKTOK_ADS_ADVERTISER_ID` (TikTok API for Business), la lectura semanal de ventas suma el gasto de las campañas
+de cada producto de TikTok Shop y lo divide entre sus ingresos liquidados: TACoS y ACOS llegan precargados en Aprendizaje, como con Amazon Ads.
+
+- Para que el sistema sepa qué gasto es de cada producto, **pon el id del producto de TikTok Shop en el nombre de sus campañas**.
+- Sin campañas con el id, o sin las claves, el TACoS de TikTok se sigue poniendo a mano. Comprueba la conexión en «Conexiones» (13 fuentes).
 
 ## Control de gasto (topes diarios)
 

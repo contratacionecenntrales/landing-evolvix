@@ -151,7 +151,7 @@ export function ConfirmReadingForm({ readingId, defaultTacos, defaultAcos = null
         <Label>Coste aterrizado real<Input name="landedCostPerUnit" inputMode="decimal" /></Label>
         <label className="col-span-full flex items-center gap-2 text-xs"><input type="checkbox" name="discontinued" /> Discontinuado</label>
       </div>
-      {fromAds && <p className="text-xs text-ink-2" data-testid="tacos-from-ads">TACoS y ACOS precargados desde Amazon Ads (Sponsored Products). Si también inviertes en Sponsored Brands o Display, súbelos antes de confirmar.</p>}
+      {fromAds && <p className="text-xs text-ink-2" data-testid="tacos-from-ads">TACoS y ACOS precargados desde la API de publicidad (Amazon Ads: solo Sponsored Products; TikTok Ads: campañas con el id del producto en el nombre). Si inviertes en otros formatos o campañas, súbelos antes de confirmar.</p>}
       <div><Button type="submit" size="sm" disabled={pending}><Check aria-hidden className="size-3.5" />{pending ? "Registrando…" : fromAds ? "Confirmar resultado" : "Registrar resultado"}</Button></div>
       <Result state={state} testId="confirm-result" />
     </form>

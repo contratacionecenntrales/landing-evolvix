@@ -110,9 +110,19 @@ describe("F11·E2 · advertising in the launch reading", () => {
     const noSales = buildLaunchReading(t, { ...s, advertising: { ...s.advertising!, windowGrossRevenue: 0, windowUnits: 0 } }, AT);
     expect(noSales.suggestedTacos).toBeNull();
     expect(noSales.notes.join(" ")).toMatch(/gasto publicitario sin ventas/);
-    // TikTok: no ads connector → no block at all
+    // mejora 7 · TikTok: TikTok Ads spend of the campaigns named with the product id over settled revenue (US: no VAT)
     const tt = target({ marketplace: "TIKTOK_US", externalId: "1729587463920817215", launchedAt: "2026-09-15T00:00:00.000Z" });
-    expect(buildLaunchReading(tt, await sales(tt), AT)).toMatchObject({ advertising: null, suggestedTacos: null });
+    const ttSales = await sales(tt);
+    const ttr = buildLaunchReading(tt, ttSales, AT);
+    expect(ttr.advertising).toMatchObject({ status: "READ", coversLaunch: true });
+    expect(ttr.suggestedTacos).toBeCloseTo(ttSales.advertising!.spend! / ttSales.grossRevenue!, 10);
+    expect(ttr.suggestedTacos!).toBeGreaterThan(0.1);
+    expect(ttr.suggestedTacos!).toBeLessThan(0.2);
+    expect(ttr.provenance.map((p) => p.source).join(" ")).toMatch(/TikTok Ads/);
+    // without the TikTok Ads connector the TACoS stays manual, with the reason
+    const noTt = buildLaunchReading(tt, { ...ttSales, advertising: { ...ttSales.advertising!, status: "UNCONFIGURED", spend: null, source: null } }, AT);
+    expect(noTt.suggestedTacos).toBeNull();
+    expect(noTt.notes.join(" ")).toMatch(/TikTok Ads sin conectar/);
   });
 });
 

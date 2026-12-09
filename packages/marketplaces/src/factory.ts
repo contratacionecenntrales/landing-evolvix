@@ -4,6 +4,7 @@ import amazonFixture from "../fixtures/amazon.json";
 import amazonGlobalFixture from "../fixtures/amazon-global.json";
 import amazonSalesFixture from "../fixtures/amazon-sales.json";
 import amazonInventoryFixture from "../fixtures/amazon-inventory.json";
+import tiktokAdsFixture from "../fixtures/tiktok-ads.json";
 import tiktokFixture from "../fixtures/tiktok.json";
 import walmartFixture from "../fixtures/walmart.json";
 import { ADS_LWA_TOKEN_URLS, AmazonAdsClient } from "./amazon/ads.js";
@@ -14,6 +15,7 @@ import { MarketplaceGateway, type MarketplaceConnectors } from "./gateway.js";
 import { fetchTransport, realSleep, withRetry, type Clock, type Sleep, type Transport } from "./http.js";
 import { MARKETPLACES_POLICY } from "./policy.js";
 import { ReplayTransport, type Recording } from "./sandbox/replay.js";
+import { TikTokAdsClient } from "./tiktok/ads.js";
 import { TikTokShopClient, TikTokTokenProvider } from "./tiktok/client.js";
 import { WalmartClient } from "./walmart/client.js";
 
@@ -21,7 +23,8 @@ export const SANDBOX_RECORDINGS: Record<"amazon" | "tiktok" | "walmart", Recordi
   // Global (market study) and sales (F11) recordings go last: their price-specific fee estimates win ties.
   // Amazon Ads (F11·E2) lives on its own hosts and shares the replay (same LWA host for NA).
   amazon: [...(amazonFixture.recordings as Recording[]), ...(amazonGlobalFixture.recordings as Recording[]), ...(amazonSalesFixture.recordings as Recording[]), ...(amazonAdsFixture.recordings as Recording[]), ...(amazonInventoryFixture.recordings as Recording[])],
-  tiktok: tiktokFixture.recordings as Recording[],
+  // TikTok API for Business (mejora 7) lives on its own host and shares the TikTok replay.
+  tiktok: [...(tiktokFixture.recordings as Recording[]), ...(tiktokAdsFixture.recordings as Recording[])],
   walmart: walmartFixture.recordings as Recording[],
 };
 
@@ -68,6 +71,7 @@ export function createMarketplaceGateway(env: Env, opts: GatewayOptions): { gate
       }])),
       tiktok: { client: new TikTokShopClient(tiktokCreds, new TikTokTokenProvider(tiktokCreds, replays.tiktok.transport, clock), replays.tiktok.transport, clock), mode: "SANDBOX" },
       walmart: { client: new WalmartClient({ clientId: "sandbox", clientSecret: "sandbox" }, replays.walmart.transport, clock, () => "sandbox-correlation"), mode: "SANDBOX" },
+      tiktokAds: { client: new TikTokAdsClient({ accessToken: "sandbox", advertiserId: "7300000000000000001" }, replays.tiktok.transport), mode: "SANDBOX" },
       unconfigured: {},
     };
     return { gateway: new MarketplaceGateway(connectors, clock), replay: Object.values(replays).map((r) => r.replay) };
@@ -105,6 +109,12 @@ export function createMarketplaceGateway(env: Env, opts: GatewayOptions): { gate
     connectors.tiktok = { client: new TikTokShopClient(creds, new TikTokTokenProvider(creds, transport, clock), transport, clock), mode: "LIVE" };
   } else {
     connectors.unconfigured.TIKTOK = "faltan TIKTOK_SHOP_APP_KEY, TIKTOK_SHOP_APP_SECRET y un token (ACCESS o REFRESH)";
+  }
+  // Mejora 7 · TikTok API for Business: the advertiser's long-lived access token and its advertiser id
+  if (env.TIKTOK_ADS_ACCESS_TOKEN && env.TIKTOK_ADS_ADVERTISER_ID) {
+    connectors.tiktokAds = { client: new TikTokAdsClient({ accessToken: env.TIKTOK_ADS_ACCESS_TOKEN, advertiserId: env.TIKTOK_ADS_ADVERTISER_ID }, transport), mode: "LIVE" };
+  } else {
+    connectors.unconfigured.TIKTOK_ADS = "faltan TIKTOK_ADS_ACCESS_TOKEN y TIKTOK_ADS_ADVERTISER_ID: el TACoS de TikTok Shop se introduce a mano";
   }
   if (env.WALMART_CLIENT_ID && env.WALMART_CLIENT_SECRET) {
     connectors.walmart = { client: new WalmartClient({ clientId: env.WALMART_CLIENT_ID, clientSecret: env.WALMART_CLIENT_SECRET }, transport, clock, correlationId), mode: "LIVE" };

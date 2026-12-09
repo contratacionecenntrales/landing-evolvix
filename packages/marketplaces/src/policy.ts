@@ -24,6 +24,11 @@ export const MARKETPLACES_POLICY = {
    * 31 days per report: the TACoS is read over the last 90 complete days (or since the launch, if more recent), in
    * reports aligned to the end of the window so every launch of a marketplace shares them.
    */
+  /**
+   * Mejora 7 · TikTok API for Business: campaigns are attributed to a product when their name carries the TikTok product id
+   * (convention, verifiable in Ads Manager); daily reports in chunks of ≤ 30 days, from the launch (sales window cap).
+   */
+  tiktokAds: { maxReportDays: 30 },
   ads: {
     windowDays: 90,
     maxReportDays: 31,

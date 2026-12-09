@@ -154,7 +154,7 @@ export function buildLaunchReading(target: LaunchTarget, sales: LaunchSales, rea
     out.provenance.push({ field: "Comisión de afiliados", source: `${label}${sandbox}`, estimated: false });
   }
   out.provenance.push({ field: "Coste aterrizado, devoluciones y almacenaje", source: `evaluación ${ev.evaluationId} (previsión)`, estimated: true });
-  if (sales.advertising) out.advertising = readAdvertising(sales.advertising, m.vatRate ?? MARKETPLACE_PROFILES[target.marketplace].vatRate, out);
+  if (sales.advertising) out.advertising = readAdvertising(sales.advertising, m.vatRate ?? MARKETPLACE_PROFILES[target.marketplace].vatRate, out, MARKETPLACE_PROFILES[target.marketplace].channel === "TIKTOK");
 
   const ue = computeUnitEconomics(candidate.product, candidate.sourcing, m, candidate.fx);
   out.economics = {
@@ -180,7 +180,8 @@ export function buildLaunchReading(target: LaunchTarget, sales: LaunchSales, rea
 
 const pct = (x: number) => `${(x * 100).toFixed(1)} %`;
 
-function readAdvertising(a: LaunchAdvertising, vat: number, out: LaunchReading): ReadingAdvertising {
+function readAdvertising(a: LaunchAdvertising, vat: number, out: LaunchReading, tiktok = false): ReadingAdvertising {
+  const ads = tiktok ? "TikTok Ads" : "Amazon Ads";
   const sandbox = a.mode === "SANDBOX" ? " (SANDBOX)" : "";
   const r: ReadingAdvertising = {
     status: a.status, mode: a.mode, from: a.from, to: a.to, days: a.days, coversLaunch: a.coversLaunch,
@@ -188,7 +189,7 @@ function readAdvertising(a: LaunchAdvertising, vat: number, out: LaunchReading):
   };
   if (a.status !== "READ" || a.spend === null) {
     out.notes.push(a.status === "UNCONFIGURED"
-      ? "Amazon Ads sin conectar: introduce el TACoS a mano."
+      ? `${ads} sin conectar: introduce el TACoS a mano.`
       : `Publicidad sin leer (${a.status}): ${a.detail ?? "sin detalle"}. Introduce el TACoS a mano o vuelve a leer.`);
     return r;
   }
@@ -203,6 +204,14 @@ function readAdvertising(a: LaunchAdvertising, vat: number, out: LaunchReading):
   if (r.acos !== null && r.acos > 5) r.acos = null;
 
   const window = `${a.from} → ${a.to}${a.coversLaunch ? ", todo el lanzamiento" : `, últimos ${a.days} días`}`;
+  if (tiktok) {
+    // mejora 7 · TikTok API for Business: campaigns named with the product id; base = settled revenue of the reading
+    out.provenance.push({ field: "Gasto publicitario y ACOS", source: `TikTok Ads · campañas con el id del producto en el nombre (${window})${sandbox}`, estimated: false });
+    out.provenance.push({ field: "TACoS", source: `TikTok Ads gasto / ingresos liquidados de TikTok Shop (${window})${sandbox}`, estimated: false });
+    if (a.detail) out.notes.push(`TikTok Ads: ${a.detail}.`);
+    out.notes.push("TACoS de TikTok Ads sobre pedidos liquidados: los pedidos más recientes aún no lo están, así que el TACoS puede salir algo alto. Las campañas sin el id del producto en el nombre no cuentan.");
+    return r;
+  }
   out.provenance.push({ field: "Gasto publicitario y ACOS", source: `Amazon Ads · Sponsored Products (${window})${sandbox}`, estimated: false });
   out.provenance.push({ field: "TACoS", source: `Amazon Ads gasto / ventas sin IVA de SP-API Sales por día (${window})${sandbox}`, estimated: false });
   out.notes.push("TACoS de Amazon Ads solo con Sponsored Products: si también usas Sponsored Brands o Display, el TACoS real es mayor (añádelo al confirmar).");
