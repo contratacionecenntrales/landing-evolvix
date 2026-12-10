@@ -24,6 +24,8 @@
  * inspection, photos) are versioned here and labelled as estimates: the real quotes replace them. Nobody can guarantee success;
  * the plan says what has to happen for it, and where to stop if it does not.
  */
+import { launchDesk, type DeskReport } from "./launch-desk.js";
+import { sectorOf } from "./winners.js";
 import {
   computeUnitEconomics, convert, MARKETPLACE_PROFILES,
   type CandidateInput, type Channel, type Currency, type MarketEconomicsInput, type MarketplaceId, type UnitEconomics,
@@ -178,6 +180,8 @@ export interface ScenarioResult {
 }
 
 export interface PlanStep {
+  /** The launch-desk agent that prepared the step (customs, trademark, tax, sector…); absent = the Director. */
+  agent?: string;
   day: number;
   date: string;
   step: string;
@@ -234,6 +238,8 @@ export interface ProjectPlan {
     split: Array<{ type: string; share: number; dailyBudget: number }>;
   };
   launchExtras: Array<{ concept: string; eur: number; reference: boolean }>;
+  /** The four departments working on the plan (import & customs, brand & legal, tax, sector specialists). */
+  desk: DeskReport;
   investment: { productEur: number; ppcEur: number; launchExtrasEur: number; totalEur: number };
   timeline: Array<{ key: string; label: string; day: number; date: string; endDay: number; endDate: string }>;
   scenarios: ScenarioResult[];
@@ -498,6 +504,17 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
   const breakdown = breakdownLocal.filter(([, v]) => v > 0).map(([concept, local]) => ({ concept, local: r2(local), eur: r2(toEur(local)) }));
   const spentEur = toEur(lotCashLocal) + oneOffsEur;
 
+  const sectorCount = new Map<string, number>();
+  for (const x of input.candidates) if (!x.duplicate && !policy.excludedStages.includes(x.stage)) { const sec = sectorOf(x.category); sectorCount.set(sec, (sectorCount.get(sec) ?? 0) + 1); }
+  const desk = launchDesk({
+    candidate: c, sector: sectorOf(cand.category), pipelineSectors: [...sectorCount].map(([sector, products]) => ({ sector, products })),
+    units, ue, currency, region: profile.region,
+    days: { po, shipped, arrival, onSale, negotiation: t.samplesDays + t.sampleReviewDays },
+    scenarios: scenarios.map((x) => ({ key: x.key, label: x.label, profitEur: x.eur.profit })),
+    moq: c.sourcing.moq, budgetEur: input.budget.productEur,
+    trademark: tm ? { office: tm.office, feeEur: r2(convert(tm.amount, tm.currency as Currency, "EUR", c.fx)) } : null,
+  });
+
   const conditions: string[] = [];
   if (!moqOk) conditions.push(`El pedido mínimo del proveedor es ${c.sourcing.moq} uds y el presupuesto llega a ${units}: negocia un primer pedido de ${units} uds (habitual pagando algo más por unidad) o sube el presupuesto a ~${eurFmt(input.budget.productEur * (c.sourcing.moq / units))}.`);
   if (cons.profit < 0) conditions.push(`En el escenario conservador el lote pierde ${eurFmt(-cons.eur.profit)}: lanza solo si aceptas ese riesgo o mejora el coste o el precio.`);
@@ -507,6 +524,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
   else if (cand.team && !cand.team.reviewed) conditions.push("El equipo completo (Jarvis, los 2 Heads y los 6 agentes) aún no ha revisado su última evaluación: el Director lo ha encargado al piloto automático.");
   else if (cand.team?.proposal === "HOLD") conditions.push("Jarvis pide más datos antes de invertir (ver su propuesta).");
   if (cand.topGate !== null) conditions.push(cand.topGate === undefined ? "El Top 5 de hoy aún no está calculado: el CEO delegado no aprobará la inversión hasta que lo esté." : `No supera el filtro del Top 5 «${cand.topGate}»: el CEO delegado no lo aprobará.`);
+  for (const b of desk.blockers) conditions.push(`Mesa de lanzamiento · ${b}`);
 
   const checks = [
     { label: `ROI tras publicidad ≥ ${pct(policy.success.minRoi)} (base)`, ok: base.roi >= policy.success.minRoi, value: pct(base.roi) },
@@ -532,7 +550,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
     { day: 0, date: d(0), step: "Pagar las muestras", owner: "CEO", kind: "PAGO", costEur: policy.productOneOffs.find((o) => o.key === "samples")?.eur ?? null,
       detail: "Envío exprés; pide la misma muestra que irá en producción (material, caja, etiqueta)." },
     ...(extras.length ? [{ day: 0, date: d(0), step: "Registrar la marca y pedir los códigos de barras", owner: "CEO" as const, kind: "TRAMITE" as const, costEur: extras.find((x) => x.concept.includes("marca"))?.eur ?? null,
-      detail: `${tm ? `Solicitud en la ${tm.office}: con el número de solicitud ya se puede entrar en Brand Registry de Amazon (contenido A+, protección del listing). ` : "La solicitud de marca ya permite entrar en Brand Registry. "}Códigos de barras GS1 para cada variante (aparte, según el plan de GS1 que elijas).` }] : []),
+      detail: `Después de la búsqueda del nombre (Agente de Marca). ${tm ? `Solicitud en la ${tm.office}: con el número de solicitud ya se puede entrar en Brand Registry de Amazon (contenido A+, protección del listing). ` : "La solicitud de marca ya permite entrar en Brand Registry. "}Códigos de barras GS1 para cada variante (aparte, según el plan de GS1 que elijas).` }] : []),
     { day: t.samplesDays + t.sampleReviewDays, date: d(t.samplesDays + t.sampleReviewDays), step: "Validar las muestras", owner: "SISTEMA", kind: "REVISION", costEur: null,
       detail: "Compliance revisa certificados; se comprueban medidas, peso y los defectos que citan las reseñas 1-3★ de la competencia." },
     { day: po, date: d(po), step: "Orden de compra y depósito al proveedor", owner: "CEO", kind: "PAGO", costEur: eurOf(policy.depositShare * l.goods * units),
@@ -552,6 +570,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
     ...(reorder.day !== null ? [{ day: reorder.day, date: reorder.date!, step: "Decidir y pagar el segundo lote", owner: "CEO" as const, kind: "PAGO" as const, costEur: null,
       detail: `${reorder.note} Se paga con la caja que ya ha devuelto el primero.` }] : []),
   ];
+  for (const x of desk.steps) steps.push({ agent: x.agent, day: x.day, date: d(x.day), step: x.step, owner: x.owner, kind: x.kind, costEur: x.costEur, detail: x.detail });
   const actions = steps.sort((a, b) => a.day - b.day);
 
   const kpis = [
@@ -598,6 +617,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
       split: [{ type: "AUTO", share: 0.2 }, { type: "BROAD", share: 0.3 }, { type: "EXACT", share: 0.5 }].map((x) => ({ ...x, dailyBudget: r2(launchDailyBudget * x.share) })),
     },
     launchExtras: extras,
+    desk,
     investment: { productEur: r2(input.budget.productEur), ppcEur: base.eur.ppcSpend, launchExtrasEur: r2(extrasEur), totalEur: r2(input.budget.productEur + base.eur.ppcSpend + extrasEur) },
     timeline,
     scenarios,
@@ -639,7 +659,8 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
   }
   const cons = (p: ProjectPlan) => p.scenarios.find((s) => s.key === "CONSERVADOR")!;
   const baseOf = (p: ProjectPlan) => p.scenarios.find((s) => s.key === "BASE")!;
-  const vetoed = (p: ProjectPlan) => Number(p.team?.vetoed ?? false);
+  // a team veto or a blocking launch desk (a certificate not feasible, a trademark conflict, no tariff cushion) sends it to the back
+  const vetoed = (p: ProjectPlan) => Number((p.team?.vetoed ?? false) || p.desk.status === "BLOQUEA");
   plans.sort((a, b) =>
     vetoed(a) - vetoed(b)
     || Number(b.qualifiedTop5) - Number(a.qualifiedTop5)
@@ -651,7 +672,7 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
   const alternatives = plans.slice(1, 1 + policy.alternatives).map((p) => ({
     productId: p.productId, name: p.name, qualifiedTop5: p.qualifiedTop5, units: p.lot.units, moqOk: p.lot.moqOk,
     conservativeRoi: cons(p).roi, baseRoi: baseOf(p).roi, paybackDate: baseOf(p).paybackDate,
-    reason: p.team?.vetoed ? `Vetado por el equipo: ${p.team.reasons[0]}` : !p.qualifiedTop5 ? "No supera todos los filtros del Top 5." : !p.lot.moqOk ? `MOQ ${p.lot.moq} > ${p.lot.units} uds.` : `Conservador ${pct(cons(p).roi)} frente a ${pct(cons(chosen!).roi)} del elegido.`,
+    reason: p.team?.vetoed ? `Vetado por el equipo: ${p.team.reasons[0]}` : p.desk.status === "BLOQUEA" ? `Bloqueado por la mesa de lanzamiento: ${p.desk.blockers[0]}` : !p.qualifiedTop5 ? "No supera todos los filtros del Top 5." : !p.lot.moqOk ? `MOQ ${p.lot.moq} > ${p.lot.units} uds.` : `Conservador ${pct(cons(p).roi)} frente a ${pct(cons(chosen!).roi)} del elegido.`,
   }));
 
   let status: DirectorStatus;
@@ -664,7 +685,8 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
   } else {
     const b = baseOf(chosen);
     const money = `${chosen.lot.units} uds de «${chosen.name}» (${chosen.marketplace}) · base: ${eurFmt(b.eur.profit)} de beneficio tras PPC, caja recuperada ${b.paybackDate ?? "—"}`;
-    if (chosen.team?.vetoed) { status = "ESPERAR"; headline = `Esperar: el equipo veta todos los candidatos planificables (${chosen.team.reasons[0]}). Borrador: ${money}.`; }
+    if (!chosen.team?.vetoed && chosen.desk.status === "BLOQUEA") { status = "ESPERAR"; headline = `Esperar: la mesa de lanzamiento bloquea todos los candidatos planificables (${chosen.desk.blockers[0]}). Borrador: ${money}.`; }
+    else if (chosen.team?.vetoed) { status = "ESPERAR"; headline = `Esperar: el equipo veta todos los candidatos planificables (${chosen.team.reasons[0]}). Borrador: ${money}.`; }
     else if (!chosen.qualifiedTop5) { status = "ESPERAR"; headline = `Esperar: el mejor candidato aún no supera todos los filtros del Top 5. Borrador: ${money}.`; }
     else if (chosen.conditions.length) { status = "CONDICIONAL"; headline = `Invertir con condiciones (${chosen.conditions.length}): ${money}.`; }
     else { status = "LISTO"; headline = `Listo para invertir: ${money}.`; }
@@ -682,5 +704,10 @@ export function directorLines(p: DirectorPlan): string[] {
   lines.push(`Lanzamiento ${c.timeline.find((x) => x.key === "LAUNCH")?.date} · lote agotado ${b.soldOutDate ?? "—"} · caja recuperada ${b.paybackDate ?? "—"}.`);
   for (const s of c.scenarios) lines.push(`  ${s.label}: beneficio ${eurFmt(s.eur.profit)} (ROI ${pct(s.roi)}), caja máxima ${eurFmt(s.eur.peakCashNeed)}.`);
   for (const x of c.conditions) lines.push(`  Condición: ${x}`);
+  if (c.desk) {
+    lines.push(c.desk.headline);
+    const after = c.desk.tax.afterTax.find((a) => a.key === "BASE");
+    if (after) lines.push(`  Después de impuestos (${Math.round(c.desk.tax.rate * 100)} % de referencia): base ${eurFmt(after.afterTaxEur)}.`);
+  }
   return lines;
 }

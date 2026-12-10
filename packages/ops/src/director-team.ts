@@ -12,6 +12,7 @@
  * Pure: facts and clock are injected; same facts, same answer.
  */
 import { DIRECTOR_POLICY, type DirectorPolicy } from "./director.js";
+import type { DeskReport, DeskStatus } from "./launch-desk.js";
 
 export type TeamProposal = "APPROVE" | "REJECT" | "HOLD";
 const AGENTS = ["HUNTER", "SOURCING", "CFO", "COMPLIANCE", "LISTING", "MEDIA_BUYER"] as const;
@@ -124,6 +125,8 @@ export interface TeamFacts {
   /** The Director's latest plan. */
   plan: { status: string; at: string } | null;
   orders: DirectorOrders;
+  /** The launch desk of the Director's latest plan (import & customs, brand & legal, tax, sectors); null = no plan yet. */
+  desk?: Pick<DeskReport, "departments" | "specialists"> | null;
 }
 
 export interface TeamRoster { members: TeamMember[]; verdict: TeamVerdict; summary: string; working: number }
@@ -142,11 +145,28 @@ export function directorTeam(f: TeamFacts): TeamRoster {
   const taskOf = new Map((f.mission?.tasks ?? []).map((t) => [t.agentKey, t]));
   const missionHref = f.mission ? `/sala-de-juntas?mission=${f.mission.missionId}` : null;
 
-  const members = f.org.map((n): TeamMember => {
+  const deskAgents = new Map((f.desk?.departments ?? []).flatMap((d) => d.agents.map((a) => [a.key, a] as const)));
+  const deskHeads = new Map((f.desk?.departments ?? []).map((d) => [d.headKey, d] as const));
+  const DESK_STATUS: Record<DeskStatus, TeamStatus> = { OK: "HECHO", ATENCION: "HECHO", BLOQUEA: "VETA" };
+  const DESK_VERDICT: Record<DeskStatus, string> = { OK: "en orden", ATENCION: "a vigilar", BLOQUEA: "bloquea" };
+  const deskMember = (base: Omit<TeamMember, "status" | "verdict" | "note" | "at" | "href">, a: { status: DeskStatus; summary: string }): TeamMember =>
+    ({ ...base, status: DESK_STATUS[a.status], verdict: DESK_VERDICT[a.status], note: trim(a.summary, 200), at: f.plan?.at ?? null, href: "/director#mesa" });
+
+  const orgMembers = f.org.map((n): TeamMember => {
     const base = { key: n.key, name: n.name, level: n.level, department: n.department, reportsTo: n.reportsTo };
     const idle = (note: string): TeamMember => ({ ...base, status: REVIEW_TEAM.has(n.key) && reviewOrdered ? "ENCARGADO" : MISSION_TEAM.has(n.key) && missionOrdered ? "ENCARGADO" : "EN_ESPERA", verdict: null, note: REVIEW_TEAM.has(n.key) && reviewOrdered ? "Revisión encargada por el Director para este ciclo." : MISSION_TEAM.has(n.key) && missionOrdered ? "Misión encargada por el Director para este ciclo." : note, at: null, href: null });
     if (!f.product) return { ...base, status: "EN_ESPERA", verdict: null, note: "Sin producto elegido: sigue con su trabajo habitual del piloto automático.", at: null, href: null };
 
+    const deskAgent = deskAgents.get(n.key);
+    if (deskAgent) return deskMember(base, deskAgent);
+    const deskHead = deskHeads.get(n.key);
+    if (deskHead) {
+      const att = deskHead.agents.filter((a) => a.status !== "OK").length;
+      return deskMember(base, { status: deskHead.status, summary: `${deskHead.name}: ${deskHead.agents.length} agente(s) en el plan${att ? `, ${att} con puntos a vigilar o bloqueos` : ", todo en orden"}.` });
+    }
+    if (["HEAD_IMPORT", "HEAD_LEGAL", "HEAD_TAX", "HEAD_SECTORS", "TARIFF_AGENT", "CUSTOMS_AGENT", "PURCHASING_AGENT", "TRADEMARK_AGENT", "TAX_AGENT"].includes(n.key)) {
+      return { ...base, status: "EN_ESPERA", verdict: null, note: "Trabaja sobre el plan del Director: aún no hay un plan calculado.", at: null, href: "/director" };
+    }
     if (n.key === "PROJECT_DIRECTOR") {
       return { ...base, status: "EN_CURSO", verdict: f.plan?.status ?? null, at: f.plan?.at ?? null, href: "/director",
         note: `Coordina al equipo para «${f.product.name}»${reviewOrdered ? " · encarga la revisión completa" : ""}${missionOrdered ? " · encarga una misión a los scouts" : ""}.` };
@@ -194,6 +214,13 @@ export function directorTeam(f: TeamFacts): TeamRoster {
     if (n.key === "HEAD_PLATFORM") return { ...base, status: "VIGILA", verdict: null, at: null, href: "/ganadores", note: "Resultados y salud de la plataforma: Top 5, marcas, auditoría y competencia, día y noche." };
     return idle("Sin tarea para este proyecto.");
   });
+  // the specialists the Head of Sectors created for this pipeline (one per sector)
+  const specialists = f.product ? (f.desk?.specialists ?? []).map((sp): TeamMember => {
+    const a = deskAgents.get(sp.key);
+    const base = { key: sp.key, name: `Especialista de ${sp.sector}`, level: 1, department: "SECTORS", reportsTo: "HEAD_SECTORS" };
+    return a ? deskMember(base, a) : { ...base, status: "VIGILA", verdict: null, note: `Vigila ${sp.products} producto(s) del sector.`, at: null, href: "/director#mesa" };
+  }) : [];
+  const members = [...orgMembers, ...specialists];
 
   const working = members.filter((m) => m.status !== "EN_ESPERA").length;
   const summary = !f.product ? "Sin producto elegido: el equipo sigue investigando con el piloto automático."

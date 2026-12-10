@@ -283,7 +283,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
   });
 
   it("F6: misión del enjambre sobre Postgres (organigrama, tareas, eventos en serie, informes, brief, Hunter con Helium 10)", async () => {
-    expect(await repos.swarm.syncHierarchy()).toBe(20);
+    expect(await repos.swarm.syncHierarchy()).toBe(29);
     const head = await db!.agentHierarchy.findUniqueOrThrow({ where: { key: "HEAD_MARKET_INTEL" }, include: { subordinates: true } });
     expect(head).toMatchObject({ level: 2, reportsTo: "JARVIS" });
     expect(head.subordinates.map((s) => s.key).sort()).toEqual(["HUNTER", "SCOUT_ARBITRAGE", "SCOUT_FACTORY", "SCOUT_META", "SCOUT_TIKTOK"]);
@@ -1059,9 +1059,9 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect((await rt.latest())!.id).toBe(again.id);
       await expect(rt.run("test", { productEur: 0 })).rejects.toThrow(/presupuesto/);
 
-      // the whole team works for the project: 20 nodes of the org chart, each with what it does for the chosen product
+      // the whole team works for the project: 29 nodes of the org chart + the sector specialists, each with what it does for the chosen product
       const team = await rt.team();
-      expect(team.members).toHaveLength(20);
+      expect(team.members.length).toBeGreaterThanOrEqual(29);
       expect(team.members.find((m) => m.key === "PROJECT_DIRECTOR")).toBeTruthy();
       const orders = await rt.orders();
       if (again.plan.chosen) {

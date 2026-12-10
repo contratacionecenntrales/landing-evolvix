@@ -34,6 +34,10 @@ Cada día, después del Top 5, elige el producto que mejor aguanta el caso malo,
 caja en tres escenarios, y deja un plan de acción con fechas: lo que paga o publica una persona va marcado «CEO». Nunca paga ni compra.
 **No decide solo**: todo el equipo trabaja para el proyecto 24/7 (Jarvis, los Heads y los 6 agentes revisan su producto; los scouts vigilan su
 mercado; Plataforma lo filtra y lo vigila) y un veto del equipo le hace planificar el siguiente candidato.
+**Mesa de lanzamiento** (2026-12-10): 4 departamentos trabajan para el Director en cada trámite de la primera inversión: **Importación y Aduanas**
+(Agente de Aranceles, Agente de Aduanas y Trámites, Agente de Compras), **Marca y Legal** (Agente de Marca), **Impuestos** (Agente Fiscal) y
+**Sectores** (el Head of Sectors crea un especialista por cada sector del pipeline). Calculan y fechan; un bloqueo de la mesa veta el producto.
+Lo que exige una persona con licencia (agente de aduanas, abogado de marcas en EE. UU., asesor fiscal) lo confirma esa persona.
 
 ## 2. Reglas de ejecución (obligatorias)
 
@@ -90,6 +94,7 @@ mercado; Plataforma lo filtra y lo vigila) y un veto del equipo le hace planific
 | Usuarios y auditoría (mejora 10 ✅) | `@evolvix/db` `createAccessRuntime` (usuarios con scrypt, roles OWNER/OPERATOR/VIEWER, `AuditEvent`, `summarizeArgs` sin secretos) · sesión v2 firmada con el usuario y su rol (`lib/session.ts`) · `lib/roles.ts` (`requestAllowed`, salas solo del propietario) · `lib/guard.ts` (cada server action: rol + evento de auditoría) · salas `/usuarios` y `/auditoria` · salida por `POST /salir` |
 | IA de OpenAI y Hostalia (2026-12-09 ✅) | `@evolvix/agents` `OpenAIProvider` (traduce el formato interno de bloques texto/`tool_use`/`tool_result` a Chat Completions y vuelta; streaming SSE con llamadas a funciones por fragmentos; reintentos 429/5xx con `Retry-After`; `reasoning_effort` solo con `EVOLVIX_LLM_REASONING=on`) + `llmVendor` + `probeOpenAI` (GET `/models/{id}`, sin prompt) · `@evolvix/jarvis` `OpenAIEmbedder` (`dimensions` = 1024) · conexiones `OPENAI` y `EMBEDDINGS` · `deploy/hostalia/ia.sh` (pide la clave sin mostrarla, la guarda en `.env.production` 600, reinicia y prueba) |
 | Director de Proyecto (2026-12-10 ✅) | `@evolvix/ops` `planProject` + `directorPlan` + `lotForBudget` + `directorLines` + `teamVerdict` / `directorOrders` / `directorTeam` (puros, política `evolvix-director-2026.12.2`: equipo 24/7, veto, encargos, venta en Amazon US con marca en la USPTO; reserva, muestras, inspección, plazos, ritmo de ventas por escenario, PPC de lanzamiento + TACoS, criterio de éxito) · `@evolvix/db` `createDirectorRuntime` (pipeline → `evaluatePortfolio` → filtros del Top 5 → plan) · `DirectorPlan` · acción `WINNERS` del piloto recalcula el plan · nodo `PROJECT_DIRECTOR` (nivel 2, reporta a Jarvis) · sala `/director` (presupuesto, lote, PPC, curva de caja, calendario, plan de acción) · `pnpm ops:director` |
+| Mesa de lanzamiento (2026-12-10 ✅) | `@evolvix/ops` `launchDesk` (puro, política `evolvix-launchdesk-2026.12`: estrés arancelario sobre el lote real y colchón por bisección, ISF/IOR/agente/fianza/documentos con fecha, negociación del MOQ con borrador al proveedor, marca USPTO con abogado de EE. UU. y Brand Registry, impuestos (sales tax por Amazon, W-8BEN-E, convenio, beneficio tras IS de referencia), especialistas por sector con su playbook y los requisitos de compliance) · `ProjectPlan.desk`, pasos con `agent` · organigrama de 29 nodos (4 Heads que reportan al Director y 5 agentes) + especialistas dinámicos en el equipo · tarjeta «Mesa de lanzamiento» en `/director` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -186,6 +191,7 @@ evolvix/
 │   │   ├── src/delegation.ts     #   F16: planDelegatedDecisions (CEO delegado: reglas de producto, política, oportunidad, resultado)
 │   │   ├── src/winners.ts        #   F17: dailyTopPicks (Analista Top 5) + brandArchitecture (Arquitecto de marcas), puros
 │   │   ├── src/director.ts       #   Director de Proyecto: planProject/directorPlan (lote que cabe, costes, calendario, PPC, 3 escenarios, plan de acción), puros
+│   │   ├── src/launch-desk.ts    #   Mesa de lanzamiento: launchDesk (aranceles, aduanas, compras, marca, impuestos, especialistas por sector), puro
 │   │   ├── src/director-team.ts  #   el equipo 24/7 del Director: teamVerdict (veto), directorOrders (revisión y misión por ciclo), directorTeam (20 nodos), puros
 │   │   ├── src/heartbeat.ts      #   mejora 9: assessWorkerHealth (latido del worker), puro
 │   │   ├── src/inventory.ts      #   mejora 6: planInventory + inventoryAlerts (cobertura, punto de pedido, pedido sugerido y caja), puros
@@ -1058,12 +1064,32 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     1 clase), EUIPO 850 €, UK IPO 170 £; sin abogado ni GS1. Con `targetMarketplace: null` cada candidato se planifica en su marketplace principal.
     Datos de demostración: lanzamiento 622 € (antes 1.150 €), beneficio base 4.361 € (ROI 49,5 %), conservador 3.255 €. 574 tests.
 
+  - **Mesa de lanzamiento** (2026-12-10; el CEO: «quiero agentes en cada uno de los puntos: aranceles, aduanas y trámites de importación, la
+    marca, impuestos y agentes especiales en cada sector, con departamentos en cada área»; política `evolvix-launchdesk-2026.12`, `launchDesk`, puro):
+    - **Importación y Aduanas** (`HEAD_IMPORT`): **Agente de Aranceles** (valor en aduana FOB, arancel + adicional + MPF/HMF por unidad y por lote;
+      estrés +10/+25/+50 pp recalculando `computeUnitEconomics` al tamaño del lote; colchón = subida que deja el escenario conservador en 0 €; bloquea
+      con < 5 pp, vigila con < 25 pp; si el caso malo ya pierde, avisa: es condición del Director), **Agente de Aduanas y Trámites** (importador de
+      registro, agente de aduanas y fianza al pedir, ISF 3 días antes de zarpar en marítimo, documentos y etiquetas FBA 5 días antes) y **Agente de
+      Compras** (si el lote no llega al MOQ, borrador en inglés al proveedor y paso fechado).
+    - **Marca y Legal** (`HEAD_LEGAL`): **Agente de Marca** (búsqueda del nombre el día 0, clase de Niza del sector, USPTO con abogado colegiado en
+      EE. UU. — obligatorio para solicitantes extranjeros —, base 1(b), Brand Registry con el número de solicitud a los 7 días; un conflicto de marca bloquea).
+    - **Impuestos** (`HEAD_TAX`): **Agente Fiscal** (sales tax lo recauda Amazon, W-8BEN-E, convenio España–EE. UU. y establecimiento permanente a
+      confirmar con el asesor, sin IVA español en la venta en EE. UU., beneficio tras un IS del 25 % de referencia en cada escenario).
+    - **Sectores** (`HEAD_SECTORS`): un **especialista por sector** del pipeline (`SECTOR_<SLUG>`, dinámico): el del producto elegido lista los
+      controles de su playbook y los requisitos de compliance de EE. UU. (`deriveComplianceRequirements`: NOT_FEASIBLE bloquea, pendiente vigila y
+      fecha los certificados al pedir; categoría restringida vigila); los demás vigilan sus productos.
+    - Los pasos de la mesa entran en el plan de acción con su agente («Lo prepara: …»); sus bloqueos son condiciones del plan y vetan al producto como
+      el equipo (el Director planifica el siguiente o espera). El equipo del Director pasa a 29 nodos + especialistas (32 en los datos de demostración).
+    - Datos de demostración: 4 departamentos, 8 agentes, 3 puntos a vigilar (MOQ 936/1000, marca USPTO con abogado, certificado FDA de contacto con
+      alimentos), 10 trámites con fecha; colchón arancelario 124 pp (+25 pp cuestan 654 € de beneficio); base tras impuestos 3.271 €, conservador 2.442 €.
+    - 583 tests (… · 51 intelligence · 144 ops · 31 integración · …) + smoke E2E sin errores (mesa con sus 4 departamentos, 32 miembros del equipo).
+
 ### Estado del sistema (2026-12-10)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
   departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector), y el Director de Proyecto
-  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7). IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 573 tests, barrido de estrés
+  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, marca, impuestos y sectores). IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 583 tests, barrido de estrés
   de 672 variantes sin problemas, smoke E2E de las 20 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
   registro de auditoría, la última).
 - **Lo único externo**: la clave de OpenAI en el servidor (`bash deploy/hostalia/ia.sh`), el resto de claves reales y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
@@ -1418,6 +1444,10 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - El equipo informa y veta; no aprueba por el Director ni por el CEO. Aprobar el producto sigue siendo del CEO delegado (reglas F16 + Top 5).
   - Los encargos gastan IA y scrapers en LIVE: van primero pero cuentan en los topes del piloto (revisiones por ciclo y por día, gasto diario).
     Las misiones del Director no cuentan en `AutopilotCycle.missions` (la rotación de temas sigue igual); se reconocen por `director: true` en los resultados.
+- **Mesa de lanzamiento**: calcula y fecha; nunca contrata, presenta ni firma. Los gastos del agente de aduanas ya están en los costes fijos del
+  envío de la evaluación (no se suman otra vez). La evaluación no trae el código HTS: el tipo es el del formulario y lo confirma un agente de aduanas
+  con licencia. El tipo del IS (25 %) y el resto de importes fiscales son referencias etiquetadas, no asesoramiento. Las cabezas de la mesa son el
+  único nivel 2 que reporta a otro nivel 2 (el Director); los especialistas por sector no están en `AgentHierarchy` (salen del pipeline cada día).
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

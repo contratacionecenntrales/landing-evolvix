@@ -9,6 +9,7 @@ import { CashCurve } from "@/components/charts/cash-curve";
 import { getDirector } from "@/lib/director";
 import { replanDirectorAction, teamNowAction } from "./actions";
 import { BudgetForm } from "./budget-form";
+import { DeskCard } from "./desk-card";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,11 @@ const TEAM_STATUS = {
   VIGILA: { label: "Vigila 24/7", cls: "" },
   EN_ESPERA: { label: "En espera", cls: "text-ink-2" },
 } as const;
-const DEPARTMENT: Record<string, string> = { EXECUTIVE: "Dirección", MARKET_INTELLIGENCE: "Inteligencia de mercado", PRODUCT_SUPPLY: "Producto y suministro", GROWTH: "Crecimiento y lanzamiento", PLATFORM: "Plataforma y resultados" };
+const DEPARTMENT: Record<string, string> = { EXECUTIVE: "Dirección", MARKET_INTELLIGENCE: "Inteligencia de mercado", PRODUCT_SUPPLY: "Producto y suministro", GROWTH: "Crecimiento y lanzamiento", PLATFORM: "Plataforma y resultados", IMPORT: "Importación y aduanas", LEGAL: "Marca y legal", TAX: "Fiscal", SECTORS: "Sectores" };
+
+function agentName(desk: { departments: Array<{ agents: Array<{ key: string; name: string }> }> } | undefined, key: string): string {
+  return desk?.departments.flatMap((d) => d.agents).find((a) => a.key === key)?.name ?? key;
+}
 
 const STATUS = {
   LISTO: { label: "Listo para invertir", cls: "border-good text-good-text" },
@@ -242,6 +247,8 @@ export default async function DirectorPage() {
             </CardContent>
           </Card>
 
+          {c.desk ? <DeskCard desk={c.desk} currency={c.currency} /> : null}
+
           <div className="grid gap-4 lg:grid-cols-2">
             <Card data-testid="director-timeline">
               <CardHeader><CardTitle className="flex items-center gap-2"><CalendarDays aria-hidden className="size-4" />Calendario</CardTitle></CardHeader>
@@ -283,7 +290,8 @@ export default async function DirectorPage() {
                 <tbody>{c.actions.map((a, i) => (
                   <tr key={`${a.day}-${i}`}>
                     <Td className="whitespace-nowrap">{date(a.date)}<div className="text-xs text-ink-2">día {a.day}</div></Td>
-                    <Td><div className="font-medium">{a.step}</div><div className="text-xs text-ink-2">{a.detail}</div></Td>
+                    <Td><div className="font-medium">{a.step}</div><div className="text-xs text-ink-2">{a.detail}</div>
+                      {a.agent ? <div className="text-xs text-ink-2">Lo prepara: {agentName(c.desk, a.agent)}</div> : null}</Td>
                     <Td><Badge className={a.owner === "CEO" ? "border-warning" : ""}>{a.owner === "CEO" ? `CEO · ${a.kind.toLowerCase()}` : "Sistema"}</Badge></Td>
                     <Td className="text-right">{a.costEur === null ? "—" : eur(a.costEur)}</Td>
                   </tr>

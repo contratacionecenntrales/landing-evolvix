@@ -228,7 +228,7 @@ function OrgChart({ org, state, active }: { org: AgentNode[]; state: MissionLive
 }
 
 function OrgNode({ node, live, active, wide, small }: { node: AgentNode; live?: AgentLive; active: boolean; wide?: boolean; small?: boolean }) {
-  const allDay = node.department === "PLATFORM" || node.key === "PROJECT_DIRECTOR";
+  const allDay = ["PLATFORM", "IMPORT", "LEGAL", "TAX", "SECTORS"].includes(node.department) || node.key === "PROJECT_DIRECTOR";
   const stage = node.swarm || allDay ? null : STAGE_OF[node.department] ?? "Próximamente";
   const status: TaskStatus = live?.status ?? "QUEUED";
   return (

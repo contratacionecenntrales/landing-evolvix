@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_POLICY, SILICONE_CONTAINERS, NECK_FAN } from "@evolvix/gatekeeper";
 import { AUTOPILOT_POLICY, planAutopilotCycle, type AutopilotFacts } from "../src/autopilot.js";
-import { DIRECTOR_POLICY, directorPlan, type DirectorCandidate } from "../src/director.js";
+import { DIRECTOR_POLICY, directorPlan, planProject, type DirectorCandidate } from "../src/director.js";
 import { directorMissionQuery, directorOrders, directorTeam, teamVerdict, type TeamFacts } from "../src/director-team.js";
 
 const NOW = "2026-12-10T09:00:00.000Z";
@@ -112,5 +112,27 @@ describe("Director de Proyecto · el equipo", () => {
     // same facts, same roster
     expect(directorTeam(f)).toEqual(t);
     expect(directorTeam({ ...f, product: null }).members.every((m) => m.status === "EN_ESPERA")).toBe(true);
+  });
+
+  it("the launch desk joins the team: its heads and agents say whether the plan is in order, and one specialist per sector", () => {
+    const cand: DirectorCandidate = { productId: "p1", name: "Contenedores", category: SILICONE_CONTAINERS.product.category, stage: "REVIEW",
+      input: { ...SILICONE_CONTAINERS, sourcing: { ...SILICONE_CONTAINERS.sourcing, moq: 500 } }, totalScore: 80, verdict: "PASS", robustness: 0.9,
+      priceCushion: 0.2, costCushion: 0.3, weakestMetric: null, duplicate: false, topGate: null };
+    const plan = planProject(cand, { date: "2026-12-10", budget: { productEur: 6000, ppcCapEur: null, includeLaunchExtras: true }, receivingDays: DEFAULT_POLICY.leadTime.receivingDays, candidates: [cand] });
+    const deskOrg = ["HEAD_IMPORT", "HEAD_LEGAL", "HEAD_TAX", "HEAD_SECTORS", "TARIFF_AGENT", "CUSTOMS_AGENT", "PURCHASING_AGENT", "TRADEMARK_AGENT", "TAX_AGENT"]
+      .map((key) => ({ key, name: key, level: key.startsWith("HEAD") ? 2 : 1, department: "IMPORT", reportsTo: "PROJECT_DIRECTOR" }));
+    const f: TeamFacts = {
+      now: NOW, org: [...ORG, ...deskOrg], product: { productId: "p1", name: "Contenedores", evaluationId: "e1" }, agentRuns: [], jarvis: null, mission: null,
+      top5: null, brand: null, openImprovements: 0, productAlerts: 0, plan: { status: plan.status, at: NOW }, orders: { review: null, mission: null, notes: [] }, desk: plan.desk,
+    };
+    const t = directorTeam(f);
+    expect(t.members).toHaveLength(20 + 9 + plan.desk.specialists.length);
+    const by = (k: string) => t.members.find((m) => m.key === k)!;
+    expect(by("TARIFF_AGENT")).toMatchObject({ status: "HECHO", verdict: "en orden", href: "/director#mesa" });
+    expect(by("TRADEMARK_AGENT")).toMatchObject({ status: "HECHO", verdict: "a vigilar" });
+    const sp = plan.desk.specialists[0]!;
+    expect(by(sp.key)).toMatchObject({ department: "SECTORS", reportsTo: "HEAD_SECTORS" });
+    // without a plan the desk waits
+    expect(directorTeam({ ...f, desk: null }).members.find((m) => m.key === "HEAD_TAX")!.status).toBe("EN_ESPERA");
   });
 });

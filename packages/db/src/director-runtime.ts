@@ -221,6 +221,8 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
       openImprovements: improvements, productAlerts: alerts,
       plan: last ? { status: last.status, at: last.createdAt } : null,
       orders: ord,
+      // plans saved before the launch desk have no `desk`
+      desk: last?.plan.chosen?.desk ? { departments: last.plan.chosen.desk.departments, specialists: last.plan.chosen.desk.specialists } : null,
     };
     return directorTeam(facts);
   }

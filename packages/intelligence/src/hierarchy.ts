@@ -11,7 +11,7 @@ export interface AgentNode {
   role: AgentRole;
   title: string;
   reportsTo: string | null;
-  department: "EXECUTIVE" | "MARKET_INTELLIGENCE" | "PRODUCT_SUPPLY" | "GROWTH" | "PLATFORM";
+  department: "EXECUTIVE" | "MARKET_INTELLIGENCE" | "PRODUCT_SUPPLY" | "GROWTH" | "PLATFORM" | "IMPORT" | "LEGAL" | "TAX" | "SECTORS";
   /** Sources or tools the agent works with. */
   scope: string[];
   /** Active in the V2 hierarchy (stage 1: market intelligence · stage 2: product & supply · stage 3: growth & launch). */
@@ -34,6 +34,16 @@ export const ORG: AgentNode[] = [
   // Director de Proyecto · the success of the first investment (product budget + PPC apart): product, lot, dates, money, action plan
   { key: "PROJECT_DIRECTOR", name: "Director de Proyecto", level: 2, role: "MANAGER", title: "Plan de la primera inversión: producto, lote desde China, plazos, PPC aparte, beneficio y KPI",
     reportsTo: "JARVIS", department: "EXECUTIVE", scope: ["Top 5", "unit economics del lote", "plan PPC", "caja día a día", "plan de acción"], swarm: false },
+
+  // Mesa de lanzamiento (2026-12-10) · four departments working on the Director's plan 24/7: import & customs, brand & legal, tax, sectors
+  { key: "HEAD_IMPORT", name: "Head of Import & Customs", level: 2, role: "MANAGER", title: "Aranceles, aduanas, trámites de importación y compras al proveedor",
+    reportsTo: "PROJECT_DIRECTOR", department: "IMPORT", scope: ["Agente de Aranceles", "Agente de Aduanas y Trámites", "Agente de Compras"], swarm: false },
+  { key: "HEAD_LEGAL", name: "Head of Brand & Legal", level: 2, role: "MANAGER", title: "Marca en la oficina del país donde se vende y Brand Registry",
+    reportsTo: "PROJECT_DIRECTOR", department: "LEGAL", scope: ["Agente de Marca"], swarm: false },
+  { key: "HEAD_TAX", name: "Head of Tax", level: 2, role: "MANAGER", title: "Impuestos en EE. UU. y España: sales tax, formularios, beneficio después de impuestos",
+    reportsTo: "PROJECT_DIRECTOR", department: "TAX", scope: ["Agente de Impuestos"], swarm: false },
+  { key: "HEAD_SECTORS", name: "Head of Sector Specialists", level: 2, role: "MANAGER", title: "Crea un especialista por cada sector del pipeline (normativa, categoría, devoluciones)",
+    reportsTo: "PROJECT_DIRECTOR", department: "SECTORS", scope: ["un especialista por sector"], swarm: false },
 
   { key: "SCOUT_TIKTOK", name: "TikTok Shop & Viral Spy", level: 1, role: "SCOUT", title: "Productos explosivos, afiliados, creadores y hooks (US, UK, ES, DE)",
     reportsTo: "HEAD_MARKET_INTEL", department: "MARKET_INTELLIGENCE", scope: ["TikTok Shop (scraper)"], swarm: true },
@@ -60,8 +70,18 @@ export const ORG: AgentNode[] = [
     reportsTo: "HEAD_PLATFORM", department: "PLATFORM", scope: ["auditImprovements", "agente de código (6 h)"], swarm: false },
   { key: "COMPETITION_WATCH", name: "Vigía de competencia", level: 1, role: "ANALYST", title: "Sincronización cada 6 h y vigilancia semanal bajo estrés: Amazon Retail, precios, vendedores",
     reportsTo: "HEAD_PLATFORM", department: "PLATFORM", scope: ["SP-API / TikTok / Walmart", "portfolio-watch"], swarm: false },
-];
 
+  { key: "TARIFF_AGENT", name: "Agente de Aranceles", level: 1, role: "ANALYST", title: "Valor en aduana, arancel total, colchón arancelario y estrés del lote (+10/+25/+50 pp)",
+    reportsTo: "HEAD_IMPORT", department: "IMPORT", scope: ["unit economics del Gatekeeper", "aranceles de la evaluación"], swarm: false },
+  { key: "CUSTOMS_AGENT", name: "Agente de Aduanas y Trámites de Importación", level: 1, role: "ANALYST", title: "Importador (IOR), agente de aduanas, fianza, ISF 10+2, documentos y envío a FBA con fechas",
+    reportsTo: "HEAD_IMPORT", department: "IMPORT", scope: ["calendario del plan", "trámites CBP"], swarm: false },
+  { key: "PURCHASING_AGENT", name: "Agente de Compras (proveedor y pedido mínimo)", level: 1, role: "ANALYST", title: "Pedido mínimo, precio por tramos y condiciones de pago; mensaje al proveedor preparado",
+    reportsTo: "HEAD_IMPORT", department: "IMPORT", scope: ["cotización", "lote del plan"], swarm: false },
+  { key: "TRADEMARK_AGENT", name: "Agente de Marca", level: 1, role: "ANALYST", title: "Búsqueda del nombre, clase de Niza, solicitud (USPTO en EE. UU.) y Brand Registry",
+    reportsTo: "HEAD_LEGAL", department: "LEGAL", scope: ["oficina del país", "Brand Registry"], swarm: false },
+  { key: "TAX_AGENT", name: "Agente de Impuestos (EE. UU. y España)", level: 1, role: "ANALYST", title: "Sales tax, W-8BEN-E, convenio España–EE. UU. y beneficio después de impuestos",
+    reportsTo: "HEAD_TAX", department: "TAX", scope: ["escenarios del plan", "tipo de referencia"], swarm: false },
+];
 export const MISSION_SCOUTS = ["SCOUT_TIKTOK", "SCOUT_META", "SCOUT_FACTORY", "SCOUT_ARBITRAGE", "HUNTER"] as const;
 export type MissionScout = (typeof MISSION_SCOUTS)[number];
 

@@ -444,7 +444,21 @@ garantiza las ventas: el plan dice qué KPI vigilar y qué hacer si no se cumple
 **No decide solo: todo el equipo trabaja para él 24/7.** En cada ciclo del piloto automático (cada 30 min) el Director encarga primero la revisión
 completa de su producto (Jarvis, los 2 Heads y los 6 agentes: en cada evaluación nueva y al menos cada 3 días) y una misión de los scouts sobre su
 mercado (cada 24 h); el Top 5, el Arquitecto de marcas, el auditor y el vigía de competencia lo vigilan. Si alguien del equipo lo veta, planifica el
-siguiente candidato. La sala muestra los 20 miembros con lo que hace cada uno y el botón «Poner al equipo a trabajar ahora».
+siguiente candidato. La sala muestra a todo el equipo (29 nodos más los especialistas por sector) con lo que hace cada uno y el botón «Poner al
+equipo a trabajar ahora».
+
+**Mesa de lanzamiento: un departamento por cada trámite.** Cuatro departamentos trabajan en el plan del Director y dejan sus pasos con fecha en el
+plan de acción («Lo prepara: …»):
+
+| Departamento | Agentes | Qué hace |
+|---|---|---|
+| Importación y Aduanas | Aranceles · Aduanas y Trámites · Compras | arancel por unidad y por lote, estrés +10/+25/+50 pp y colchón arancelario; importador de registro, agente de aduanas y fianza, ISF (marítimo), documentos y etiquetas FBA; negociación del MOQ con borrador al proveedor |
+| Marca y Legal | Marca | búsqueda del nombre, clase de Niza, solicitud en la USPTO con abogado de EE. UU. (obligatorio para solicitantes extranjeros), Brand Registry |
+| Impuestos | Fiscal | sales tax (lo recauda Amazon), W-8BEN-E, convenio España–EE. UU., beneficio después del Impuesto sobre Sociedades de referencia |
+| Sectores | un especialista por sector del pipeline | controles del sector y requisitos de compliance de EE. UU. (p. ej. FDA de contacto con alimentos) con su fecha |
+
+Un bloqueo de la mesa (conflicto de marca, certificado inviable, colchón arancelario < 5 pp) veta el producto como el equipo. La mesa calcula y
+fecha; lo que exige licencia lo confirma una persona con licencia (agente de aduanas, abogado de marcas, asesor fiscal).
 
 ## Puesta en marcha en un servidor (Fase 12)
 
