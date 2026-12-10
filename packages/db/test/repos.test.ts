@@ -882,6 +882,8 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     await db!.swarmMission.deleteMany({ where: ownMissions });
     await db!.autopilotCycle.deleteMany({});
     await db!.autopilotSetting.deleteMany({});
+    // the Director's orders come from its latest plan: start without plans so the first cycle is the F15 one
+    await db!.directorPlan.deleteMany({});
     await db!.winnersReport.deleteMany({ where: { reportDate: "2030-05-06" } });
     try {
       await rt.configure({ paused: true });
@@ -934,7 +936,10 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
 
       // the next cycle: no second mission within 24 h, no second report the same day; the reviewed product is not reviewed again
       const again = await rt.cycle("test");
-      expect(again.plan.actions.some((a) => a.kind === "MISSION")).toBe(false);
+      // no second theme mission within 12 h; the Director (planned after the Top 5) orders its own, on its product's market
+      expect(again.plan.actions.some((a) => a.kind === "MISSION" && !a.director)).toBe(false);
+      expect(again.plan.actions.filter((a) => a.kind === "MISSION").every((a) => a.kind === "MISSION" && a.director && a.theme === -1)).toBe(true);
+      expect(await db!.directorPlan.count({ where: { trigger: `autopilot:${r.cycleId}` } })).toBe(1);
       expect(again.plan.dailyReport).toBe(false);
       expect(again.plan.actions.some((a) => a.kind === "WINNERS")).toBe(false);
       expect(again.plan.actions.some((a) => a.kind === "REVIEW" && reviewed.kind === "REVIEW" && a.evaluationId === reviewed.evaluationId)).toBe(false);
@@ -1053,6 +1058,18 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect(again.plan.budget.productEur).toBe(4000);
       expect((await rt.latest())!.id).toBe(again.id);
       await expect(rt.run("test", { productEur: 0 })).rejects.toThrow(/presupuesto/);
+
+      // the whole team works for the project: 20 nodes of the org chart, each with what it does for the chosen product
+      const team = await rt.team();
+      expect(team.members).toHaveLength(20);
+      expect(team.members.find((m) => m.key === "PROJECT_DIRECTOR")).toBeTruthy();
+      const orders = await rt.orders();
+      if (again.plan.chosen) {
+        expect(team.summary).toMatch(again.plan.chosen.name);
+        // a review not done (or older than the policy) is ordered; otherwise the reason is in the notes
+        expect(orders.review !== null || orders.notes.some((n) => /revisó/.test(n))).toBe(true);
+        expect(again.plan.chosen.team).not.toBeNull();
+      } else expect(orders).toMatchObject({ review: null, mission: null });
     } finally {
       await db!.directorPlan.deleteMany({ where: { id: { in: ids } } });
     }

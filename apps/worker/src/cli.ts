@@ -267,7 +267,8 @@ try {
     if (num("budget") !== undefined) budget.productEur = Number(num("budget")!.replace(",", "."));
     if (num("ppc") !== undefined) budget.ppcCapEur = num("ppc") === "none" ? null : Number(num("ppc")!.replace(",", "."));
     if (rest.includes("--sin-extras")) budget.includeLaunchExtras = false;
-    const d = await createDirectorRuntime({ db: rt.db }).run("cli", budget);
+    const dr = createDirectorRuntime({ db: rt.db });
+    const d = await dr.run("cli", budget);
     if (rest.includes("--json")) console.log(JSON.stringify(d.plan, null, 2));
     else {
       console.log(d.lines.join("\n"));
@@ -281,6 +282,12 @@ try {
         for (const x of c.success.checks) console.log(`  ${x.ok ? "✔" : "✘"} ${x.label}: ${x.value}`);
       }
       for (const s of d.plan.skipped.slice(0, 8)) console.log(`  · ${s.name}: ${s.reason}`);
+      // the whole team works for the project: what each node does and what the Director orders for the next cycle
+      const team = await dr.team();
+      const orders = await dr.orders();
+      console.log(`\nEquipo (${team.working}/${team.members.length} en el proyecto): ${team.summary}`);
+      for (const m of team.members) console.log(`  ${m.status.padEnd(9)} ${m.name}${m.verdict ? ` · ${m.verdict}` : ""} — ${m.note}`);
+      for (const o of [orders.review?.reason, orders.mission?.reason]) if (o) console.log(`  → ${o}`);
     }
   } else if (cmd === "autopilot") {
     const ap = createAutopilotRuntime({ db: rt.db, runner: "cli" });

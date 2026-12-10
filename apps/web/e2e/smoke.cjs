@@ -457,6 +457,15 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
     if (!(await page.locator('[data-testid="director-actions"]').getByText(/CEO · pago/).count())) throw new Error("director: el plan de acción no marca los pagos del CEO");
     if (!(await page.locator('[data-testid="director-lot"]').count()) || !(await page.locator('[data-testid="director-ppc"]').count())) throw new Error("director: falta el lote o el PPC");
   }
+  // the whole team works for the project: 20 members with their status; «put the team to work now» runs a cycle with the Director's orders
+  const members = await page.locator('[data-testid="team-member"]').count();
+  if (members !== 20) throw new Error(`director: ${members} miembros del equipo (esperaba 20)`);
+  await page.click('[data-testid="director-team-now"]');
+  await page.locator('[data-testid="director-team-summary"]').waitFor({ timeout: 120000 });
+  await page.waitForLoadState("networkidle");
+  const teamSummary = await page.locator('[data-testid="director-team-summary"]').innerText();
+  if (!/equipo/i.test(teamSummary)) throw new Error("director: sin resumen del equipo");
+  console.log("director · equipo:", teamSummary.slice(0, 140));
   console.log("director:", headline.slice(0, 140));
   await page.screenshot({ path: OUT + "30b-director.png", fullPage: true });
 

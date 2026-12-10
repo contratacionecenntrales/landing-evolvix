@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { guard } from "@/lib/guard";
 import { getDirector } from "@/lib/director";
+import { getAutopilot } from "@/lib/autopilot";
 
 export interface DirectorFormState { error: string | null }
 
@@ -35,5 +36,13 @@ export async function planDirectorAction(_prev: DirectorFormState, form: FormDat
 export async function replanDirectorAction(): Promise<void> {
   const user = await guard("replanDirectorAction", "OPERATOR", []);
   await getDirector().run("web", undefined, user.name);
+  revalidatePath("/director");
+}
+
+/** Put the whole team to work now: one autopilot cycle (the Director's orders go first), then re-plan with what the team said. */
+export async function teamNowAction(): Promise<void> {
+  await guard("teamNowAction", "OPERATOR", []);
+  await getAutopilot().cycle("web:director");
+  await getDirector().run("web:equipo");
   revalidatePath("/director");
 }

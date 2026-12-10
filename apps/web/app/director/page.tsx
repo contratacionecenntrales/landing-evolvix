@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, CheckCircle2, CircleAlert, Compass, Megaphone, Package, RefreshCw, Target, XCircle } from "lucide-react";
+import { CalendarDays, CheckCircle2, CircleAlert, Compass, Megaphone, Package, RefreshCw, Target, Users, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +7,7 @@ import { Table, Td, Th } from "@/components/ui/table";
 import { StatTile } from "@/components/stat-tile";
 import { CashCurve } from "@/components/charts/cash-curve";
 import { getDirector } from "@/lib/director";
-import { replanDirectorAction } from "./actions";
+import { replanDirectorAction, teamNowAction } from "./actions";
 import { BudgetForm } from "./budget-form";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +16,17 @@ const eur = (x: number) => x.toLocaleString("es-ES", { style: "currency", curren
 const money = (x: number, c: string) => x.toLocaleString("es-ES", { style: "currency", currency: c, maximumFractionDigits: 2 });
 const pct = (x: number) => `${(x * 100).toFixed(1).replace(".", ",")} %`;
 const date = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—");
+
+const TEAM_STATUS = {
+  HECHO: { label: "Hecho", cls: "border-good text-good-text" },
+  EN_CURSO: { label: "En curso", cls: "border-accent" },
+  ENCARGADO: { label: "Encargado", cls: "border-warning" },
+  VETA: { label: "Veta", cls: "border-critical text-critical" },
+  FALLO: { label: "Falló", cls: "border-critical text-critical" },
+  VIGILA: { label: "Vigila 24/7", cls: "" },
+  EN_ESPERA: { label: "En espera", cls: "text-ink-2" },
+} as const;
+const DEPARTMENT: Record<string, string> = { EXECUTIVE: "Dirección", MARKET_INTELLIGENCE: "Inteligencia de mercado", PRODUCT_SUPPLY: "Producto y suministro", GROWTH: "Crecimiento y lanzamiento", PLATFORM: "Plataforma y resultados" };
 
 const STATUS = {
   LISTO: { label: "Listo para invertir", cls: "border-good text-good-text" },
@@ -31,6 +42,8 @@ export default async function DirectorPage() {
   if (!latest) { await d.run("web:primera-visita"); latest = await d.latest(); }
   const budget = await d.currentBudget();
   const history = await d.history(8);
+  const team = await d.team();
+  const orders = await d.orders();
   const plan = latest!.plan;
   const c = plan.chosen;
   const st = STATUS[plan.status];
@@ -48,9 +61,14 @@ export default async function DirectorPage() {
             tiene que pasar para ganar y dónde parar si no pasa.
           </p>
         </div>
-        <form action={replanDirectorAction}>
-          <Button type="submit" variant="outline" data-testid="director-replan"><RefreshCw aria-hidden className="size-4" />Recalcular ahora</Button>
-        </form>
+        <div className="flex flex-wrap gap-2">
+          <form action={teamNowAction}>
+            <Button type="submit" data-testid="director-team-now"><Users aria-hidden className="size-4" />Poner al equipo a trabajar ahora</Button>
+          </form>
+          <form action={replanDirectorAction}>
+            <Button type="submit" variant="outline" data-testid="director-replan"><RefreshCw aria-hidden className="size-4" />Recalcular ahora</Button>
+          </form>
+        </div>
       </div>
 
       <Card>
@@ -73,6 +91,39 @@ export default async function DirectorPage() {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{c.conditions.map((x) => <li key={x}>{x}</li>)}</ul>
         ) : null}
       </div>
+
+      <Card data-testid="director-team">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Users aria-hidden className="size-4" />Equipo del Director · 24/7 ({team.working} de {team.members.length} trabajan en el proyecto)</CardTitle>
+          <CardDescription>
+            El Director no decide solo: encarga al piloto automático (cada 30 min, día y noche) la revisión completa de su producto por Jarvis, los 2 Heads y
+            los 6 agentes en cada evaluación nueva y al menos cada {d.policy.team.reviewEveryDays} días, y una misión de los scouts sobre su mercado cada {d.policy.team.missionEveryHours} h.
+            Si alguien del equipo lo veta, planifica el siguiente candidato.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <p className="text-sm font-medium" data-testid="director-team-summary">{team.summary}</p>
+          {orders.review || orders.mission ? (
+            <ul className="list-disc space-y-1 pl-5 text-sm" data-testid="director-orders">
+              {orders.review ? <li>Encargo para el próximo ciclo: {orders.review.reason}</li> : null}
+              {orders.mission ? <li>Encargo para el próximo ciclo: {orders.mission.reason}</li> : null}
+            </ul>
+          ) : null}
+          {orders.notes.length ? <p className="text-xs text-ink-2">{orders.notes.join(" ")}</p> : null}
+          <Table>
+            <thead><tr><Th>Miembro</Th><Th>Estado</Th><Th>Dice</Th><Th>Qué hace por el proyecto</Th><Th>Cuándo</Th></tr></thead>
+            <tbody>{team.members.map((m) => (
+              <tr key={m.key} data-testid="team-member">
+                <Td><div className="font-medium">{m.href ? <Link className="underline-offset-2 hover:underline" href={m.href}>{m.name}</Link> : m.name}</div><div className="text-xs text-ink-2">Nivel {m.level} · {DEPARTMENT[m.department] ?? m.department}</div></Td>
+                <Td><Badge className={TEAM_STATUS[m.status].cls}>{TEAM_STATUS[m.status].label}</Badge></Td>
+                <Td>{m.verdict ?? "—"}</Td>
+                <Td className="max-w-md text-xs">{m.note}</Td>
+                <Td className="whitespace-nowrap text-xs">{m.at ? new Date(m.at).toLocaleString("es-ES", { timeZone: "Europe/Madrid", dateStyle: "short", timeStyle: "short" }) : "—"}</Td>
+              </tr>
+            ))}</tbody>
+          </Table>
+        </CardContent>
+      </Card>
 
       {!c ? (
         <Card>

@@ -30,7 +30,7 @@ import {
 } from "@evolvix/gatekeeper";
 
 export const DIRECTOR_POLICY = {
-  version: "evolvix-director-2026.12",
+  version: "evolvix-director-2026.12.1", // .1: the whole team works for the project (reviews, missions, veto)
   budget: {
     /** Capital for the first lot (product), in EUR. PPC is planned apart. */
     productEur: 6000,
@@ -92,6 +92,19 @@ export const DIRECTOR_POLICY = {
   /** Only these stages can receive the investment (decided against or archived products cannot). */
   excludedStages: ["REJECTED", "ARCHIVED"] as readonly string[],
   alternatives: 3,
+  /** The team works for the project day and night (autopilot orders, within its caps). */
+  team: {
+    /** Jarvis + the 2 Heads + the 6 agents review the chosen product on every new evaluation and at least this often. */
+    reviewEveryDays: 3,
+    /** The scouts watch the chosen product's market this often (scraper credits in LIVE). */
+    missionEveryHours: 24,
+    /** SANDBOX only answers the recorded niches: the mission for a category (top level of the category path). */
+    sandboxMissionByCategory: {
+      "Home & Kitchen": "Investiga el nicho de utensilios de cocina en USA y Europa",
+      "Kitchen & Dining": "Investiga el nicho de utensilios de cocina en USA y Europa",
+      "Pet Supplies": "Investiga el nicho de accesorios para mascotas en USA y Europa",
+    } as Readonly<Record<string, string>>,
+  },
 } as const;
 type Widen<T> = T extends string ? string : T extends number ? number : T extends boolean ? boolean : T extends readonly (infer U)[] ? readonly Widen<U>[] : T extends object ? { readonly [K in keyof T]: Widen<T[K]> } : T;
 export type DirectorPolicy = Widen<typeof DIRECTOR_POLICY>;
@@ -111,6 +124,8 @@ export interface DirectorCandidate {
   duplicate: boolean;
   /** First Top 5 gate it fails today: null = clears them all; undefined = today's Top 5 has not been computed. */
   topGate: string | null | undefined;
+  /** What the team said about its latest evaluation (`teamVerdict`); undefined = not read (pure tests before .1). */
+  team?: { reviewed: boolean; vetoed: boolean; reasons: string[]; proposal: "APPROVE" | "REJECT" | "HOLD" | null };
 }
 
 export interface DirectorBudget {
@@ -173,6 +188,8 @@ export interface ProjectPlan {
   perEur: number;
   totalScore: number;
   qualifiedTop5: boolean;
+  /** The team's verdict on it (null = not read). */
+  team: { reviewed: boolean; vetoed: boolean; reasons: string[]; proposal: "APPROVE" | "REJECT" | "HOLD" | null } | null;
   why: string[];
   conditions: string[];
   lot: {
@@ -467,6 +484,9 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
   if (cons.profit < 0) conditions.push(`En el escenario conservador el lote pierde ${eurFmt(-cons.eur.profit)}: lanza solo si aceptas ese riesgo o mejora el coste o el precio.`);
   if (base.paybackDay === null || base.paybackDay > policy.success.maxPaybackDays) conditions.push(`En el escenario base no se recupera la caja en ${policy.success.maxPaybackDays} días.`);
   if (overCap) conditions.push(`El PPC del escenario base (${eurFmt(base.eur.ppcSpend)}) supera el tope que pusiste (${eurFmt(ppcCap!)}): con menos PPC el lanzamiento será más lento.`);
+  if (cand.team?.vetoed) conditions.push(`El equipo lo veta: ${cand.team.reasons.join(" · ")}`);
+  else if (cand.team && !cand.team.reviewed) conditions.push("El equipo completo (Jarvis, los 2 Heads y los 6 agentes) aún no ha revisado su última evaluación: el Director lo ha encargado al piloto automático.");
+  else if (cand.team?.proposal === "HOLD") conditions.push("Jarvis pide más datos antes de invertir (ver su propuesta).");
   if (cand.topGate !== null) conditions.push(cand.topGate === undefined ? "El Top 5 de hoy aún no está calculado: el CEO delegado no aprobará la inversión hasta que lo esté." : `No supera el filtro del Top 5 «${cand.topGate}»: el CEO delegado no lo aprobará.`);
 
   const checks = [
@@ -481,6 +501,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
     `Margen neto ${pct(ue.netMargin)} y ROI ${pct(ue.roi)} por unidad con un lote de ${units} uds (coste aterrizado ${r2(ue.landed.total)} ${currency}).`,
     `Aguanta ${Math.round(cand.robustness * 100)} % de los escenarios de estrés; soporta una bajada de precio del ${pct(cand.priceCushion)} y una subida de coste del ${pct(cand.costCushion)}.`,
     `Conservador: ${cons.profit >= 0 ? `gana ${eurFmt(cons.eur.profit)}` : `pierde ${eurFmt(-cons.eur.profit)}`} · base: ${eurFmt(base.eur.profit)} (ROI ${pct(base.roi)}).`,
+    ...(cand.team?.reviewed && !cand.team.vetoed ? [`El equipo lo revisó sin vetos: Jarvis propone ${({ APPROVE: "aprobar", REJECT: "descartar", HOLD: "pedir más datos" } as const)[cand.team.proposal!]}.`] : []),
   ];
 
   const eurOf = (local: number) => r2(toEur(local));
@@ -544,7 +565,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
 
   return {
     productId: cand.productId, name: cand.name, category: cand.category, marketplace: c.primaryMarketplace, currency, perEur: r4(perEur),
-    totalScore: cand.totalScore, qualifiedTop5: cand.topGate === null, why, conditions,
+    totalScore: cand.totalScore, qualifiedTop5: cand.topGate === null, team: cand.team ?? null, why, conditions,
     lot: {
       units, moq: c.sourcing.moq, moqOk, landedPerUnit: r2(ue.landed.total), cashPerUnit: r2(cashPerUnit(ue)), breakdown, oneOffs,
       reserveEur: r2(reserveEur), spentEur: r2(spentEur), leftoverEur: r2(input.budget.productEur - spentEur),
@@ -599,8 +620,10 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
   }
   const cons = (p: ProjectPlan) => p.scenarios.find((s) => s.key === "CONSERVADOR")!;
   const baseOf = (p: ProjectPlan) => p.scenarios.find((s) => s.key === "BASE")!;
+  const vetoed = (p: ProjectPlan) => Number(p.team?.vetoed ?? false);
   plans.sort((a, b) =>
-    Number(b.qualifiedTop5) - Number(a.qualifiedTop5)
+    vetoed(a) - vetoed(b)
+    || Number(b.qualifiedTop5) - Number(a.qualifiedTop5)
     || Number(b.lot.moqOk) - Number(a.lot.moqOk)
     || cons(b).roi - cons(a).roi
     || b.totalScore - a.totalScore
@@ -609,7 +632,7 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
   const alternatives = plans.slice(1, 1 + policy.alternatives).map((p) => ({
     productId: p.productId, name: p.name, qualifiedTop5: p.qualifiedTop5, units: p.lot.units, moqOk: p.lot.moqOk,
     conservativeRoi: cons(p).roi, baseRoi: baseOf(p).roi, paybackDate: baseOf(p).paybackDate,
-    reason: !p.qualifiedTop5 ? "No supera todos los filtros del Top 5." : !p.lot.moqOk ? `MOQ ${p.lot.moq} > ${p.lot.units} uds.` : `Conservador ${pct(cons(p).roi)} frente a ${pct(cons(chosen!).roi)} del elegido.`,
+    reason: p.team?.vetoed ? `Vetado por el equipo: ${p.team.reasons[0]}` : !p.qualifiedTop5 ? "No supera todos los filtros del Top 5." : !p.lot.moqOk ? `MOQ ${p.lot.moq} > ${p.lot.units} uds.` : `Conservador ${pct(cons(p).roi)} frente a ${pct(cons(chosen!).roi)} del elegido.`,
   }));
 
   let status: DirectorStatus;
@@ -622,7 +645,8 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
   } else {
     const b = baseOf(chosen);
     const money = `${chosen.lot.units} uds de «${chosen.name}» (${chosen.marketplace}) · base: ${eurFmt(b.eur.profit)} de beneficio tras PPC, caja recuperada ${b.paybackDate ?? "—"}`;
-    if (!chosen.qualifiedTop5) { status = "ESPERAR"; headline = `Esperar: el mejor candidato aún no supera todos los filtros del Top 5. Borrador: ${money}.`; }
+    if (chosen.team?.vetoed) { status = "ESPERAR"; headline = `Esperar: el equipo veta todos los candidatos planificables (${chosen.team.reasons[0]}). Borrador: ${money}.`; }
+    else if (!chosen.qualifiedTop5) { status = "ESPERAR"; headline = `Esperar: el mejor candidato aún no supera todos los filtros del Top 5. Borrador: ${money}.`; }
     else if (chosen.conditions.length) { status = "CONDICIONAL"; headline = `Invertir con condiciones (${chosen.conditions.length}): ${money}.`; }
     else { status = "LISTO"; headline = `Listo para invertir: ${money}.`; }
   }

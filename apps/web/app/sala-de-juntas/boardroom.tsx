@@ -94,9 +94,11 @@ function useMission(mission: MissionProps | null) {
   return { state, connected };
 }
 
-function useNow(active: boolean) {
-  const [now, setNow] = useState(() => Date.now());
+/** The browser's clock, only after mounting: the server's and the browser's clocks differ (a running timer would not hydrate). */
+function useNow(active: boolean): number | null {
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
+    setNow(Date.now());
     if (!active) return;
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
@@ -251,14 +253,14 @@ function OrgNode({ node, live, active, wide, small }: { node: AgentNode; live?: 
 const LOG_COLOR = { log: "text-[#c9d1d9]", call: "text-[#7ee787]", error: "text-[#ff7b72]", ok: "text-[#79c0ff]" } as const;
 
 function Terminal({ node, agentKey, live, now, report }: {
-  node?: AgentNode; agentKey: string; live?: AgentLive; now: number;
+  node?: AgentNode; agentKey: string; live?: AgentLive; now: number | null;
   report?: { itemCount: number; findingCount: number; inputHash: string };
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const logs = live?.logs ?? [];
   useEffect(() => { ref.current?.scrollTo({ top: ref.current.scrollHeight }); }, [logs.length]);
   const status: TaskStatus = live?.status ?? "QUEUED";
-  const secs = live ? elapsed(live, now) : null;
+  const secs = live && now !== null ? elapsed(live, now) : null;
   return (
     <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-[#0d1117]" data-agent={agentKey} data-status={status}>
       <div className="flex items-center gap-2 border-b border-[#30363d] px-3 py-2 text-xs text-[#e6edf3]">

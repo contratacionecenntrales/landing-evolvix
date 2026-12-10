@@ -14,6 +14,7 @@
  * Pure: the facts and the clock are injected; same facts, same plan.
  */
 import { OPS_POLICY } from "./policy.js";
+import type { DirectorOrders } from "./director-team.js";
 
 export const AUTOPILOT_POLICY = {
   version: "evolvix-autopilot-2026.12.1", // .1: review mining of competitors (mejora 3)
@@ -95,13 +96,15 @@ export interface AutopilotFacts {
   spendBlocked?: { llm: boolean; scrapers: boolean };
   /** Mejora 3 · products whose last evaluation lacks review data (M08) and names competitor ASINs, not tried in the last days. */
   reviewMining?: Array<{ productId: string; evaluationId: string; name: string }>;
+  /** Director de Proyecto · what it commissions for its product this cycle (`directorOrders`); undefined = no Director. */
+  director?: DirectorOrders;
 }
 
 export type AutopilotAction =
-  | { kind: "MISSION"; query: string; theme: number; reason: string }
+  | { kind: "MISSION"; query: string; theme: number; reason: string; director?: boolean }
   | { kind: "REEVALUATE"; productId: string; evaluationId: string; name: string; reason: string }
   | { kind: "MINE_REVIEWS"; productId: string; evaluationId: string; name: string; reason: string }
-  | { kind: "REVIEW"; productId: string; evaluationId: string; name: string; reason: string }
+  | { kind: "REVIEW"; productId: string; evaluationId: string; name: string; reason: string; director?: boolean }
   | { kind: "WINNERS"; date: string; reason: string };
 
 export interface AutopilotPlan {
@@ -151,6 +154,16 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
     actions.push({ kind: "MISSION", query: themes[theme]!, theme, reason: f.lastMissionAt ? `Han pasado ≥ ${policy.missionEveryHours} h desde la última misión.` : "Primera misión del piloto automático." });
   }
 
+  // 1b · Director de Proyecto: the scouts watch its product's market (its own cadence; never two missions at once)
+  const order = f.director;
+  if (order) notes.push(...order.notes);
+  if (order?.mission) {
+    if (actions.some((a) => a.kind === "MISSION")) notes.push("Misión del Director: espera al siguiente ciclo (ya sale una misión en este).");
+    else if (f.spendBlocked?.scrapers) notes.push("Tope diario de scrapers alcanzado: la misión del Director espera a mañana.");
+    else if (f.missionInFlight) notes.push("Misión del Director: espera a que termine la misión en curso.");
+    else actions.push({ kind: "MISSION", query: order.mission.query, theme: -1, reason: order.mission.reason, director: true });
+  }
+
   const active = f.products.filter((p) => policy.activeStages.includes(p.stage));
 
   // 2 · Gatekeeper: re-evaluate the active products whose evaluation got old (same input, today's date and policy)
@@ -183,8 +196,16 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
   }
 
   // 3 · Jarvis + the six agents: products with a fresh evaluation and no proposal yet (a re-evaluated one waits a cycle)
-  const budget = f.spendBlocked?.llm ? 0 : Math.max(0, Math.min(policy.maxReviewsPerCycle, policy.maxReviewsPerDay - f.reviewsLast24h));
+  let budget = f.spendBlocked?.llm ? 0 : Math.max(0, Math.min(policy.maxReviewsPerCycle, policy.maxReviewsPerDay - f.reviewsLast24h));
+  // the Director's order goes first: the whole team on the product the investment is planned for
+  const dr = order?.review && !reevaluating.has(order.review.productId) ? order.review : null;
+  const drScheduled = Boolean(dr && budget > 0);
+  if (dr && budget > 0) {
+    actions.push({ kind: "REVIEW", productId: dr.productId, evaluationId: dr.evaluationId, name: dr.name, reason: dr.reason, director: true });
+    budget -= 1;
+  } else if (dr) notes.push(f.spendBlocked?.llm ? "Tope diario de la IA alcanzado: la revisión que encargó el Director espera a mañana." : "Tope de revisiones alcanzado: la revisión que encargó el Director espera.");
   const toReview = active
+    .filter((p) => !(drScheduled && p.evaluationId === dr!.evaluationId))
     .filter((p) => p.evaluationId && p.verdict && policy.reviewVerdicts.includes(p.verdict) && !p.proposed && !p.decided && !reevaluating.has(p.productId))
     .sort((a, b) => (b.totalScore ?? 0) - (a.totalScore ?? 0) || a.productId.localeCompare(b.productId));
   for (const p of toReview.slice(0, budget)) {
