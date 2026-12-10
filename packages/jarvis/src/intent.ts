@@ -39,8 +39,9 @@ export function routeMessage(message: string, policy: JarvisPolicy = JARVIS_POLI
     matched.DEFAULT = policy.routing.defaultAnalysisAgents;
   }
   // Remembering a criterion ("recuerda que el margen mínimo es 35 %") is not a request for work, and a
-  // research order ("investiga el nicho de…") is a swarm mission, not a product analysis.
-  const finalAgents = (intents.includes("REMEMBER") && !analysis) || intents.includes("MISSION") ? [] : agents;
+  // research order ("investiga el nicho de…") is a swarm mission, not a product analysis; a question about the first
+  // investment ("¿cómo va el proyecto?", "¿qué toca con la aduana?") reads the Director's plan unless it asks for an analysis.
+  const finalAgents = (intents.includes("REMEMBER") && !analysis) || intents.includes("MISSION") || (intents.includes("PROJECT") && !analysis) ? [] : agents;
   const regions = (Object.keys(policy.routing.regions) as Array<"US" | "EU" | "UK">).filter((r) => hit(`REGION_${r}`, policy.routing.regions[r]));
   return { agents: [...new Set(finalAgents)], intents, regions, matched };
 }

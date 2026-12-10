@@ -457,13 +457,14 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
     if (!(await page.locator('[data-testid="director-actions"]').getByText(/CEO · pago/).count())) throw new Error("director: el plan de acción no marca los pagos del CEO");
     if (!(await page.locator('[data-testid="director-lot"]').count()) || !(await page.locator('[data-testid="director-ppc"]').count())) throw new Error("director: falta el lote o el PPC");
     // the launch desk: 4 departments (import & customs, brand & legal, tax, sectors), tariff stress and profit after tax
-    for (const k of ["IMPORT", "LEGAL", "TAX", "SECTORS"]) if (!(await page.locator(`[data-testid="desk-${k}"]`).count())) throw new Error(`director: falta el departamento ${k} de la mesa`);
+    for (const k of ["IMPORT", "LOGISTICS", "QUALITY", "LEGAL", "TAX", "SECTORS"]) if (!(await page.locator(`[data-testid="desk-${k}"]`).count())) throw new Error(`director: falta el departamento ${k} de la mesa`);
     if (!(await page.locator('[data-testid="desk-tariff"]').count()) || !(await page.locator('[data-testid="desk-tax"]').count())) throw new Error("director: falta el estrés arancelario o el beneficio tras impuestos");
+    if (!(await page.locator('[data-testid="desk-logistics"]').count()) || !(await page.locator('[data-testid="desk-quality"]').count())) throw new Error("director: falta el envío o la calidad del lote");
     console.log("director · mesa:", (await page.locator('[data-testid="launch-desk-headline"]').innerText()).slice(0, 140));
   }
-  // the whole team works for the project: 29 nodes (+ the sector specialists) with their status; «put the team to work now» runs a cycle with the Director's orders
+  // the whole team works for the project: 33 nodes (+ the sector specialists) with their status; «put the team to work now» runs a cycle with the Director's orders
   const members = await page.locator('[data-testid="team-member"]').count();
-  if (members < 29) throw new Error(`director: ${members} miembros del equipo (esperaba al menos 29)`);
+  if (members < 33) throw new Error(`director: ${members} miembros del equipo (esperaba al menos 33)`);
   await page.click('[data-testid="director-team-now"]');
   await page.locator('[data-testid="director-team-summary"]').waitFor({ timeout: 120000 });
   await page.waitForLoadState("networkidle");
@@ -472,6 +473,15 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("director · equipo:", teamSummary.slice(0, 140));
   console.log("director:", headline.slice(0, 140));
   await page.screenshot({ path: OUT + "30b-director.png", fullPage: true });
+
+  // Jarvis answers about the Director's plan (project_plan), no department agents
+  await page.goto(BASE + "/jarvis");
+  await page.fill('textarea[name="message"]', "¿Cómo va el proyecto de la primera inversión?");
+  await page.click('button:has-text("Enviar")');
+  await page.getByTestId("jarvis-answer").first().waitFor({ timeout: 30000 });
+  const projectAnswer = await page.getByTestId("jarvis-answer").first().innerText();
+  if (!projectAnswer.includes("Primera inversión")) throw new Error("jarvis: no responde con el plan del Director");
+  console.log("jarvis · proyecto:", projectAnswer.replace(/\s+/g, " ").slice(0, 160));
 
   // Mejora 5 · competitor watch: a second Xray export of the e2e niche → series in the lab (new entrant marked) and event alerts
   await page.goto(nicheUrl);

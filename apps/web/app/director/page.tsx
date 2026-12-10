@@ -27,7 +27,7 @@ const TEAM_STATUS = {
   VIGILA: { label: "Vigila 24/7", cls: "" },
   EN_ESPERA: { label: "En espera", cls: "text-ink-2" },
 } as const;
-const DEPARTMENT: Record<string, string> = { EXECUTIVE: "Dirección", MARKET_INTELLIGENCE: "Inteligencia de mercado", PRODUCT_SUPPLY: "Producto y suministro", GROWTH: "Crecimiento y lanzamiento", PLATFORM: "Plataforma y resultados", IMPORT: "Importación y aduanas", LEGAL: "Marca y legal", TAX: "Fiscal", SECTORS: "Sectores" };
+const DEPARTMENT: Record<string, string> = { EXECUTIVE: "Dirección", MARKET_INTELLIGENCE: "Inteligencia de mercado", PRODUCT_SUPPLY: "Producto y suministro", GROWTH: "Crecimiento y lanzamiento", PLATFORM: "Plataforma y resultados", IMPORT: "Importación y aduanas", LOGISTICS: "Logística", QUALITY: "Calidad", LEGAL: "Marca y legal", TAX: "Fiscal", SECTORS: "Sectores" };
 
 function agentName(desk: { departments: Array<{ agents: Array<{ key: string; name: string }> }> } | undefined, key: string): string {
   return desk?.departments.flatMap((d) => d.agents).find((a) => a.key === key)?.name ?? key;

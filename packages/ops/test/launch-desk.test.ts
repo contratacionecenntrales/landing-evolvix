@@ -18,7 +18,7 @@ const agent = (p: ReturnType<typeof planProject>, key: string) => p.desk.departm
 describe("Mesa de lanzamiento", () => {
   it("has four departments with their agents and adds dated steps to the Director's plan", () => {
     const p = planProject(cand("a", containers), input([]));
-    expect(p.desk.departments.map((d) => d.key)).toEqual(["IMPORT", "LEGAL", "TAX", "SECTORS"]);
+    expect(p.desk.departments.map((d) => d.key)).toEqual(["IMPORT", "LOGISTICS", "QUALITY", "LEGAL", "TAX", "SECTORS"]);
     expect(p.desk.departments[0]!.agents.map((a) => a.key)).toEqual(["TARIFF_AGENT", "CUSTOMS_AGENT", "PURCHASING_AGENT"]);
     for (const s of p.desk.steps) expect(p.actions.some((a) => a.step === s.step && a.agent === s.agent && a.day === s.day)).toBe(true);
     expect(p.actions.map((a) => a.day)).toEqual([...p.actions.map((a) => a.day)].sort((x, y) => x - y));
@@ -124,5 +124,48 @@ describe("Mesa de lanzamiento", () => {
     const a = planProject(cand("a", containers), input([]));
     const b = planProject(cand("a", containers), input([]));
     expect(JSON.stringify(a.desk)).toBe(JSON.stringify(b.desk));
+  });
+
+  it("logistics agent: volume and weight of the real lot, LCL or a container quote, dangerous goods, booking before the goods are ready", () => {
+    const p = planProject(cand("a", containers), input([]));
+    const dim = containers.product.dimensions;
+    // hand calc: 20 × 15 × 8 cm = 2.4 l per unit; × lot units
+    expect(p.desk.logistics.cbm).toBeCloseTo((20 * 15 * 8 / 1e6) * p.lot.units, 2);
+    expect(p.desk.logistics.weightKg).toBeCloseTo(dim.weightKg * p.lot.units, 2);
+    expect(p.desk.logistics.suggestFcl).toBe(false);
+    const shipped = p.timeline.find((t) => t.key === "SEA")!.day;
+    const book = p.actions.find((a) => a.agent === "FREIGHT_AGENT")!;
+    expect(book.day).toBe(shipped - LAUNCH_DESK_POLICY.logistics.bookFreightDaysBeforeShipping);
+    expect(agent(p, "FREIGHT_AGENT").status).toBe("OK");
+    // a bulkier product: a 20' container quote only from 15 m³ in the lot; lithium = dangerous goods to watch
+    const bulky = { ...containers, product: { ...containers.product, dimensions: { ...dim, lengthCm: 30, widthCm: 25, heightCm: 15 }, attributes: { ...containers.product.attributes, lithiumBattery: true, containsBattery: true } } };
+    const b = planProject(cand("b", bulky), input([]));
+    expect(b.desk.logistics.suggestFcl).toBe(b.desk.logistics.cbm >= LAUNCH_DESK_POLICY.logistics.fclQuoteFromCbm);
+    expect(agent(b, "FREIGHT_AGENT")).toMatchObject({ status: "ATENCION", findings: expect.arrayContaining([expect.stringMatching(/Mercancía peligrosa/)]) });
+    // 7000 containers = 16,8 m³ ≥ 15 → ask for a full container too
+    const big = launchDesk({
+      candidate: containers, sector: "Hogar y cocina", pipelineSectors: [], units: 7000, ue: computeUnitEconomics(containers.product, { ...containers.sourcing, unitsPerShipment: 7000 }, containers.markets[0]!, containers.fx),
+      currency: "USD", region: "US", days: { po: 17, shipped: 37, arrival: 67, onSale: 74, negotiation: 14 },
+      scenarios: [{ key: "CONSERVADOR", label: "Conservador", profitEur: 9000 }], moq: 500, budgetEur: 40000, trademark: null,
+    });
+    expect(big.logistics).toMatchObject({ cbm: 16.8, suggestFcl: true });
+  });
+
+  it("quality agent: the competitors' frequent defects go on the sample checklist and the lot is inspected with ANSI/ASQ Z1.4 level II", () => {
+    const p = planProject(cand("a", containers), input([]));
+    const q = p.desk.quality;
+    // 936 units → the 501-1200 row: 80 samples, ≤ 5 major (AQL 2.5), ≤ 7 minor (AQL 4.0)
+    expect(q).toMatchObject({ lot: p.lot.units, sample: 80, acceptMajor: 5, acceptMinor: 7 });
+    // the sandbox reviews: «Tapas que gotean» 32 % (fixable) and «Grietas tras lavavajillas» 15 % (not fixable) cross the 15 % bar
+    expect(q.mustFix.map((m) => [m.theme, m.solvable])).toEqual([["Tapas que gotean", true], ["Grietas tras lavavajillas", false]]);
+    const qa = agent(p, "QUALITY_AGENT");
+    expect(qa.status).toBe("ATENCION");
+    expect(qa.findings.join(" ")).toMatch(/Exigir en la muestra: corregir «Tapas que gotean»/);
+    const inspection = p.actions.find((a) => a.step === "Inspección pre-envío")!.day;
+    expect(p.actions.find((a) => a.agent === "QUALITY_AGENT" && a.step.startsWith("Criterios"))!.day).toBe(inspection - LAUNCH_DESK_POLICY.quality.criteriaDaysBeforeInspection);
+    // without mined reviews the checklist is blind: it says so
+    const blind = planProject(cand("a", { ...containers, reviews: undefined }), input([]));
+    expect(agent(blind, "QUALITY_AGENT").findings[0]).toMatch(/Sin reseñas 1-3★/);
+    expect(blind.desk.quality.mustFix).toEqual([]);
   });
 });

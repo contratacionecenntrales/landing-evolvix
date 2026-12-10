@@ -207,6 +207,49 @@ describe("JarvisCore · SANDBOX", () => {
     expect(status.answer).toContain("- Descartar: GPS Collar");
   });
 
+  it("project questions read the Director's plan (no department agents): figures, desk issues and the CEO's next steps", async () => {
+    const { core, data } = await sandboxJarvis();
+    const snapshot = {
+      planId: "dp_1", planDate: "2026-12-06", status: "CONDICIONAL", headline: "Plan condicional para Contenedores plegables", budgetEur: 6000,
+      chosen: {
+        productId: silicone(data).productId, name: "Contenedores plegables", marketplace: "AMAZON_US", units: 936, moq: 1000,
+        investment: { productEur: 6000, ppcEur: 2489.4, launchExtrasEur: 622, totalEur: 9111.4 },
+        scenarios: [
+          { key: "CONSERVATIVE", label: "Conservador", profitEur: 3255.2, roi: 0.357, paybackDate: "2027-07-01", afterTaxEur: 2441.4 },
+          { key: "BASE", label: "Base", profitEur: 4361, roi: 0.495, paybackDate: "2027-05-25", afterTaxEur: 3270.75 },
+        ],
+        conditions: ["Negociar el MOQ a 936 uds"], risks: ["Tapas que gotean"],
+        desk: { headline: "6 departamentos y 8 agentes", status: "ATENCION", blockers: [], departments: [
+          { name: "Marca y Legal", status: "ATENCION", agents: [{ name: "Agente de Marca", status: "ATENCION", summary: "USPTO con abogado de EE. UU." }] },
+          { name: "Impuestos", status: "OK", agents: [{ name: "Agente Fiscal", status: "OK", summary: "Amazon recauda el sales tax" }] },
+        ] },
+        actions: [
+          { date: "2026-12-01", step: "Paso pasado", owner: "CEO", kind: "PAGO", costEur: 10, agent: null },
+          { date: "2026-12-06", step: "Pagar las muestras", owner: "CEO", kind: "PAGO", costEur: 150, agent: null },
+          { date: "2026-12-07", step: "Validar las muestras", owner: "SISTEMA", kind: "REVISION", costEur: null, agent: null },
+          { date: "2026-12-23", step: "Pagar el depósito del 30 %", owner: "CEO", kind: "PAGO", costEur: 1700, agent: null },
+        ],
+      },
+    };
+    Object.assign(data, { projectPlan: async () => snapshot });
+    const r = await core.ask({ message: "¿Cómo va el proyecto de la primera inversión?", conversationId: "p" });
+    expect(r.toolCalls.map((c) => c.name)).toEqual(["search_memory", "project_plan"]);
+    expect(r.delegated).toEqual([]);
+    expect(r.proposals).toEqual([]);
+    expect(r.answer).toContain("**Primera inversión** (plan del Director, 2026-12-06) — Plan condicional para Contenedores plegables");
+    expect(r.answer).toContain("= **9.111 €**");
+    expect(r.answer).toContain("- Base: 4.361 € (ROI 50 %) → 3.271 € después de impuestos · caja recuperada 2027-05-25");
+    expect(r.answer).toContain("- 🟠 Marca y Legal · Agente de Marca: USPTO con abogado de EE. UU.");
+    expect(r.answer).not.toContain("Agente Fiscal");
+    expect(r.answer).toContain("**Lo próximo que te toca**\n- 2026-12-06 · Pagar las muestras (150 €)\n- 2026-12-23 · Pagar el depósito del 30 % (1.700 €)");
+    expect(r.answer).not.toContain("Paso pasado");
+    expect(r.answer).toContain("Nadie puede garantizar las ventas");
+
+    const none = await sandboxJarvis();
+    const n = await none.core.ask({ message: "¿Cómo va el proyecto?", conversationId: "q" });
+    expect(n.answer).toContain("No pude leer el plan del Director");
+  });
+
   it("without the swarm port the mission tool fails explicitly", async () => {
     const { core } = await sandboxJarvis();
     const r = await core.ask({ message: "Investiga el nicho de utensilios de cocina", conversationId: "x" });
@@ -281,7 +324,7 @@ describe("JarvisCore · LIVE adapter (scripted client)", () => {
     expect(p.model).toBe("test-model");
     expect(p.thinking).toEqual({ type: "adaptive" });
     expect((p.system as Array<{ cache_control?: unknown }>)[0]!.cache_control).toEqual({ type: "ephemeral" });
-    expect(p.tools!.map((t) => (t as { name: string }).name).sort()).toEqual(["daily_briefing", "delegate", "find_products", "get_evaluation", "launch_mission", "pipeline_overview", "propose_decision", "remember", "search_memory", "stress_portfolio", "swarm_status"]);
+    expect(p.tools!.map((t) => (t as { name: string }).name).sort()).toEqual(["daily_briefing", "delegate", "find_products", "get_evaluation", "launch_mission", "pipeline_overview", "project_plan", "propose_decision", "remember", "search_memory", "stress_portfolio", "swarm_status"]);
     expect(p.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
     expect(p.messages[2]!.content as string).toContain("Producto en foco: ninguno.");
 
@@ -316,7 +359,7 @@ describe("JarvisCore · LIVE adapter (scripted client)", () => {
     expect(events[events.length - 1]).toMatchObject({ type: "turn.finished", status: "SUCCEEDED", answer: "Margen según el CFO." });
     expect(events.filter((e) => e.type === "text").map((e) => (e as { delta: string }).delta).join("")).toBe("Reviso.Margen según el CFO.");
     expect(bodies[0]!.messages[0]!.role).toBe("system");
-    expect(bodies[0]!.tools.length).toBe(11);
+    expect(bodies[0]!.tools.length).toBe(12);
     const last = bodies[2]!.messages;
     expect(last.filter((m) => m.role === "tool").map((m) => m.tool_call_id)).toEqual(["c1", "c2"]);
     expect(events.some((e) => e.type === "agent.finished")).toBe(true);

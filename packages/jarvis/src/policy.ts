@@ -5,7 +5,7 @@ import type { DepartmentAgent } from "@evolvix/agents";
  * memory parameters and briefing thresholds live here — never inside the orchestration code —
  * and the version is stored with every Jarvis run.
  */
-export type JarvisIntent = "BRIEFING" | "PIPELINE" | "REMEMBER" | "RECALL" | "DECISION" | "MISSION" | "SWARM" | "PORTFOLIO";
+export type JarvisIntent = "BRIEFING" | "PIPELINE" | "REMEMBER" | "RECALL" | "DECISION" | "MISSION" | "SWARM" | "PORTFOLIO" | "PROJECT";
 
 export interface JarvisPolicy {
   version: string;
@@ -83,6 +83,8 @@ export const JARVIS_POLICY: JarvisPolicy = {
       MISSION: ["investiga", "explora", "rastrea", "despliega", "lanza una mision", "lanza el enjambre", "busca productos", "encuentra productos", "productos ganadores", "productos virales", "research", "scout"],
       SWARM: ["enjambre", "mision", "misiones", "radar", "scouts", "inteligencia de mercado", "managers"],
       // F7: bulk analysis in rounds over the whole pipeline (stress scenarios, breaking points, ranking)
+      // Director de Proyecto: the first investment's plan and its launch desk
+      PROJECT: ["proyecto", "primera inversion", "director", "plan de accion", "cuanto vamos a ganar", "cuanto ganamos", "que toca", "proximos pasos", "mesa de lanzamiento", "aranceles", "aduana", "transitario", "inspeccion", "impuestos", "registrar la marca", "6000", "6.000"],
       PORTFOLIO: ["ranking", "analisis masivo", "masivo", "estres", "stress", "punto de ruptura", "puntos de ruptura", "que aguanta", "aguantan", "guerra de precios", "compara todos", "compara los productos", "rondas", "mejores productos", "cual es el mejor", "que producto es el mejor"],
     },
     defaultAnalysisAgents: ["HUNTER", "CFO"],

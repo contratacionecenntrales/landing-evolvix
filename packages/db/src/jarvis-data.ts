@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { keywordInsightsFromRows, type AgentContext } from "@evolvix/agents";
 import type { CandidateInput, GatekeeperResult, MarketplaceId } from "@evolvix/gatekeeper";
-import { summarizeEvaluation, type DecisionType, type JarvisData, type PipelineProduct, type RecentRun, type MarketAlert, type LearningNotice } from "@evolvix/jarvis";
+import { summarizeEvaluation, type DecisionType, type JarvisData, type PipelineProduct, type RecentRun, type MarketAlert, type LearningNotice, type ProjectSnapshot } from "@evolvix/jarvis";
 import type { DatasetsRepo } from "./datasets.js";
 import type { ActiveRows, ImportsRepo } from "./imports.js";
 
@@ -85,6 +85,30 @@ export class JarvisDataRepo implements JarvisData {
   async learningNotice(): Promise<LearningNotice> {
     const { createLearningRuntime } = await import("./learning.js");
     return createLearningRuntime({ db: this.db }).notice();
+  }
+
+  /** The Director's latest plan for the first investment, compact for Jarvis. */
+  async projectPlan(): Promise<ProjectSnapshot | null> {
+    const { createDirectorRuntime } = await import("./director-runtime.js");
+    const last = await createDirectorRuntime({ db: this.db }).latest();
+    if (!last) return null;
+    const p = last.plan;
+    const c = p.chosen;
+    const after = new Map((c?.desk?.tax?.afterTax ?? []).map((a) => [a.key, a.afterTaxEur]));
+    return {
+      planId: last.id, planDate: p.date, status: p.status, headline: p.headline, budgetEur: p.budget.productEur,
+      chosen: c ? {
+        productId: c.productId, name: c.name, marketplace: c.marketplace, units: c.lot.units, moq: c.lot.moq,
+        investment: c.investment,
+        scenarios: c.scenarios.map((x) => ({ key: x.key, label: x.label, profitEur: x.eur.profit, roi: x.roi, paybackDate: x.paybackDate, afterTaxEur: after.get(x.key) ?? null })),
+        conditions: c.conditions, risks: c.risks,
+        desk: c.desk ? {
+          headline: c.desk.headline, status: c.desk.status, blockers: c.desk.blockers,
+          departments: c.desk.departments.map((d) => ({ name: d.name, status: d.status, agents: d.agents.map((a) => ({ name: a.name, status: a.status, summary: a.summary })) })),
+        } : null,
+        actions: c.actions.map((a) => ({ date: a.date, step: a.step, owner: a.owner, kind: a.kind, costEur: a.costEur, agent: a.agent ?? null })),
+      } : null,
+    };
   }
 
   async marketAlerts(): Promise<MarketAlert[]> {

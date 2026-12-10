@@ -2,7 +2,7 @@ import { departmentAgentSchema, type AgentReport, type DepartmentAgent } from "@
 import { evaluatePortfolio, PORTFOLIO_POLICY, type CandidateInput, type GatekeeperPolicy } from "@evolvix/gatekeeper";
 import { z } from "zod";
 import { buildBriefing, STAGE_LABEL } from "./briefing.js";
-import { summarizeEvaluation, type JarvisData, type PipelineStage } from "./data.js";
+import { summarizeEvaluation, type JarvisData, type PipelineStage, type ProjectSnapshot } from "./data.js";
 import { matchProducts } from "./intent.js";
 import { MEMORY_KINDS, type JarvisMemory, type MemoryHit } from "./memory.js";
 import type { JarvisPolicy } from "./policy.js";
@@ -267,6 +267,23 @@ export const stressPortfolio = tool({
   },
 });
 
+type ProjectSnapshotAction = NonNullable<ProjectSnapshot["chosen"]>["actions"][number];
+
+export const projectPlan = tool({
+  name: "project_plan",
+  description: "Plan del Director de Proyecto para la primera inversión (producto desde China, venta en Amazon EE. UU.): producto elegido, lote, inversión total (producto + PPC + lanzamiento), beneficio por escenario antes y después de impuestos, condiciones, la mesa de lanzamiento (importación y aduanas, logística, calidad, marca, impuestos, sectores) y las próximas acciones con fecha, marcando las que hace el CEO (pagar, publicar, trámites). Úsala para «¿cómo va el proyecto?», «¿cuánto vamos a ganar?», «¿qué toca hacer?», aranceles, aduanas o marca. Solo lee: el Director planifica, nunca paga.",
+  input: z.object({ nextActions: z.number().int().min(1).max(20).optional().describe("Cuántas acciones próximas devolver (por defecto 8).") }),
+  async run({ nextActions }, env) {
+    if (!env.data.projectPlan) throw new JarvisToolError("El plan del Director no está disponible en este entorno (sin base de datos).");
+    const p = await env.data.projectPlan();
+    if (!p) throw new JarvisToolError("El Director aún no ha hecho ningún plan: se calcula cada día después del Top 5 o desde la sala Director de Proyecto.");
+    if (!p.chosen) return { ...p, ceoNext: [] as ProjectSnapshotAction[], followAt: "/director", note: "El Director no tiene producto que planificar ahora mismo: mira su titular." };
+    const today = env.asOf.toISOString().slice(0, 10);
+    const upcoming = p.chosen.actions.filter((a) => a.date >= today).slice(0, nextActions ?? 8);
+    return { ...p, chosen: { ...p.chosen, actions: upcoming }, ceoNext: upcoming.filter((a) => a.owner === "CEO").slice(0, 4), followAt: "/director" };
+  },
+});
+
 export const proposeDecisionTool = tool({
   name: "propose_decision",
   description: "Propone al CEO aprobar (APPROVE), rechazar (REJECT) o dejar en espera (HOLD) un producto, con su justificación. Es solo una propuesta: el CEO decide en el Command Center. Regla de referencia: Gatekeeper REJECT, algún agente NO_GO o algún brief de Manager NO_GO → REJECT; PASS, todos los agentes GO/INFO y todos los briefs GO (si los hay) → APPROVE; en otro caso HOLD.",
@@ -300,7 +317,7 @@ function briefBasis(briefs: ProductBrief[], evaluationId: string): Pick<Decision
 }
 
 export const JARVIS_TOOLS: Record<string, JarvisTool> = Object.fromEntries(
-  [searchMemory, pipelineOverview, findProducts, getEvaluation, delegate, proposeDecisionTool, dailyBriefing, remember, launchMission, swarmStatus, stressPortfolio].map((t) => [t.name, t as unknown as JarvisTool]),
+  [searchMemory, pipelineOverview, findProducts, getEvaluation, delegate, proposeDecisionTool, dailyBriefing, remember, launchMission, swarmStatus, stressPortfolio, projectPlan].map((t) => [t.name, t as unknown as JarvisTool]),
 );
 export const JARVIS_TOOL_NAMES = Object.keys(JARVIS_TOOLS);
 

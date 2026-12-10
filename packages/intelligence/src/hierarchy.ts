@@ -11,7 +11,7 @@ export interface AgentNode {
   role: AgentRole;
   title: string;
   reportsTo: string | null;
-  department: "EXECUTIVE" | "MARKET_INTELLIGENCE" | "PRODUCT_SUPPLY" | "GROWTH" | "PLATFORM" | "IMPORT" | "LEGAL" | "TAX" | "SECTORS";
+  department: "EXECUTIVE" | "MARKET_INTELLIGENCE" | "PRODUCT_SUPPLY" | "GROWTH" | "PLATFORM" | "IMPORT" | "LEGAL" | "TAX" | "SECTORS" | "LOGISTICS" | "QUALITY";
   /** Sources or tools the agent works with. */
   scope: string[];
   /** Active in the V2 hierarchy (stage 1: market intelligence · stage 2: product & supply · stage 3: growth & launch). */
@@ -44,6 +44,10 @@ export const ORG: AgentNode[] = [
     reportsTo: "PROJECT_DIRECTOR", department: "TAX", scope: ["Agente de Impuestos"], swarm: false },
   { key: "HEAD_SECTORS", name: "Head of Sector Specialists", level: 2, role: "MANAGER", title: "Crea un especialista por cada sector del pipeline (normativa, categoría, devoluciones)",
     reportsTo: "PROJECT_DIRECTOR", department: "SECTORS", scope: ["un especialista por sector"], swarm: false },
+  { key: "HEAD_LOGISTICS", name: "Head of Logistics", level: 2, role: "MANAGER", title: "Flete desde China, transitario, mercancía peligrosa y envío a los almacenes de Amazon",
+    reportsTo: "PROJECT_DIRECTOR", department: "LOGISTICS", scope: ["Agente de Logística"], swarm: false },
+  { key: "HEAD_QUALITY", name: "Head of Quality", level: 2, role: "MANAGER", title: "Muestras, defectos de la competencia que hay que corregir e inspección antes del envío",
+    reportsTo: "PROJECT_DIRECTOR", department: "QUALITY", scope: ["Agente de Calidad"], swarm: false },
 
   { key: "SCOUT_TIKTOK", name: "TikTok Shop & Viral Spy", level: 1, role: "SCOUT", title: "Productos explosivos, afiliados, creadores y hooks (US, UK, ES, DE)",
     reportsTo: "HEAD_MARKET_INTEL", department: "MARKET_INTELLIGENCE", scope: ["TikTok Shop (scraper)"], swarm: true },
@@ -81,6 +85,10 @@ export const ORG: AgentNode[] = [
     reportsTo: "HEAD_LEGAL", department: "LEGAL", scope: ["oficina del país", "Brand Registry"], swarm: false },
   { key: "TAX_AGENT", name: "Agente de Impuestos (EE. UU. y España)", level: 1, role: "ANALYST", title: "Sales tax, W-8BEN-E, convenio España–EE. UU. y beneficio después de impuestos",
     reportsTo: "HEAD_TAX", department: "TAX", scope: ["escenarios del plan", "tipo de referencia"], swarm: false },
+  { key: "FREIGHT_AGENT", name: "Agente de Logística (transitario y envío a FBA)", level: 1, role: "ANALYST", title: "Volumen y peso del lote, grupaje o contenedor, reserva del flete, mercancía peligrosa y envío a FBA",
+    reportsTo: "HEAD_LOGISTICS", department: "LOGISTICS", scope: ["medidas del producto", "cotización de flete", "calendario del plan"], swarm: false },
+  { key: "QUALITY_AGENT", name: "Agente de Calidad (muestras e inspección)", level: 1, role: "ANALYST", title: "Lista de las muestras con los defectos de las reseñas de la competencia e inspección AQL del lote",
+    reportsTo: "HEAD_QUALITY", department: "QUALITY", scope: ["reseñas 1-3★ (M08)", "ANSI/ASQ Z1.4"], swarm: false },
 ];
 export const MISSION_SCOUTS = ["SCOUT_TIKTOK", "SCOUT_META", "SCOUT_FACTORY", "SCOUT_ARBITRAGE", "HUNTER"] as const;
 export type MissionScout = (typeof MISSION_SCOUTS)[number];

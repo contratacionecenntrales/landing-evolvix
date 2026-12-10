@@ -123,7 +123,7 @@ describe("Director de Proyecto · el equipo", () => {
       .map((key) => ({ key, name: key, level: key.startsWith("HEAD") ? 2 : 1, department: "IMPORT", reportsTo: "PROJECT_DIRECTOR" }));
     const f: TeamFacts = {
       now: NOW, org: [...ORG, ...deskOrg], product: { productId: "p1", name: "Contenedores", evaluationId: "e1" }, agentRuns: [], jarvis: null, mission: null,
-      top5: null, brand: null, openImprovements: 0, productAlerts: 0, plan: { status: plan.status, at: NOW }, orders: { review: null, mission: null, notes: [] }, desk: plan.desk,
+      top5: null, brand: null, openImprovements: 0, productAlerts: 0, plan: { status: "CONDICIONAL", at: NOW }, orders: { review: null, mission: null, notes: [] }, desk: plan.desk,
     };
     const t = directorTeam(f);
     expect(t.members).toHaveLength(20 + 9 + plan.desk.specialists.length);

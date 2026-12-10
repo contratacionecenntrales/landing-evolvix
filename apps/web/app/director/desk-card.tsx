@@ -12,16 +12,16 @@ const DESK = {
   BLOQUEA: { label: "Bloquea", cls: "border-critical text-critical" },
 } as const;
 
-/** The launch desk: four departments (import & customs, brand & legal, tax, sectors) working on the Director's plan. */
+/** The launch desk: its departments (import & customs, logistics, quality, brand & legal, tax, sectors) working on the Director's plan. */
 export function DeskCard({ desk, currency }: { desk: DeskReport; currency: string }) {
   const t = desk.tariff;
   return (
     <Card data-testid="launch-desk" id="mesa">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2"><Landmark aria-hidden className="size-4" />Mesa de lanzamiento · 4 departamentos
+        <CardTitle className="flex items-center gap-2"><Landmark aria-hidden className="size-4" />Mesa de lanzamiento · {desk.departments.length} departamentos
           <Badge className={DESK[desk.status].cls}>{DESK[desk.status].label}</Badge></CardTitle>
         <CardDescription data-testid="launch-desk-headline">{desk.headline} Calculan, comprueban y preparan; los trámites los firma una persona
-          (agente de aduanas, abogado de marcas, asesor fiscal) y cada agente dice qué tiene que confirmar.</CardDescription>
+          (agente de aduanas, transitario, inspector, abogado de marcas, asesor fiscal) y cada agente dice qué tiene que confirmar.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {desk.blockers.length ? (
@@ -50,6 +50,26 @@ export function DeskCard({ desk, currency }: { desk: DeskReport; currency: strin
             </div>
           ))}
         </div>
+
+        {/* plans saved before the logistics and quality departments have neither block */}
+        {desk.logistics && desk.quality ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div data-testid="desk-logistics">
+              <div className="mb-1 text-sm font-medium">Envío del lote</div>
+              <p className="text-xs text-ink-2">{desk.logistics.cbm.toLocaleString("es-ES")} m³ · {desk.logistics.weightKg.toLocaleString("es-ES")} kg · {desk.logistics.chargeable} ·
+                flete con seguro {eur(desk.logistics.freightEur)}{desk.logistics.suggestFcl ? " · pide también precio de contenedor completo" : ""}.</p>
+            </div>
+            <div data-testid="desk-quality">
+              <div className="mb-1 text-sm font-medium">Calidad: muestra e inspección</div>
+              <p className="text-xs text-ink-2">Inspección de {desk.quality.sample} de {desk.quality.lot} uds: críticos 0, graves ≤ {desk.quality.acceptMajor}, leves ≤ {desk.quality.acceptMinor} (ANSI/ASQ Z1.4, referencia).</p>
+              {desk.quality.mustFix.length ? (
+                <ul className="mt-1 list-disc pl-5 text-xs">{desk.quality.mustFix.map((m) => (
+                  <li key={m.theme}>{m.theme} · {pct(m.share)} de las quejas de la competencia · {m.solvable ? "exigir el arreglo en la muestra" : "sin arreglo de fábrica: no prometerlo"}</li>
+                ))}</ul>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
 
         <div className="grid gap-4 lg:grid-cols-2">
           <div data-testid="desk-tariff">

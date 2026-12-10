@@ -54,6 +54,31 @@ export interface JarvisData {
   marketAlerts?(): Promise<MarketAlert[]>;
   /** F11: reminders of the learning loop (calibration waiting for the CEO, sales readings waiting for the TACoS). Optional. */
   learningNotice?(): Promise<LearningNotice>;
+  /** The Project Director's latest plan for the first investment (with its launch desk). Optional: absent → not available. */
+  projectPlan?(): Promise<ProjectSnapshot | null>;
+}
+
+/** What Jarvis reads of the Project Director's latest plan (a compact copy; the full plan lives in /director). */
+export interface ProjectSnapshot {
+  planId: string;
+  planDate: string;
+  status: string;
+  headline: string;
+  budgetEur: number;
+  chosen: {
+    productId: string;
+    name: string;
+    marketplace: string;
+    units: number;
+    moq: number;
+    investment: { productEur: number; ppcEur: number; launchExtrasEur: number; totalEur: number };
+    scenarios: Array<{ key: string; label: string; profitEur: number; roi: number; paybackDate: string | null; afterTaxEur: number | null }>;
+    conditions: string[];
+    risks: string[];
+    desk: { headline: string; status: string; blockers: string[]; departments: Array<{ name: string; status: string; agents: Array<{ name: string; status: string; summary: string }> }> } | null;
+    /** Dated steps from the plan date on, owner and who prepares them. */
+    actions: Array<{ date: string; step: string; owner: string; kind: string; costEur: number | null; agent: string | null }>;
+  } | null;
 }
 
 /** What the learning loop is waiting on from the CEO (F11). */

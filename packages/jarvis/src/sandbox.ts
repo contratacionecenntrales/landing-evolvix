@@ -2,13 +2,15 @@ import { normalizeText, SANDBOX_MODEL, type ContentBlock, type LlmResponse, type
 import { AGENT_NAME, STAGE_LABEL } from "./briefing.js";
 import type { DecisionType } from "./data.js";
 import { money, pct, num } from "./format.js";
+
+const eurN = (x: number) => `${String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} €`;
 import { matchStem } from "./intent.js";
 import type { JarvisLlm, JarvisLlmRequest } from "./llm.js";
 import { MEMORY_KIND_LABEL, type MemoryKind } from "./memory.js";
 import { JARVIS_POLICY, type JarvisPolicy } from "./policy.js";
 import { proposeDecision, type DelegatedOutcome } from "./proposals.js";
 import type { GrowthBrief, SupplyBrief } from "@evolvix/intelligence";
-import type { dailyBriefing, delegate, findProducts, getEvaluation, launchMission, pipelineOverview, remember, searchMemory, proposeDecisionTool, swarmStatus, stressPortfolio } from "./tools.js";
+import type { dailyBriefing, delegate, findProducts, getEvaluation, launchMission, pipelineOverview, remember, searchMemory, proposeDecisionTool, swarmStatus, stressPortfolio, projectPlan } from "./tools.js";
 
 type Out<T extends { run: (...a: never[]) => Promise<unknown> }> = Awaited<ReturnType<T["run"]>>;
 interface Outputs {
@@ -23,6 +25,7 @@ interface Outputs {
   launch_mission: Out<typeof launchMission>;
   swarm_status: Out<typeof swarmStatus>;
   stress_portfolio: Out<typeof stressPortfolio>;
+  project_plan: Out<typeof projectPlan>;
 }
 interface State {
   req: JarvisLlmRequest;
@@ -92,6 +95,7 @@ const STEPS: Step[] = [
   (s) => (s.req.situation.routing.intents.includes("BRIEFING") ? { name: "daily_briefing", input: {}, note: "Preparo el briefing del día." } : null),
   (s) => (s.req.situation.routing.intents.includes("PIPELINE") && !s.req.situation.routing.intents.includes("PORTFOLIO") ? { name: "pipeline_overview", input: {}, note: "Reviso el pipeline." } : null),
   (s) => (s.req.situation.routing.intents.includes("PORTFOLIO") ? { name: "stress_portfolio", input: { limit: 10 }, note: "Paso todo el pipeline por las 4 rondas y los escenarios de estrés." } : null),
+  (s) => (s.req.situation.routing.intents.includes("PROJECT") ? { name: "project_plan", input: { nextActions: 8 }, note: "Leo el plan del Director de Proyecto y su mesa de lanzamiento." } : null),
   (s) => ((wantsWork(s) || wantsRecall(s)) && !s.req.situation.focus ? { name: "find_products", input: { query: s.req.situation.message }, note: "Identifico el producto." } : null),
   (s) => {
     const id = wantsWork(s) ? targetEvaluation(s) : null;
@@ -126,7 +130,7 @@ const STEPS: Step[] = [
   },
   (s) => {
     const { agents, intents } = s.req.situation.routing;
-    const idle = agents.length === 0 && !intents.some((i) => ["REMEMBER", "BRIEFING", "PIPELINE", "RECALL", "MISSION", "SWARM", "PORTFOLIO"].includes(i));
+    const idle = agents.length === 0 && !intents.some((i) => ["REMEMBER", "BRIEFING", "PIPELINE", "RECALL", "MISSION", "SWARM", "PORTFOLIO", "PROJECT"].includes(i));
     return idle ? { name: "pipeline_overview", input: {}, note: "Reviso el pipeline." } : null;
   },
 ];
@@ -325,6 +329,28 @@ function compose(s: State, policy: JarvisPolicy): string {
   } else if (s.req.situation.routing.intents.includes("PORTFOLIO")) {
     const failed = s.calls.find((c) => c.name === "stress_portfolio" && !c.ok);
     if (failed) parts.push(`No pude hacer el análisis masivo: ${failed.error}`);
+  }
+
+  const pp = o.project_plan;
+  if (pp) {
+    const c = pp.chosen;
+    parts.push(`**Primera inversión** (plan del Director, ${pp.planDate}) — ${pp.headline}`);
+    if (c) {
+      const inv = c.investment;
+      parts.push(`**${c.name}** en ${c.marketplace}: ${c.units} uds (pedido mínimo ${c.moq}) · producto ${eurN(inv.productEur)} + PPC ${eurN(inv.ppcEur)} + lanzamiento ${eurN(inv.launchExtrasEur)} = **${eurN(inv.totalEur)}**.`);
+      parts.push(["**Beneficio por escenario** (tras PPC; después de impuestos de referencia)", ...c.scenarios.map((x) => `- ${x.label}: ${eurN(x.profitEur)} (ROI ${pct(x.roi, 0)})${x.afterTaxEur !== null ? ` → ${eurN(x.afterTaxEur)} después de impuestos` : ""}${x.paybackDate ? ` · caja recuperada ${x.paybackDate}` : " · sin recuperar la caja"}`)].join("\n"));
+      if (c.conditions.length) parts.push(["**Condiciones**", ...c.conditions.slice(0, 4).map((x) => `- ${x}`)].join("\n"));
+      if (c.desk) {
+        parts.push([`**${c.desk.headline}**`, ...c.desk.blockers.map((b) => `- 🔴 ${b}`),
+          ...c.desk.departments.flatMap((d) => d.agents.filter((a) => a.status !== "OK").map((a) => `- 🟠 ${d.name} · ${a.name}: ${a.summary}`))].join("\n"));
+      }
+      const ceo = pp.ceoNext ?? [];
+      if (ceo.length) parts.push(["**Lo próximo que te toca**", ...ceo.map((a) => `- ${a.date} · ${a.step}${a.costEur ? ` (${eurN(a.costEur)})` : ""}`)].join("\n"));
+      parts.push("Nadie puede garantizar las ventas: el plan marca qué vigilar y qué hacer si no se cumple. Todo el detalle está en la sala Director de Proyecto; el Director planifica, los pagos los haces tú.");
+    }
+  } else if (s.req.situation.routing.intents.includes("PROJECT")) {
+    const failed = s.calls.find((c) => c.name === "project_plan" && !c.ok);
+    if (failed) parts.push(`No pude leer el plan del Director: ${failed.error}`);
   }
 
   const p = o.propose_decision;

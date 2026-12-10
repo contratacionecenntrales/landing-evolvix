@@ -509,7 +509,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
   const desk = launchDesk({
     candidate: c, sector: sectorOf(cand.category), pipelineSectors: [...sectorCount].map(([sector, products]) => ({ sector, products })),
     units, ue, currency, region: profile.region,
-    days: { po, shipped, arrival, onSale, negotiation: t.samplesDays + t.sampleReviewDays },
+    days: { po, shipped, arrival, onSale, negotiation: t.samplesDays + t.sampleReviewDays, inspection: shipped - t.inspectionDays },
     scenarios: scenarios.map((x) => ({ key: x.key, label: x.label, profitEur: x.eur.profit })),
     moq: c.sourcing.moq, budgetEur: input.budget.productEur,
     trademark: tm ? { office: tm.office, feeEur: r2(convert(tm.amount, tm.currency as Currency, "EUR", c.fx)) } : null,

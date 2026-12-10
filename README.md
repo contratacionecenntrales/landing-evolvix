@@ -447,18 +447,24 @@ mercado (cada 24 h); el Top 5, el Arquitecto de marcas, el auditor y el vigía d
 siguiente candidato. La sala muestra a todo el equipo (29 nodos más los especialistas por sector) con lo que hace cada uno y el botón «Poner al
 equipo a trabajar ahora».
 
-**Mesa de lanzamiento: un departamento por cada trámite.** Cuatro departamentos trabajan en el plan del Director y dejan sus pasos con fecha en el
+**Mesa de lanzamiento: un departamento por cada trámite.** Seis departamentos trabajan en el plan del Director y dejan sus pasos con fecha en el
 plan de acción («Lo prepara: …»):
 
 | Departamento | Agentes | Qué hace |
 |---|---|---|
 | Importación y Aduanas | Aranceles · Aduanas y Trámites · Compras | arancel por unidad y por lote, estrés +10/+25/+50 pp y colchón arancelario; importador de registro, agente de aduanas y fianza, ISF (marítimo), documentos y etiquetas FBA; negociación del MOQ con borrador al proveedor |
+| Logística | Flete | volumen (m³) y peso del lote, peso facturable (W/M en marítimo, ÷6000 en aéreo), flete + seguro en €, aviso de contenedor completo (FCL) desde 15 m³, mercancía peligrosa o frágil, reserva con el transitario 10 días antes de zarpar |
+| Calidad | Calidad | muestra AQL II 2,5/4,0 según el lote (p. ej. 1000 uds → 80, graves ≤ 5, leves ≤ 7), defectos de las reseñas 1-3★ que la muestra debe corregir (≥ 15 % de las negativas), criterios al inspector 3 días antes de la inspección |
 | Marca y Legal | Marca | búsqueda del nombre, clase de Niza, solicitud en la USPTO con abogado de EE. UU. (obligatorio para solicitantes extranjeros), Brand Registry |
 | Impuestos | Fiscal | sales tax (lo recauda Amazon), W-8BEN-E, convenio España–EE. UU., beneficio después del Impuesto sobre Sociedades de referencia |
 | Sectores | un especialista por sector del pipeline | controles del sector y requisitos de compliance de EE. UU. (p. ej. FDA de contacto con alimentos) con su fecha |
 
 Un bloqueo de la mesa (conflicto de marca, certificado inviable, colchón arancelario < 5 pp) veta el producto como el equipo. La mesa calcula y
 fecha; lo que exige licencia lo confirma una persona con licencia (agente de aduanas, abogado de marcas, asesor fiscal).
+
+**Jarvis responde sobre el proyecto.** En el Command Center: «¿cómo va el proyecto?», «¿cuánto vamos a ganar con los 6.000 €?», «¿qué me toca?».
+Jarvis lee el último plan del Director (herramienta `project_plan`): inversión, beneficio por escenario antes y después de impuestos, condiciones,
+lo que vigila la mesa y los próximos pagos o trámites del CEO con fecha. No delega en agentes ni propone decisiones.
 
 ## Puesta en marcha en un servidor (Fase 12)
 

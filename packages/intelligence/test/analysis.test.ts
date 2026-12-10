@@ -131,10 +131,10 @@ describe("organigrama", () => {
       if (n.level === 3) { expect(n.reportsTo).toBeNull(); continue; }
       const boss = ORG.find((b) => b.key === n.reportsTo)!;
       // the only exception: the Heads of the launch desk (level 2) work for the Project Director (level 2), who reports to Jarvis
-      if (boss.key === "PROJECT_DIRECTOR") expect(["IMPORT", "LEGAL", "TAX", "SECTORS"]).toContain(n.department);
+      if (boss.key === "PROJECT_DIRECTOR") expect(["IMPORT", "LEGAL", "TAX", "SECTORS", "LOGISTICS", "QUALITY"]).toContain(n.department);
       else expect(boss.level).toBe(n.level + 1);
     }
-    expect(ORG.filter((n) => n.reportsTo === "PROJECT_DIRECTOR").map((n) => n.key)).toEqual(["HEAD_IMPORT", "HEAD_LEGAL", "HEAD_TAX", "HEAD_SECTORS"]);
+    expect(ORG.filter((n) => n.reportsTo === "PROJECT_DIRECTOR").map((n) => n.key)).toEqual(["HEAD_IMPORT", "HEAD_LEGAL", "HEAD_TAX", "HEAD_SECTORS", "HEAD_LOGISTICS", "HEAD_QUALITY"]);
     expect(ORG.filter((n) => n.reportsTo === "HEAD_MARKET_INTEL").map((n) => n.key)).toEqual(["SCOUT_TIKTOK", "SCOUT_META", "SCOUT_FACTORY", "SCOUT_ARBITRAGE", "HUNTER"]);
   });
 });

@@ -283,7 +283,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
   });
 
   it("F6: misión del enjambre sobre Postgres (organigrama, tareas, eventos en serie, informes, brief, Hunter con Helium 10)", async () => {
-    expect(await repos.swarm.syncHierarchy()).toBe(29);
+    expect(await repos.swarm.syncHierarchy()).toBe(33);
     const head = await db!.agentHierarchy.findUniqueOrThrow({ where: { key: "HEAD_MARKET_INTEL" }, include: { subordinates: true } });
     expect(head).toMatchObject({ level: 2, reportsTo: "JARVIS" });
     expect(head.subordinates.map((s) => s.key).sort()).toEqual(["HUNTER", "SCOUT_ARBITRAGE", "SCOUT_FACTORY", "SCOUT_META", "SCOUT_TIKTOK"]);
@@ -1059,9 +1059,9 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect((await rt.latest())!.id).toBe(again.id);
       await expect(rt.run("test", { productEur: 0 })).rejects.toThrow(/presupuesto/);
 
-      // the whole team works for the project: 29 nodes of the org chart + the sector specialists, each with what it does for the chosen product
+      // the whole team works for the project: 33 nodes of the org chart + the sector specialists, each with what it does for the chosen product
       const team = await rt.team();
-      expect(team.members.length).toBeGreaterThanOrEqual(29);
+      expect(team.members.length).toBeGreaterThanOrEqual(33);
       expect(team.members.find((m) => m.key === "PROJECT_DIRECTOR")).toBeTruthy();
       const orders = await rt.orders();
       if (again.plan.chosen) {
@@ -1070,6 +1070,15 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
         expect(orders.review !== null || orders.notes.some((n) => /revisó/.test(n))).toBe(true);
         expect(again.plan.chosen.team).not.toBeNull();
       } else expect(orders).toMatchObject({ review: null, mission: null });
+
+      // Jarvis reads the same plan (project_plan): latest row, compact, with the after-tax figure per scenario
+      const snap = (await createRepos(db!).jarvisData.projectPlan())!;
+      expect(snap).toMatchObject({ planId: again.id, planDate: "2031-03-03", status: again.plan.status, budgetEur: 4000 });
+      if (again.plan.chosen) {
+        expect(snap.chosen!.units).toBe(again.plan.chosen.lot.units);
+        expect(snap.chosen!.scenarios.find((x) => x.key === "BASE")!.afterTaxEur).toBe(again.plan.chosen.desk.tax.afterTax.find((x) => x.key === "BASE")!.afterTaxEur);
+        expect(snap.chosen!.actions.length).toBe(again.plan.chosen.actions.length);
+      } else expect(snap.chosen).toBeNull();
     } finally {
       await db!.directorPlan.deleteMany({ where: { id: { in: ids } } });
     }

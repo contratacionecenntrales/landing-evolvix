@@ -4,13 +4,15 @@
  * The CEO (2026-12-10): «agentes en cada uno de los puntos: aranceles, agentes de aduanas y trámites de importación, la marca,
  * impuestos, y agentes especiales en cada sector, con departamentos en cada área, para garantizar el éxito del proyecto».
  *
- * Four departments, each a Head with its agents, all working on the Director's plan:
+ * Six departments, each a Head with its agents, all working on the Director's plan:
  * - Importación y Aduanas: Agente de Aranceles (tariff cushion and stress on the real lot), Agente de Aduanas y Trámites
  *   (importer of record, broker, bond, ISF, documents, FBA shipment — with dates from the plan), Agente de Compras (MOQ and terms).
  * - Marca y Legal: Agente de Marca (office of the country where it sells, Nice class, filing basis, Brand Registry).
  * - Fiscal: Agente de Impuestos (sales tax, tax forms, where the profit is taxed; profit after tax per scenario at a reference rate).
  * - Sectores: the Head creates one specialist per sector present in the pipeline (a playbook per sector; an unknown sector gets a
  *   general specialist that says so).
+ * - Logística: Agente de Logística (volume and weight of the lot, LCL or FCL, booking the freight, dangerous goods, FBA inbound).
+ * - Calidad: Agente de Calidad (sample checklist from the competitors' 1-3★ defects, pre-shipment inspection with ANSI/ASQ Z1.4).
  *
  * Deterministic rules over the plan and the evaluation: they compute, check and prepare; they never pay, file or sign. Tariff rates,
  * tax rates and fees are policy references and every agent says what a licensed person (customs broker, trademark attorney, tax
@@ -44,6 +46,34 @@ export const LAUNCH_DESK_POLICY = {
     /** Spanish corporate income tax, general rate (reference: the advisor confirms the rate that applies to the company). */
     incomeTaxRate: 0.25,
     incomeTaxLabel: "Impuesto sobre Sociedades (España), tipo general de referencia",
+  },
+  logistics: {
+    /** Above this volume a full 20' container (FCL) usually beats groupage (LCL): ask the forwarder for both. */
+    fclQuoteFromCbm: 15,
+    /** Usable volume of a 20' container (reference). */
+    container20Cbm: 28,
+    /** Book the freight with the forwarder this many days before the goods are ready. */
+    bookFreightDaysBeforeShipping: 10,
+  },
+  quality: {
+    /** ANSI/ASQ Z1.4, general inspection level II, single sampling, normal inspection: lot size up to → sample size and
+     *  acceptance numbers at AQL 2.5 (major) and 4.0 (minor). Critical defects: 0 accepted. Reference table; the inspector confirms. */
+    aql: [
+      { maxLot: 50, sample: 8, major: 0, minor: 1 },
+      { maxLot: 90, sample: 13, major: 1, minor: 1 },
+      { maxLot: 150, sample: 20, major: 1, minor: 2 },
+      { maxLot: 280, sample: 32, major: 2, minor: 3 },
+      { maxLot: 500, sample: 50, major: 3, minor: 5 },
+      { maxLot: 1200, sample: 80, major: 5, minor: 7 },
+      { maxLot: 3200, sample: 125, major: 7, minor: 10 },
+      { maxLot: 10000, sample: 200, major: 10, minor: 14 },
+      { maxLot: 35000, sample: 315, major: 14, minor: 21 },
+      { maxLot: 150000, sample: 500, major: 21, minor: 21 },
+    ],
+    /** A defect cluster this common among the competitors' 1-3★ reviews is a must-fix on the samples. */
+    mustFixShare: 0.15,
+    /** The inspection criteria go to the inspector this many days before the inspection. */
+    criteriaDaysBeforeInspection: 3,
   },
   /** One playbook per sector (keys = the sector names of the Top 5 policy). Checks, not legal advice. */
   sectors: {
@@ -91,7 +121,7 @@ export interface DeskAgent {
 }
 
 export interface DeskDepartment {
-  key: "IMPORT" | "LEGAL" | "TAX" | "SECTORS";
+  key: "IMPORT" | "LOGISTICS" | "QUALITY" | "LEGAL" | "TAX" | "SECTORS";
   name: string;
   headKey: string;
   headName: string;
@@ -117,6 +147,8 @@ export interface DeskReport {
     stress: Array<{ extraPoints: number; landedPerUnit: number; netMargin: number; lotProfitDeltaEur: number; baseProfitEur: number; conservativeProfitEur: number }>;
   };
   tax: { rate: number; label: string; afterTax: Array<{ key: string; label: string; profitEur: number; taxEur: number; afterTaxEur: number }> };
+  logistics: { cbm: number; weightKg: number; chargeable: string; freightEur: number; mode: string; suggestFcl: boolean };
+  quality: { lot: number; sample: number; acceptMajor: number; acceptMinor: number; mustFix: Array<{ theme: string; share: number; solvable: boolean; fixCostPerUnit: number }> };
   /** Sector specialists created by the Head of Sectors (one per sector in the pipeline). */
   specialists: Array<{ key: string; sector: string; products: number; hasPlaybook: boolean; isChosen: boolean }>;
 }
@@ -131,7 +163,7 @@ export interface DeskInput {
   ue: UnitEconomics;
   currency: Currency;
   /** Day offsets of the plan. */
-  days: { po: number; shipped: number; arrival: number; onSale: number; negotiation: number };
+  days: { po: number; shipped: number; arrival: number; onSale: number; negotiation: number; inspection?: number };
   scenarios: Array<{ key: string; label: string; profitEur: number }>;
   moq: number;
   /** Product budget in EUR (to tell how much an MOQ lot would need). */
@@ -146,6 +178,7 @@ const pp = (x: number) => `${Math.round(x * 100)} pp`;
 const eur = (x: number) => `${Math.round(x).toLocaleString("es-ES")} €`;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const r4 = (x: number) => Math.round(x * 10000) / 10000;
+const n2 = (x: number) => r2(x).toLocaleString("es-ES");
 const worst = (xs: DeskStatus[]): DeskStatus => (xs.includes("BLOQUEA") ? "BLOQUEA" : xs.includes("ATENCION") ? "ATENCION" : "OK");
 const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").toUpperCase().replace(/^_|_$/g, "");
 
@@ -233,6 +266,60 @@ export function launchDesk(d: DeskInput, policy: LaunchDeskPolicy = LAUNCH_DESK_
   const purchasingAgent: DeskAgent = { key: "PURCHASING_AGENT", name: "Agente de Compras (proveedor y pedido mínimo)", status: moqOk ? "OK" : "ATENCION",
     summary: moqOk ? "El lote cumple el pedido mínimo del proveedor." : `Negociar el pedido mínimo: ${d.units} frente a ${d.moq}.`, findings: purchasingFindings, confirmWith: null };
 
+  // ── Logística · Agente de Logística (transitario y envío a FBA) ──
+  const dim = c.product.dimensions;
+  const unitCbm = (dim.lengthCm * dim.widthCm * dim.heightCm) / 1e6;
+  const cbm = unitCbm * d.units;
+  const weightKg = dim.weightKg * d.units;
+  const mode = c.sourcing.incoterm === "DDP" ? "DDP" : c.sourcing.freight?.mode ?? "SIN_FLETE";
+  const sea = mode === "SEA_LCL" || mode === "SEA_FCL";
+  const chargeable = sea ? `${n2(Math.max(cbm, weightKg / 1000))} m³ facturables (regla peso/volumen 1 m³ = 1000 kg)` : mode === "AIR" || mode === "EXPRESS" ? `${n2(Math.max(weightKg, (cbm * 1e6) / 6000))} kg facturables (peso volumétrico ÷ 6000)` : "incluido en el precio DDP";
+  const freightEur = toEur((l.freight + l.insurance) * d.units);
+  const suggestFcl = mode === "SEA_LCL" && cbm >= policy.logistics.fclQuoteFromCbm;
+  const dangerous = c.product.attributes.lithiumBattery || c.product.attributes.aerosol || c.product.attributes.containsChemicals;
+  let logisticsStatus: DeskStatus = "OK";
+  const logisticsFindings = [
+    `Lote: ${d.units} uds × ${n2(unitCbm * 1000)} litros = ${n2(cbm)} m³ y ${n2(weightKg)} kg; ${chargeable}.`,
+    mode === "DDP" ? "Incoterm DDP: el proveedor entrega en destino con aranceles pagados; confirma por escrito quién figura como importador." :
+      `Flete ${mode === "SEA_LCL" ? "marítimo en grupaje (LCL)" : mode === "SEA_FCL" ? "marítimo en contenedor completo (FCL)" : mode === "AIR" ? "aéreo" : mode === "EXPRESS" ? "exprés" : "sin cotizar"}: ${eur(freightEur)} el lote con seguro (${n2(c.sourcing.freight?.transitDays ?? 0)} días puerto a almacén).`,
+    suggestFcl ? `Con ${n2(cbm)} m³ pide también precio de un contenedor de 20' (≈ ${policy.logistics.container20Cbm} m³): a partir de ~${policy.logistics.fclQuoteFromCbm} m³ suele salir más barato que el grupaje.` :
+      `Ocupa el ${Math.round((cbm / policy.logistics.container20Cbm) * 100)} % de un contenedor de 20': el grupaje es lo razonable.`,
+    "Envío a FBA: plan de envío en Seller Central antes de la salida; Amazon asigna los almacenes (la tarifa de distribución del envío puede variar según la opción elegida).",
+  ];
+  if (dangerous) { logisticsStatus = "ATENCION"; logisticsFindings.push("Mercancía peligrosa (litio, aerosol o químicos): el transitario debe aceptarla (hoja de seguridad, UN38.3 si hay litio) y Amazon la revisa como hazmat antes de recibirla."); }
+  if (c.product.attributes.fragile) { logisticsStatus = "ATENCION"; logisticsFindings.push("Frágil: cajas máster con separadores y prueba de caída antes de enviar (Amazon cobra o rechaza las unidades dañadas)."); }
+  if (mode === "SIN_FLETE") { logisticsStatus = "ATENCION"; logisticsFindings.push("La evaluación no trae cotización de flete: pídela al transitario antes del pedido."); }
+  if (mode !== "DDP") steps.push({ day: Math.max(d.days.po + 1, d.days.shipped - policy.logistics.bookFreightDaysBeforeShipping), step: `Reservar el flete con el transitario (${n2(cbm)} m³${suggestFcl ? ", pedir también FCL" : ""})`, owner: "CEO", kind: "TRAMITE", costEur: null, agent: "FREIGHT_AGENT",
+    detail: `Reserva de ${mode === "SEA_LCL" ? "grupaje" : mode === "SEA_FCL" ? "contenedor" : "espacio aéreo"} desde ${c.sourcing.originCountry} hasta el almacén de Amazon que asigne el plan de envío; el pago va en el saldo del día de salida.` });
+  const freightAgent: DeskAgent = { key: "FREIGHT_AGENT", name: "Agente de Logística (transitario y envío a FBA)", status: logisticsStatus,
+    summary: `${n2(cbm)} m³ y ${n2(weightKg)} kg; ${mode === "DDP" ? "DDP" : `${eur(freightEur)} de flete`}${suggestFcl ? "; pedir precio de contenedor" : ""}${dangerous ? "; mercancía peligrosa" : ""}.`,
+    findings: logisticsFindings, confirmWith: mode === "DDP" ? null : "El transitario (freight forwarder) confirma el precio, la salida y si acepta la mercancía." };
+
+  // ── Calidad · Agente de Calidad (muestras e inspección) ──
+  const aqlRow = policy.quality.aql.find((r) => d.units <= r.maxLot) ?? policy.quality.aql[policy.quality.aql.length - 1]!;
+  const sample = Math.min(aqlRow.sample, d.units);
+  const clusters = [...(c.reviews?.defectClusters ?? [])].sort((a, b) => b.shareOfNegativeReviews - a.shareOfNegativeReviews || a.theme.localeCompare(b.theme));
+  const mustFix = clusters.filter((x) => x.shareOfNegativeReviews >= policy.quality.mustFixShare);
+  let qualityStatus: DeskStatus = "OK";
+  const qualityFindings: string[] = [];
+  if (!clusters.length) { qualityStatus = "ATENCION"; qualityFindings.push("Sin reseñas 1-3★ minadas: la lista de las muestras no sabe qué fallos tiene la competencia (el piloto automático las mina si hay Xray con ASIN)."); }
+  for (const x of mustFix) {
+    qualityFindings.push(x.solvable
+      ? `Exigir en la muestra: corregir «${x.theme}» (${pct(x.shareOfNegativeReviews)} de las quejas de la competencia; +${n2(x.fixCostPerUnit)} ${c.sourcing.currency}/ud).`
+      : `«${x.theme}» (${pct(x.shareOfNegativeReviews)} de las quejas) no tiene arreglo de fábrica: no lo prometas en el listing y diferénciate en otra cosa.`);
+    if (!x.solvable && qualityStatus === "OK") qualityStatus = "ATENCION";
+  }
+  if (clusters.length && !mustFix.length) qualityFindings.push(`Ningún defecto de la competencia pasa del ${pct(policy.quality.mustFixShare)} de las quejas: revisa los ${clusters.length} temas en la muestra.`);
+  qualityFindings.push(`Inspección del lote (${d.units} uds, ANSI/ASQ Z1.4 nivel II): ${sample} unidades al azar; críticos 0, graves ≤ ${aqlRow.major} (AQL 2,5), leves ≤ ${aqlRow.minor} (AQL 4,0). Si se supera, el lote no sale hasta que el proveedor lo repase.`,
+    `En la inspección: medidas y peso (${n2(dim.lengthCm)}×${n2(dim.widthCm)}×${n2(dim.heightCm)} cm, ${n2(dim.weightKg)} kg; un cambio puede subir la tarifa FBA), etiquetas FNSKU, embalaje${c.product.attributes.fragile ? ", prueba de caída" : ""} y los arreglos exigidos en la muestra.`);
+  steps.push({ day: 0, step: "Enviar a las fábricas la lista de lo que debe corregir la muestra", owner: "SISTEMA", kind: "AUTO", costEur: null, agent: "QUALITY_AGENT",
+    detail: mustFix.length ? `Con la petición de muestras: ${mustFix.filter((x) => x.solvable).map((x) => x.theme).join(" · ") || "sin arreglos posibles"}.` : "Con la petición de muestras: medidas, materiales y embalaje." });
+  if (d.days.inspection !== undefined) steps.push({ day: Math.max(d.days.po + 1, d.days.inspection - policy.quality.criteriaDaysBeforeInspection), step: `Criterios de inspección al inspector (muestra de ${sample})`, owner: "SISTEMA", kind: "AUTO", costEur: null, agent: "QUALITY_AGENT",
+    detail: `AQL 2,5 / 4,0, críticos 0; lista de defectos de la muestra aprobada. El inspector externo los aplica en la fábrica.` });
+  const qualityAgent: DeskAgent = { key: "QUALITY_AGENT", name: "Agente de Calidad (muestras e inspección)", status: qualityStatus,
+    summary: `${mustFix.length ? `${mustFix.length} defecto(s) frecuente(s) de la competencia para la muestra` : clusters.length ? "Sin defectos dominantes en la competencia" : "Sin reseñas minadas"}; inspección de ${sample} uds (graves ≤ ${aqlRow.major}).`,
+    findings: qualityFindings, confirmWith: "Una empresa de inspección externa aplica los criterios en la fábrica antes de pagar el saldo." };
+
   // ── Marca y Legal · Agente de Marca ──
   const playbook = policy.sectors[d.sector];
   const niceClass = playbook?.niceClasses[0] ?? null;
@@ -314,6 +401,8 @@ export function launchDesk(d: DeskInput, policy: LaunchDeskPolicy = LAUNCH_DESK_
 
   const departments: DeskDepartment[] = [
     { key: "IMPORT", name: "Importación y Aduanas", headKey: "HEAD_IMPORT", headName: "Head of Import & Customs", status: "OK", agents: [tariffAgent, customsAgent, purchasingAgent] },
+    { key: "LOGISTICS", name: "Logística", headKey: "HEAD_LOGISTICS", headName: "Head of Logistics", status: "OK", agents: [freightAgent] },
+    { key: "QUALITY", name: "Calidad", headKey: "HEAD_QUALITY", headName: "Head of Quality", status: "OK", agents: [qualityAgent] },
     { key: "LEGAL", name: "Marca y Legal", headKey: "HEAD_LEGAL", headName: "Head of Brand & Legal", status: "OK", agents: [trademarkAgent] },
     { key: "TAX", name: "Fiscal", headKey: "HEAD_TAX", headName: "Head of Tax", status: "OK", agents: [taxAgent] },
     { key: "SECTORS", name: "Sectores", headKey: "HEAD_SECTORS", headName: "Head of Sector Specialists", status: "OK", agents: sectorAgents },
@@ -322,11 +411,13 @@ export function launchDesk(d: DeskInput, policy: LaunchDeskPolicy = LAUNCH_DESK_
   const attention = departments.flatMap((x) => x.agents).filter((a) => a.status === "ATENCION").length;
   const agentsCount = departments.reduce((s, x) => s + x.agents.length, 0);
   const headline = status === "BLOQUEA" ? `Mesa de lanzamiento: ${blockers.length} bloqueo(s) — ${blockers[0]}`
-    : `Mesa de lanzamiento: 4 departamentos y ${agentsCount} agentes trabajan en el plan; ${attention ? `${attention} punto(s) a vigilar` : "todo en orden"} y ${steps.length} trámites con fecha.`;
+    : `Mesa de lanzamiento: ${departments.length} departamentos y ${agentsCount} agentes trabajan en el plan; ${attention ? `${attention} punto(s) a vigilar` : "todo en orden"} y ${steps.length} trámites con fecha.`;
   return {
     policyVersion: policy.version, status, headline, departments, steps: steps.sort((a, b) => a.day - b.day), blockers,
     tariff: { customsValuePerUnit: r2(l.customsValue), dutyRate: market.dutyRate, additionalTariffRate: market.additionalTariffRate, dutiesPerUnit: r2(dutiesPerUnit), cushionPoints: cushion === null ? null : r4(cushion), stress },
     tax: { rate, label: policy.tax.incomeTaxLabel, afterTax },
+    logistics: { cbm: r2(cbm), weightKg: r2(weightKg), chargeable, freightEur: r2(freightEur), mode, suggestFcl },
+    quality: { lot: d.units, sample, acceptMajor: aqlRow.major, acceptMinor: aqlRow.minor, mustFix: mustFix.map((x) => ({ theme: x.theme, share: x.shareOfNegativeReviews, solvable: x.solvable, fixCostPerUnit: x.fixCostPerUnit })) },
     specialists,
   };
 }
