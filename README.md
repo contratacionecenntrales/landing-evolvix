@@ -419,6 +419,26 @@ pnpm ops:winners          # Top 5 y marcas de hoy ahora (--json para el detalle)
 
 Sala **Top 5 y marcas** (`/ganadores`): elegidos con su evidencia y riesgos, por qué no entran los demás, marcas, últimos 7 días y «Recalcular ahora».
 
+## Director de Proyecto (primera inversión)
+
+Su misión es el éxito de la primera inversión: **6.000 € en producto desde China y el PPC aparte**. Cada día, después del Top 5, y cuando el
+propietario cambia el presupuesto:
+
+1. elige el producto validado que mejor aguanta el caso malo (supera el Top 5, cumple el MOQ, mejor ROI conservador);
+2. calcula el lote que cabe (muestras, inspección, mercancía, flete, aduana e IVA, con una reserva del 5 %);
+3. fija el calendario (muestras → pedido → fabricación → tránsito → recepción → lanzamiento) y el PPC necesario (puja tope, presupuesto diario,
+   reparto Auto/Broad/Exact);
+4. simula la caja día a día en tres escenarios (beneficio tras PPC, ROI, fecha de recuperación, caja máxima, reposición);
+5. deja un plan de acción con fechas y costes: lo marcado «CEO» (pagar, registrar, publicar) solo lo hace una persona.
+
+```bash
+pnpm ops:director                         # con el último presupuesto (por defecto 6.000 €)
+pnpm ops:director --budget=6000 --ppc=2500 --sin-extras --json
+```
+
+Sala **Director de Proyecto** (`/director`). Costes de muestras, inspección y fotos son referencias hasta tener cotizaciones reales; nadie
+garantiza las ventas: el plan dice qué KPI vigilar y qué hacer si no se cumplen.
+
 ## Puesta en marcha en un servidor (Fase 12)
 
 Necesitas un servidor Linux con Docker (2 vCPU y 4 GB bastan para empezar) y, para HTTPS, un dominio apuntando a él.

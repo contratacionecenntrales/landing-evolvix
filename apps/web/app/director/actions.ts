@@ -1,0 +1,39 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { guard } from "@/lib/guard";
+import { getDirector } from "@/lib/director";
+
+export interface DirectorFormState { error: string | null }
+
+const num = (v: FormDataEntryValue | null) => {
+  let s = String(v ?? "").trim().replace(/\s|€/g, "");
+  // "6.000" or "6.000,50" (Spanish thousands) · "6000,5" · "6000.5"
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, "");
+  s = s.replace(",", ".");
+  return s === "" ? null : Number(s);
+};
+
+/** Re-plan the first investment with the budget the owner sets (the money is the owner's decision). */
+export async function planDirectorAction(_prev: DirectorFormState, form: FormData): Promise<DirectorFormState> {
+  const productEur = num(form.get("productEur"));
+  const ppcCapEur = num(form.get("ppcCapEur"));
+  const includeLaunchExtras = form.get("includeLaunchExtras") === "on";
+  const user = await guard("planDirectorAction", "OWNER", [productEur, ppcCapEur, includeLaunchExtras]);
+  if (productEur === null || !Number.isFinite(productEur) || productEur <= 0) return { error: "Indica el presupuesto de producto en euros (por ejemplo 6000)." };
+  if (ppcCapEur !== null && (!Number.isFinite(ppcCapEur) || ppcCapEur < 0)) return { error: "El tope de PPC debe ser un número en euros o quedar vacío." };
+  try {
+    await getDirector().run("web", { productEur, ppcCapEur, includeLaunchExtras }, user.name);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+  revalidatePath("/director");
+  return { error: null };
+}
+
+/** Recompute the plan with the current budget (the autopilot does it every day after the Top 5). */
+export async function replanDirectorAction(): Promise<void> {
+  const user = await guard("replanDirectorAction", "OPERATOR", []);
+  await getDirector().run("web", undefined, user.name);
+  revalidatePath("/director");
+}

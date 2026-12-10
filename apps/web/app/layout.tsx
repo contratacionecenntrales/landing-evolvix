@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap, RefreshCw, Settings2, Trophy, Users, ScrollText } from "lucide-react";
+import { Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap, RefreshCw, Settings2, Trophy, Users, ScrollText, Compass } from "lucide-react";
 import { alertCounts } from "@/lib/ops";
 import { learningNotice } from "@/lib/learning";
 import { improvementNotice } from "@/lib/improvement";
@@ -24,6 +24,7 @@ const NAV = [
   { href: "/laboratorio", label: "Laboratorio H10 & Matriz", Icon: FlaskConical },
   { href: "/analisis-masivo", label: "Análisis masivo", Icon: Layers },
   { href: "/ganadores", label: "Top 5 y marcas", Icon: Trophy },
+  { href: "/director", label: "Director de Proyecto", Icon: Compass },
   { href: "/", label: "Panel", Icon: LayoutDashboard },
   { href: "/productos", label: "Productos y mercados", Icon: Package },
   { href: "/nichos", label: "Nichos e importaciones", Icon: FolderSearch },

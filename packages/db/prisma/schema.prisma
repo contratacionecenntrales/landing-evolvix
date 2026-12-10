@@ -1281,3 +1281,24 @@ model AuditEvent {
   @@index([at])
   @@index([actorId, at])
 }
+
+/// Director de Proyecto · plan of the first investment (product budget + PPC apart): chosen product, lot, dates, scenarios,
+/// action plan. History kept; the latest one is the plan in force. The budget of the last plan is reused by the autopilot.
+model DirectorPlan {
+  id                      String   @id @default(cuid())
+  planDate                String
+  trigger                 String
+  mode                    String
+  policyVersion           String
+  gatekeeperPolicyVersion String
+  status                  String
+  productEur              Float
+  ppcCapEur               Float?
+  includeLaunchExtras     Boolean  @default(true)
+  productId               String?
+  plan                    Json
+  createdBy               String?
+  createdAt               DateTime @default(now())
+
+  @@index([createdAt])
+}

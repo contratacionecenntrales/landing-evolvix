@@ -78,7 +78,7 @@ function OpportunityCard({ card }: { card: Extract<KanbanCard, { kind: "opportun
       {card.proposal ? <p><span className="font-medium">JARVIS propone {PROPOSED[card.proposal.action]}:</span> <span className="text-ink-2">{card.proposal.reason}</span></p> : null}
       {decided ? (
         <p className="text-good-text">
-          Tu decisión: {DECIDED[decided.action]} · {new Date(decided.decidedAt).toLocaleDateString("es-ES")}
+          Tu decisión: {DECIDED[decided.action]} · {new Date(decided.decidedAt).toLocaleDateString("es-ES", { timeZone: "Europe/Madrid" })}
           {decided.projectId ? <> · <Link className="underline" href={`/nichos/${decided.projectId}?prefill=${encodeURIComponent(`${card.missionId}:${card.opportunityKey}`)}#evaluar`}>validación de 12 puntos</Link></> : null}
         </p>
       ) : null}

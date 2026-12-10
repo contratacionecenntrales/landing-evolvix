@@ -46,6 +46,7 @@ export { createLearningRuntime, activeGatekeeperPolicy, LaunchNotRecordedError, 
 export { createImprovementRuntime, type ImprovementRuntime, type ImprovementAuditResult } from "./improvement-runtime.js";
 export { createAutopilotRuntime, CODE_AGENT_CRON, type AutopilotRuntime, type AutopilotCycleResult, type ActionResult } from "./autopilot-runtime.js";
 export * from "./winners-runtime.js";
+export * from "./director-runtime.js";
 export { createHeartbeatRuntime, type HeartbeatRuntime } from "./heartbeat-runtime.js";
 export { createSpendRuntime, startOfLocalDay, type SpendRuntime } from "./spend-runtime.js";
 export { createReviewMiningRuntime, competitorAsins, reviewCountry, type ReviewMiningResult, type ReviewMiningRuntime } from "./reviews-runtime.js";

@@ -36,6 +36,7 @@
     "ops:preflight": "pnpm --filter @evolvix/worker preflight",
     "ops:improve": "pnpm --filter @evolvix/worker improve",
     "ops:winners": "pnpm --filter @evolvix/worker winners",
+    "ops:director": "pnpm --filter @evolvix/worker director",
     "ops:heartbeat": "pnpm --filter @evolvix/worker heartbeat",
     "ops:spend": "pnpm --filter @evolvix/worker spend",
     "ops:reviews": "pnpm --filter @evolvix/worker reviews",

@@ -4,7 +4,7 @@ import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { AgentRuntime, SandboxProvider, sandboxContext, SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { HashingEmbedder, JarvisCore, JarvisMemory, SandboxJarvisLlm, type JarvisEvent } from "@evolvix/jarvis";
 import { PrismaClient } from "@prisma/client";
-import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createDemandRuntime, createRepos, createReviewMiningRuntime, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createCompetitorWatchRuntime, createAccessRuntime, summarizeArgs, verifyPassword, startOfLocalDay } from "../src/index.js";
+import { activeGatekeeperPolicy, createAgentRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createDemandRuntime, createRepos, createReviewMiningRuntime, createOpsRuntime, createAutopilotRuntime, createPortfolioRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createCompetitorWatchRuntime, createAccessRuntime, createDirectorRuntime, summarizeArgs, verifyPassword, startOfLocalDay } from "../src/index.js";
 import { AUTOPILOT_POLICY, DELEGATION_POLICY, OPS_POLICY, WINNERS_POLICY, type TopPicksReport } from "@evolvix/ops";
 import { agentQueue, startAgentWorker } from "@evolvix/ops/bull";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
@@ -283,7 +283,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
   });
 
   it("F6: misión del enjambre sobre Postgres (organigrama, tareas, eventos en serie, informes, brief, Hunter con Helium 10)", async () => {
-    expect(await repos.swarm.syncHierarchy()).toBe(19);
+    expect(await repos.swarm.syncHierarchy()).toBe(20);
     const head = await db!.agentHierarchy.findUniqueOrThrow({ where: { key: "HEAD_MARKET_INTEL" }, include: { subordinates: true } });
     expect(head).toMatchObject({ level: 2, reportsTo: "JARVIS" });
     expect(head.subordinates.map((s) => s.key).sort()).toEqual(["HUNTER", "SCOUT_ARBITRAGE", "SCOUT_FACTORY", "SCOUT_META", "SCOUT_TIKTOK"]);
@@ -1023,6 +1023,38 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     } finally {
       await db!.auditEvent.deleteMany({ where: { at } });
       await db!.user.deleteMany({ where: { email } });
+    }
+  }, 60_000);
+
+  it("Director de Proyecto: plans the first investment over the pipeline, stores it and reuses the CEO's budget", async () => {
+    const at = new Date("2031-03-03T09:00:00Z");
+    const rt = createDirectorRuntime({ db: db!, env: { EVOLVIX_MODE: "SANDBOX" }, clock: () => at });
+    const ids: string[] = [];
+    try {
+      const first = await rt.run("test", { productEur: 4000, ppcCapEur: 1500, includeLaunchExtras: false }, "Prueba");
+      ids.push(first.id);
+      expect(first.plan.date).toBe("2031-03-03");
+      expect(first.plan.budget).toMatchObject({ productEur: 4000, ppcCapEur: 1500, includeLaunchExtras: false });
+      expect(["LISTO", "CONDICIONAL", "ESPERAR", "SIN_CANDIDATOS"]).toContain(first.plan.status);
+      expect(first.lines.length).toBeGreaterThan(0);
+      if (first.plan.chosen) {
+        // the lot never spends more than the product budget; launch extras were left out; PPC is apart
+        expect(first.plan.chosen.lot.spentEur).toBeLessThanOrEqual(4000 + 1e-6);
+        expect(first.plan.chosen.investment.launchExtrasEur).toBe(0);
+        expect(first.plan.chosen.actions.some((a) => a.owner === "CEO" && a.kind === "PAGO")).toBe(true);
+      }
+      const row = await db!.directorPlan.findUniqueOrThrow({ where: { id: first.id } });
+      expect(row).toMatchObject({ planDate: "2031-03-03", productEur: 4000, ppcCapEur: 1500, includeLaunchExtras: false, createdBy: "Prueba", mode: "SANDBOX" });
+      expect(await rt.currentBudget()).toEqual({ productEur: 4000, ppcCapEur: 1500, includeLaunchExtras: false });
+
+      // a run without a budget (autopilot) reuses the last one; the latest plan is the newest row
+      const again = await rt.run("autopilot:test");
+      ids.push(again.id);
+      expect(again.plan.budget.productEur).toBe(4000);
+      expect((await rt.latest())!.id).toBe(again.id);
+      await expect(rt.run("test", { productEur: 0 })).rejects.toThrow(/presupuesto/);
+    } finally {
+      await db!.directorPlan.deleteMany({ where: { id: { in: ids } } });
     }
   }, 60_000);
 });

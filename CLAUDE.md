@@ -29,6 +29,10 @@ oportunidades y resultados, deja el motivo y se puede deshacer. Solo queda para 
 entrega cada día como mucho 5 productos que superan todos los filtros con colchón (nunca se rellena; nadie puede garantizar el éxito, sí
 que cada elegido pasó cada filtro) y el **Arquitecto de marcas** agrupa los ganadores en marcas por sector y sub-nicho.
 
+**Director de Proyecto (2026-12-10):** su misión es el éxito de la **primera inversión** (6.000 € en producto desde China, el PPC aparte).
+Cada día, después del Top 5, elige el producto que mejor aguanta el caso malo, calcula el lote que cabe, costes, calendario, PPC, beneficio y
+caja en tres escenarios, y deja un plan de acción con fechas: lo que paga o publica una persona va marcado «CEO». Nunca paga ni compra.
+
 ## 2. Reglas de ejecución (obligatorias)
 
 1. **Desarrollo por fases estrictas.** Terminar una fase → compila (`pnpm typecheck`),
@@ -83,6 +87,7 @@ que cada elegido pasó cada filtro) y el **Arquitecto de marcas** agrupa los gan
 | Top 5 y marcas (F17 ✅) | `@evolvix/ops` `dailyTopPicks` + `brandArchitecture` + `winnersLines` (puros, política `evolvix-winners-2026.12`) · `@evolvix/db` `createWinnersRuntime` (pipeline → `evaluatePortfolio` → filtros → marcas) · `WinnersReport` (uno por día local) · acción `WINNERS` del piloto (primer ciclo desde las 06:00) · departamento `PLATFORM` en el organigrama · sala `/ganadores` · `pnpm ops:winners [--json]` |
 | Usuarios y auditoría (mejora 10 ✅) | `@evolvix/db` `createAccessRuntime` (usuarios con scrypt, roles OWNER/OPERATOR/VIEWER, `AuditEvent`, `summarizeArgs` sin secretos) · sesión v2 firmada con el usuario y su rol (`lib/session.ts`) · `lib/roles.ts` (`requestAllowed`, salas solo del propietario) · `lib/guard.ts` (cada server action: rol + evento de auditoría) · salas `/usuarios` y `/auditoria` · salida por `POST /salir` |
 | IA de OpenAI y Hostalia (2026-12-09 ✅) | `@evolvix/agents` `OpenAIProvider` (traduce el formato interno de bloques texto/`tool_use`/`tool_result` a Chat Completions y vuelta; streaming SSE con llamadas a funciones por fragmentos; reintentos 429/5xx con `Retry-After`; `reasoning_effort` solo con `EVOLVIX_LLM_REASONING=on`) + `llmVendor` + `probeOpenAI` (GET `/models/{id}`, sin prompt) · `@evolvix/jarvis` `OpenAIEmbedder` (`dimensions` = 1024) · conexiones `OPENAI` y `EMBEDDINGS` · `deploy/hostalia/ia.sh` (pide la clave sin mostrarla, la guarda en `.env.production` 600, reinicia y prueba) |
+| Director de Proyecto (2026-12-10 ✅) | `@evolvix/ops` `planProject` + `directorPlan` + `lotForBudget` + `directorLines` (puros, política `evolvix-director-2026.12`: reserva, muestras, inspección, plazos, ritmo de ventas por escenario, PPC de lanzamiento + TACoS, criterio de éxito) · `@evolvix/db` `createDirectorRuntime` (pipeline → `evaluatePortfolio` → filtros del Top 5 → plan) · `DirectorPlan` · acción `WINNERS` del piloto recalcula el plan · nodo `PROJECT_DIRECTOR` (nivel 2, reporta a Jarvis) · sala `/director` (presupuesto, lote, PPC, curva de caja, calendario, plan de acción) · `pnpm ops:director` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -109,6 +114,7 @@ evolvix/
 │       │   │                     #   F14: /mejora-continua (lista priorizada, aceptar/descartar, auditar ahora)
 │       │   │                     #   F15: /configuracion (piloto automático, temas, bandeja del CEO, tareas automáticas, 13 conexiones)
 │       │   │                     #   F17: /ganadores (Top 5 del día con evidencia y riesgos, marcas por sector, 7 días)
+│       │   │                     #   Director: /director (plan de la primera inversión: lote, PPC, caja por escenario, calendario, plan de acción)
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   Mejora 10: /usuarios · /auditoria (solo propietario) · /salir (POST, cierra la sesión)
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
@@ -177,6 +183,7 @@ evolvix/
 │   │   ├── src/autopilot.ts      #   F15: planAutopilotCycle, ceoInbox, autopilotReport, automationCatalog (puros)
 │   │   ├── src/delegation.ts     #   F16: planDelegatedDecisions (CEO delegado: reglas de producto, política, oportunidad, resultado)
 │   │   ├── src/winners.ts        #   F17: dailyTopPicks (Analista Top 5) + brandArchitecture (Arquitecto de marcas), puros
+│   │   ├── src/director.ts       #   Director de Proyecto: planProject/directorPlan (lote que cabe, costes, calendario, PPC, 3 escenarios, plan de acción), puros
 │   │   ├── src/heartbeat.ts      #   mejora 9: assessWorkerHealth (latido del worker), puro
 │   │   ├── src/inventory.ts      #   mejora 6: planInventory + inventoryAlerts (cobertura, punto de pedido, pedido sugerido y caja), puros
 │   │   ├── src/competitors.ts    #   mejora 5: competitorSeries + competitorAlerts (vigilancia de competidores entre exports de Xray), puros
@@ -246,7 +253,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -257,6 +264,7 @@ evolvix/
 │                                 #   F14: improvement-runtime.ts (facts, audit, overview, decide, notice)
 │                                 #   F15: autopilot-runtime.ts (facts, cycle, configure, overview, inbox, dailyReport, notice)
 │                                 #   F17: winners-runtime.ts (run, today, latest, history, brandThemes)
+│                                 #   Director: director-runtime.ts (run, latest, history, currentBudget)
 │                                 #   Mejora 10: access-runtime.ts (createUser, authenticate, current, update, list, record, trail)
 │                                 #   F10·E2: learning.ts (activeGatekeeperPolicy, record, importCsv, loadSandbox, calibrate, decide, revert)
 │                                 #   F11: learning.ts (track, untrack, salesPort, confirmReading, calibrateIfChanged, salesOverview, notice)
@@ -369,6 +377,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   con `decidedBy = "CEO delegado (piloto automático)"`, `OpportunityDecision`, `CalibrationRun`, `SalesReading` → `LaunchOutcome`)
 - **F17** `WinnersReport` (uno por fecha local Europe/Madrid: Top 5 con evidencia y riesgos, productos excluidos por filtro, propuestas de
   marca, versiones de política; recalcular el mismo día lo sustituye)
+- **Director** `DirectorPlan` (cada plan: fecha local, origen, modo, versiones de política, estado LISTO/CONDICIONAL/ESPERAR/SIN_CANDIDATOS,
+  presupuesto de producto, tope de PPC, extras de lanzamiento, producto elegido, plan completo, quién lo pidió; migración `director_plans`)
 - **Mejora 9** `WorkerHeartbeat` (una fila `worker`: arranque, último latido, modo, versión, `downNotifiedAt` del aviso de caída)
 - **Mejora 10** `User` (correo único, nombre, rol OWNER/OPERATOR/VIEWER, hash scrypt, activo, último acceso, creado por) · `AuditEvent` (instante,
   persona, rol, acción, resultado OK/DENIED/FAILED, sala, detalle sin secretos, IP; migración `users_audit`)
@@ -423,6 +433,7 @@ pnpm ops:demand           # mejora 4: BSR de SP-API con la curva del Xray del ni
 pnpm ops:spend            # mejora 8: uso LIVE de hoy de Claude y scrapers frente a los topes diarios (euros solo con precios)
 pnpm ops:heartbeat        # mejora 9: ¿late el worker? avisa por el webhook si cae o vuelve (cron del servidor cada 5 min); código 1 si está caído
 pnpm ops:winners [--json]  # F17: Top 5 de hoy (como mucho 5 que superan todos los filtros) y marcas por sector
+pnpm ops:director [--budget=6000] [--ppc=2500|none] [--sin-extras] [--json]   # Director de Proyecto: plan de la primera inversión (lote, costes, plazos, PPC aparte, beneficio, plan de acción)
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
 pnpm ops:connections [--probe] [OPENAI EMBEDDINGS …]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura (todas o las nombradas)
 pnpm --filter @evolvix/gatekeeper stress   # barrido de estrés del Gatekeeper (672 variantes, invariantes)
@@ -1000,13 +1011,38 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - 556 tests (… · 65 agents · 45 jarvis · …): traducción de la conversación, llamada y respuesta, reintentos y rechazos, streaming con llamadas
     por fragmentos, prueba sin prompt, embeddings y un turno LIVE de Jarvis completo sobre el formato de OpenAI.
 
-### Estado del sistema (2026-12-09)
+- **Director de Proyecto** (2026-12-10; el CEO: «un director que haga un plan de acción para invertir 6.000 € en producto inicial más PPC aparte,
+  en China, que calcule costes, tiempo y beneficio y cuya misión sea el éxito del proyecto»):
+  - **Motor puro** `directorPlan` (política `evolvix-director-2026.12`): candidatos = PASS, no duplicados, etapa activa; el preferido supera los
+    filtros del Top 5 de hoy, cumple el MOQ y tiene el mejor ROI **conservador** (el caso malo decide, no el bueno).
+  - **Lote** (`lotForBudget`, búsqueda binaria): del presupuesto salen una reserva del 5 %, muestras (150 €) e inspección (250 €); el resto paga el
+    mayor lote cuyo coste en caja (aterrizado con `computeUnitEconomics` al tamaño real del envío, fijos repartidos, + IVA de importación) cabe.
+  - **Calendario**: muestras 10 d + revisión 4 + negociación 3 → pedido (día 17) → fabricación y tránsito de la evaluación → recepción → venta.
+  - **PPC aparte**: CPC mediano de las keywords del nicho, puja tope al ACOS objetivo (80 % del de equilibrio) → coste por pedido; 30 días de
+    lanzamiento con presupuesto diario fijo (70 % de las ventas por PPC) y después un TACoS del 10 %; reparto Auto 20 / Broad 30 / Exact 50.
+  - **3 escenarios** (conservador 25 % del ritmo de un vendedor típico del top 10 con −5 % de precio o el sesgo real de precio si es peor, base 40 %,
+    optimista 60 %; rampa de 30 días al 50 %): caja día a día con depósito 30 %, saldo, aduana, IVA recuperado a 60 días, liquidaciones con el
+    desfase del canal y almacenaje extra si se vende lento → beneficio tras PPC, ROI, fecha de recuperación, caja máxima, fecha de reposición.
+  - **Éxito** = ROI tras PPC ≥ 30 % en base, caja recuperada en ≤ 240 días, sin pérdidas en el conservador y supera el Top 5. Si algo falla, el
+    plan sale CONDICIONAL con la condición (p. ej. negociar el MOQ) o ESPERAR; KPI con qué hacer si no se cumplen; riesgos; alternativas.
+  - **Plan de acción** con fechas y coste: SISTEMA (cotizaciones, validación de muestras, listing, revisión de 30 días) o **CEO** (pagar muestras,
+    depósito, inspección, saldo, aduana, registrar la marca, publicar y lanzar el PPC, segundo lote).
+  - `createDirectorRuntime` + `DirectorPlan`; el piloto lo recalcula tras el Top 5; nodo `PROJECT_DIRECTOR` en el organigrama (24/7); sala
+    `/director` (presupuesto editable solo por el propietario, curva de caja con tabla, plan de acción); `pnpm ops:director`.
+  - En los datos de demostración: «Contenedores plegables», 936 uds (MOQ 1000 → negociar), 9.639 € en total (6.000 producto + 2.489 PPC + 1.150
+    lanzamiento), beneficio base 3.833 € (ROI 41 %), conservador 2.727 €, caja recuperada en 166 días.
+  - **Error corregido**: la fecha de la lista de misiones (Sala de Juntas) y la de la decisión del Kanban se formateaban sin zona horaria en el
+    navegador → diferencia servidor/cliente (error de hidratación) con el servidor en UTC y el CEO en Madrid. Ahora Europe/Madrid.
+  - 568 tests (123 gatekeeper · 61 connectors · 42 marketplaces · 65 agents · 51 intelligence · 45 jarvis · 129 ops · 31 integración Postgres/Redis ·
+    21 web) + smoke E2E sin errores (incluye `/director` con 6.000 €).
+
+### Estado del sistema (2026-12-10)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
-  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector). IA de OpenAI por defecto y
-  servidor en Hostalia (`deploy/hostalia/`). 556 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 19 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
+  departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector), y el Director de Proyecto
+  (plan de la primera inversión de 6.000 € + PPC). IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 568 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 20 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
   registro de auditoría, la última).
 - **Lo único externo**: la clave de OpenAI en el servidor (`bash deploy/hostalia/ia.sh`), el resto de claves reales y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
@@ -1350,6 +1386,13 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Robustez y colchones salen de `evaluatePortfolio` (mismas reglas que el análisis masivo). Con datos de demostración casi nada pasa: no se
     relajan los filtros para llenar la lista.
   - El código `EVX-XXXX` de una marca es provisional; el nombre y su registro son de una persona.
+- **Director de Proyecto**:
+  - **Planifica, nunca paga, compra ni publica**: no crea evaluaciones ni mueve etapas. Los pasos con dinero o irreversibles son del CEO.
+  - Muestras, inspección, fotos y registro de marca son **referencias** de la política (marcadas así en la sala); la tasa EUIPO es la oficial de
+    1 clase. Con cotizaciones reales se sustituyen (la evaluación lleva el coste de fábrica, flete y aranceles).
+  - El ritmo de ventas es una fracción del vendedor típico del top 10 (Xray), no una previsión: por eso tres escenarios y elige el conservador.
+  - El PPC se calcula aparte y no sale del presupuesto de producto; el tope del CEO es opcional y solo se compara (marca la condición si se supera).
+  - Ningún sistema garantiza el éxito: el plan fija qué tiene que pasar (KPI) y qué hacer si no pasa.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

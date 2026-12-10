@@ -31,6 +31,9 @@ export const ORG: AgentNode[] = [
   // F17 · works day and night inside the autopilot (not in swarm missions): results and the health of the platform
   { key: "HEAD_PLATFORM", name: "Head of Platform & Results", level: 2, role: "MANAGER", title: "Top 5 diario, marcas por sector, salud de la plataforma y competencia (24/7)",
     reportsTo: "JARVIS", department: "PLATFORM", scope: ["Analista Top 5", "Arquitecto de marcas", "Auditor de plataforma", "Vigía de competencia"], swarm: false },
+  // Director de Proyecto · the success of the first investment (product budget + PPC apart): product, lot, dates, money, action plan
+  { key: "PROJECT_DIRECTOR", name: "Director de Proyecto", level: 2, role: "MANAGER", title: "Plan de la primera inversión: producto, lote desde China, plazos, PPC aparte, beneficio y KPI",
+    reportsTo: "JARVIS", department: "EXECUTIVE", scope: ["Top 5", "unit economics del lote", "plan PPC", "caja día a día", "plan de acción"], swarm: false },
 
   { key: "SCOUT_TIKTOK", name: "TikTok Shop & Viral Spy", level: 1, role: "SCOUT", title: "Productos explosivos, afiliados, creadores y hooks (US, UK, ES, DE)",
     reportsTo: "HEAD_MARKET_INTEL", department: "MARKET_INTELLIGENCE", scope: ["TikTok Shop (scraper)"], swarm: true },

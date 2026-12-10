@@ -14,6 +14,7 @@
  * pnpm ops:demand                  — Mejora 4: SP-API BSR through the niche's Xray curve vs the Helium 10 demand (estimated, read-only).
  * pnpm ops:spend                   — Mejora 8: today's LIVE use of Claude and scrapers against the daily caps (euros only with prices).
  * pnpm ops:heartbeat               — Mejora 9: external check of the worker heartbeat (host cron every 5 min): deduplicated webhook notice when it goes down or recovers; exit 1 if down.
+ * pnpm ops:director [--budget=6000] [--ppc=1500|--ppc=none] [--sin-extras] [--json] — Director de Proyecto: plan de la primera inversión.
  * pnpm ops:winners [--json]           — F17: the day's Top 5 (at most 5 products that pass every gate) and the brand plans by sector.
  * pnpm ops:autopilot [--plan|--pause|--resume|--delegate|--no-delegate] — F15: run one autopilot cycle now (missions, re-evaluations, Jarvis reviews and, F16, the delegated CEO's decisions), only show the plan, or flip the switches.
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
@@ -21,7 +22,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, type ReadinessRunOptions } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
@@ -260,6 +261,27 @@ try {
         for (const x of w.report.excluded) console.log(`  ${String(x.count).padStart(4)}  ${x.gate}`);
       }
     }
+  } else if (cmd === "director") {
+    const num = (flag: string) => { const a = rest.find((x) => x.startsWith(`--${flag}=`)); return a ? a.slice(flag.length + 3) : undefined; };
+    const budget: { productEur?: number; ppcCapEur?: number | null; includeLaunchExtras?: boolean } = {};
+    if (num("budget") !== undefined) budget.productEur = Number(num("budget")!.replace(",", "."));
+    if (num("ppc") !== undefined) budget.ppcCapEur = num("ppc") === "none" ? null : Number(num("ppc")!.replace(",", "."));
+    if (rest.includes("--sin-extras")) budget.includeLaunchExtras = false;
+    const d = await createDirectorRuntime({ db: rt.db }).run("cli", budget);
+    if (rest.includes("--json")) console.log(JSON.stringify(d.plan, null, 2));
+    else {
+      console.log(d.lines.join("\n"));
+      const c = d.plan.chosen;
+      if (c) {
+        console.log(`\nLote: ${c.lot.units} uds (MOQ ${c.lot.moq}) · coste aterrizado ${c.lot.landedPerUnit} ${c.currency}/ud · gastado ${Math.round(c.lot.spentEur)} € · reserva ${Math.round(c.lot.leftoverEur)} €`);
+        console.log(`PPC: CPC ${c.ppc.cpc} ${c.currency} · conversión ${(c.ppc.conversionRate * 100).toFixed(0)} % · lanzamiento ${c.ppc.launchDailyBudget} ${c.currency}/día × ${c.ppc.launchDays} días (${Math.round(c.ppc.launchBudgetEur)} €) · después TACoS ${(c.ppc.steadyTacos * 100).toFixed(0)} %`);
+        console.log("\nPlan de acción:");
+        for (const a of c.actions) console.log(`  ${a.date}  ${a.owner === "CEO" ? "[CEO]    " : "[Sistema]"} ${a.step}${a.costEur !== null ? ` — ${Math.round(a.costEur)} €` : ""}`);
+        console.log(`\n${c.success.definition}`);
+        for (const x of c.success.checks) console.log(`  ${x.ok ? "✔" : "✘"} ${x.label}: ${x.value}`);
+      }
+      for (const s of d.plan.skipped.slice(0, 8)) console.log(`  · ${s.name}: ${s.reason}`);
+    }
   } else if (cmd === "autopilot") {
     const ap = createAutopilotRuntime({ db: rt.db, runner: "cli" });
     if (rest.includes("--delegate") || rest.includes("--no-delegate")) {
@@ -288,7 +310,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|winners|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|winners|director|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

@@ -440,6 +440,25 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.screenshot({ path: OUT + "30-ganadores.png", fullPage: true });
   await page.goto(BASE + "/sala-de-juntas");
   if (!(await page.getByText("Head of Platform & Results").count())) throw new Error("falta el departamento Plataforma y Resultados en el organigrama");
+  if (!(await page.getByText("Director de Proyecto").count())) throw new Error("falta el Director de Proyecto en el organigrama");
+
+  // Director de Proyecto: plan the first investment with 6.000 € → status, lot, PPC apart, scenarios, dated action plan
+  await page.goto(BASE + "/director");
+  await page.fill('[data-testid="director-budget"] input[name="productEur"]', "6.000");
+  await page.fill('[data-testid="director-budget"] input[name="ppcCapEur"]', "");
+  await page.click('[data-testid="director-budget"] button[type="submit"]');
+  await page.locator('[data-testid="director-status"]').waitFor({ timeout: 60000 });
+  await page.waitForLoadState("networkidle");
+  const headline = await page.locator('[data-testid="director-headline"]').innerText();
+  const hasPlan = await page.locator('[data-testid="director-actions"]').count();
+  if (hasPlan) {
+    const scen = await page.locator('[data-testid^="scenario-"]').count();
+    if (scen !== 3) throw new Error(`director: ${scen} escenarios (esperaba 3)`);
+    if (!(await page.locator('[data-testid="director-actions"]').getByText(/CEO · pago/).count())) throw new Error("director: el plan de acción no marca los pagos del CEO");
+    if (!(await page.locator('[data-testid="director-lot"]').count()) || !(await page.locator('[data-testid="director-ppc"]').count())) throw new Error("director: falta el lote o el PPC");
+  }
+  console.log("director:", headline.slice(0, 140));
+  await page.screenshot({ path: OUT + "30b-director.png", fullPage: true });
 
   // Mejora 5 · competitor watch: a second Xray export of the e2e niche → series in the lab (new entrant marked) and event alerts
   await page.goto(nicheUrl);

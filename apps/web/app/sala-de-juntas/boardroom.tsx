@@ -162,7 +162,7 @@ export function Boardroom({ org, markets, missions, projects, mission }: Props) 
                   <span className="line-clamp-2 font-medium">{m.query}</span>
                   <span className="flex items-center gap-2 text-ink-2">
                     <StatusBadge status={m.id === mission?.id ? state.status : m.status} />
-                    {new Date(m.createdAt).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}
+                    {new Date(m.createdAt).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Madrid" })}
                   </span>
                 </Link>
               )) : <p className="px-2 py-1 text-xs text-ink-2">Sin misiones.</p>}
@@ -210,7 +210,7 @@ function OrgChart({ org, state, active }: { org: AgentNode[]; state: MissionLive
       <div className="flex flex-col items-center gap-4 rounded-lg border border-line bg-surface p-4">
         <div className="flex justify-center">{jarvis.map((n) => <OrgNode key={n.key} node={n} live={state.agents[n.key]} active={active} wide />)}</div>
         <div className="h-4 w-px bg-line" aria-hidden />
-        <div className="grid w-full gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid w-full gap-4 md:grid-cols-2 xl:grid-cols-5">
           {managers.map((m) => (
             <div key={m.key} className="flex flex-col items-stretch gap-2">
               <OrgNode node={m} live={state.agents[m.key]} active={active} />
@@ -226,7 +226,7 @@ function OrgChart({ org, state, active }: { org: AgentNode[]; state: MissionLive
 }
 
 function OrgNode({ node, live, active, wide, small }: { node: AgentNode; live?: AgentLive; active: boolean; wide?: boolean; small?: boolean }) {
-  const allDay = node.department === "PLATFORM";
+  const allDay = node.department === "PLATFORM" || node.key === "PROJECT_DIRECTOR";
   const stage = node.swarm || allDay ? null : STAGE_OF[node.department] ?? "Próximamente";
   const status: TaskStatus = live?.status ?? "QUEUED";
   return (

@@ -33,6 +33,7 @@ import { createSwarmRuntime, type SwarmRuntime } from "./swarm-runtime.js";
 import { createReviewMiningRuntime } from "./reviews-runtime.js";
 import { createSpendRuntime } from "./spend-runtime.js";
 import { createWinnersRuntime } from "./winners-runtime.js";
+import { createDirectorRuntime } from "./director-runtime.js";
 
 type Env = Record<string, string | undefined>;
 const SETTING_ID = "autopilot";
@@ -95,6 +96,7 @@ export function createAutopilotRuntime(opts: {
   const learning = createLearningRuntime({ db, env, clock });
   const memory = new JarvisMemory(createEmbedder(env), new MemoryRepo(db));
   const winners = createWinnersRuntime({ db, env, clock });
+  const director = createDirectorRuntime({ db, env, clock });
   const spend = createSpendRuntime({ db, env, clock });
   const reviewMining = createReviewMiningRuntime({ db, env, clock });
 
@@ -185,7 +187,11 @@ export function createAutopilotRuntime(opts: {
       if (a.kind === "WINNERS") {
         const w = await winners.run(`autopilot:${cycleId}`);
         const brands = w.brands.filter((b) => b.status === "PROPUESTA").length;
-        return { kind: a.kind, target: `Top 5 de ${w.reportDate}`, status: "SUCCEEDED", detail: `${w.report.picks.length} producto(s) en el Top 5 (${w.report.qualified} de ${w.report.evaluated} superan los filtros) · ${brands} marca(s) propuesta(s).` };
+        // the Director de Proyecto re-plans the first investment with today's Top 5 (a failure here never fails the Top 5)
+        let plan = "";
+        try { plan = ` · Director: ${(await director.run(`autopilot:${cycleId}`)).plan.status}`; }
+        catch (e) { plan = ` · Director: no pudo planificar (${shortError(e)})`; }
+        return { kind: a.kind, target: `Top 5 de ${w.reportDate}`, status: "SUCCEEDED", detail: `${w.report.picks.length} producto(s) en el Top 5 (${w.report.qualified} de ${w.report.evaluated} superan los filtros) · ${brands} marca(s) propuesta(s)${plan}.` };
       }
       const r = await (await core()).ask({ message: policy.reviewMessage, conversationId: `conv_autopilot-${cycleId}-${i}`, focusEvaluationId: a.evaluationId });
       const p = r.proposals.find((x) => x.evaluationId === a.evaluationId) ?? r.proposals[0] ?? null;
