@@ -421,7 +421,9 @@ Sala **Top 5 y marcas** (`/ganadores`): elegidos con su evidencia y riesgos, por
 
 ## Director de Proyecto (primera inversión)
 
-Su misión es el éxito de la primera inversión: **6.000 € en producto desde China y el PPC aparte**. Cada día, después del Top 5, y cuando el
+Su misión es el éxito de la primera inversión: **6.000 € en producto desde China y el PPC aparte, vendiendo en Amazon EE. UU.** El plan usa
+siempre la economía de Amazon US (un candidato sin ese mercado en su evaluación no se planifica) y registra la marca en la USPTO (tasa oficial
+de 350 $ por clase, la que pide Brand Registry en EE. UU.). Cada día, después del Top 5, y cuando el
 propietario cambia el presupuesto:
 
 1. elige el producto validado que mejor aguanta el caso malo (supera el Top 5, cumple el MOQ, mejor ROI conservador);

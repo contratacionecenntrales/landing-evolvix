@@ -26,11 +26,14 @@
  */
 import {
   computeUnitEconomics, convert, MARKETPLACE_PROFILES,
-  type CandidateInput, type Channel, type Currency, type MarketEconomicsInput, type UnitEconomics,
+  type CandidateInput, type Channel, type Currency, type MarketEconomicsInput, type MarketplaceId, type UnitEconomics,
 } from "@evolvix/gatekeeper";
 
 export const DIRECTOR_POLICY = {
-  version: "evolvix-director-2026.12.1", // .1: the whole team works for the project (reviews, missions, veto)
+  version: "evolvix-director-2026.12.2", // .1: the whole team works for the project · .2: the CEO sells in the USA (Amazon US, USPTO)
+  /** Where the first investment is sold (CEO, 2026-12-10: «En USA venderemos»). The plan uses this marketplace's economics;
+   *  a candidate not evaluated there cannot be planned. null = each candidate's own primary marketplace. */
+  targetMarketplace: "AMAZON_US" as MarketplaceId | null,
   budget: {
     /** Capital for the first lot (product), in EUR. PPC is planned apart. */
     productEur: 6000,
@@ -42,11 +45,17 @@ export const DIRECTOR_POLICY = {
     { key: "samples", concept: "Muestras de 3 proveedores con envío exprés", eur: 150 },
     { key: "inspection", concept: "Inspección pre-envío en fábrica (AQL, empresa externa)", eur: 250 },
   ],
-  /** Launch costs outside the product budget (EUR). The trademark fee is EUIPO's official fee for one class (online). */
+  /** Launch costs outside the product budget (EUR, reference: the real quotes replace them). */
   launchExtras: [
     { key: "content", concept: "Fotos de producto y contenido del listing", eur: 300, reference: true },
-    { key: "trademark", concept: "Registro de marca en la EUIPO (1 clase, tasa oficial)", eur: 850, reference: false },
   ],
+  /** Trademark in the office of the country where it sells (Brand Registry asks for that office's mark). Official fees for one class,
+   *  online, in the office's currency: USPTO base application (2025 fee schedule), EUIPO, UK IPO. Lawyer fees not included. */
+  trademark: {
+    US: { office: "USPTO", amount: 350, currency: "USD" },
+    EU: { office: "EUIPO", amount: 850, currency: "EUR" },
+    UK: { office: "UK IPO", amount: 170, currency: "GBP" },
+  } as Record<"US" | "EU" | "UK", { office: string; amount: number; currency: Currency }>,
   timeline: {
     /** Samples from China by express courier. */
     samplesDays: 10,
@@ -374,7 +383,11 @@ function simulate(s: SimInput, p: DirectorPolicy, toEur: (x: number) => number) 
 
 /** One project plan for one product (throws DirectorPlanError with the reason when it cannot be planned). */
 export function planProject(cand: DirectorCandidate, input: DirectorInput, policy: DirectorPolicy = DIRECTOR_POLICY): ProjectPlan {
-  const c = cand.input;
+  const target = policy.targetMarketplace;
+  if (target && !cand.input.markets.some((m) => m.marketplace === target)) {
+    throw new DirectorPlanError(`No está evaluado en ${target}, donde se vende la primera inversión: evalúalo con ese mercado (formulario del nicho, «Otros mercados»).`);
+  }
+  const c: CandidateInput = target ? { ...cand.input, primaryMarketplace: target as MarketplaceId } : cand.input;
   const profile = MARKETPLACE_PROFILES[c.primaryMarketplace];
   const currency = profile.currency;
   const toLocal = (eur: number) => convert(eur, "EUR", currency, c.fx);
@@ -413,7 +426,13 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
   const onSale = arrival + input.receivingDays;
   const lag = policy.payoutLagDays[profile.channel];
 
-  const extras = input.budget.includeLaunchExtras ? policy.launchExtras.map((x) => ({ concept: x.concept, eur: x.eur, reference: x.reference })) : [];
+  const tm = policy.trademark[profile.region as "US" | "EU" | "UK"];
+  const extras = input.budget.includeLaunchExtras
+    ? [
+        ...(tm ? [{ concept: `Solicitud de marca en la ${tm.office} (1 clase, tasa oficial; sin abogado)`, eur: r2(convert(tm.amount, tm.currency as Currency, "EUR", c.fx)), reference: false }] : []),
+        ...policy.launchExtras.map((x) => ({ concept: x.concept, eur: x.eur, reference: x.reference })),
+      ]
+    : [];
   const extrasEur = extras.reduce((s, x) => s + x.eur, 0);
   const inspectionEur = policy.productOneOffs.find((o) => o.key === "inspection")?.eur ?? 0;
   const lotCashLocal = cashPerUnit(ue) * units;
@@ -513,7 +532,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
     { day: 0, date: d(0), step: "Pagar las muestras", owner: "CEO", kind: "PAGO", costEur: policy.productOneOffs.find((o) => o.key === "samples")?.eur ?? null,
       detail: "Envío exprés; pide la misma muestra que irá en producción (material, caja, etiqueta)." },
     ...(extras.length ? [{ day: 0, date: d(0), step: "Registrar la marca y pedir los códigos de barras", owner: "CEO" as const, kind: "TRAMITE" as const, costEur: extras.find((x) => x.concept.includes("marca"))?.eur ?? null,
-      detail: "La solicitud de marca ya permite entrar en Brand Registry (contenido A+, protección del listing). Códigos GS1 para cada variante." }] : []),
+      detail: `${tm ? `Solicitud en la ${tm.office}: con el número de solicitud ya se puede entrar en Brand Registry de Amazon (contenido A+, protección del listing). ` : "La solicitud de marca ya permite entrar en Brand Registry. "}Códigos de barras GS1 para cada variante (aparte, según el plan de GS1 que elijas).` }] : []),
     { day: t.samplesDays + t.sampleReviewDays, date: d(t.samplesDays + t.sampleReviewDays), step: "Validar las muestras", owner: "SISTEMA", kind: "REVISION", costEur: null,
       detail: "Compliance revisa certificados; se comprueban medidas, peso y los defectos que citan las reseñas 1-3★ de la competencia." },
     { day: po, date: d(po), step: "Orden de compra y depósito al proveedor", owner: "CEO", kind: "PAGO", costEur: eurOf(policy.depositShare * l.goods * units),
@@ -601,7 +620,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
 /** The Director's plan: the best product for the budget, its project plan and the alternatives. */
 export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRECTOR_POLICY): DirectorPlan {
   if (!(input.budget.productEur > 0)) throw new DirectorPlanError("El presupuesto de producto debe ser mayor que 0.");
-  const mission = `Misión del Director: que la inversión de ${eurFmt(input.budget.productEur)} en producto (más el PPC aparte) sea un éxito: elegir el producto que mejor aguanta el caso malo, comprar el lote que cabe, lanzarlo con un plan de fechas y cifras y corregir a tiempo con los KPI.`;
+  const mission = `Misión del Director: que la inversión de ${eurFmt(input.budget.productEur)} en producto (más el PPC aparte)${policy.targetMarketplace ? `, vendiendo en ${policy.targetMarketplace === "AMAZON_US" ? "Amazon EE. UU." : policy.targetMarketplace}` : ""}, sea un éxito: elegir el producto que mejor aguanta el caso malo, comprar el lote que cabe, lanzarlo con un plan de fechas y cifras y corregir a tiempo con los KPI.`;
   const skipped: DirectorPlan["skipped"] = [];
   const eligible = input.candidates.filter((c) => {
     const reason = policy.excludedStages.includes(c.stage) ? `Etapa ${c.stage}.`

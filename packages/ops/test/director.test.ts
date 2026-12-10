@@ -15,6 +15,26 @@ const input = (candidates: DirectorCandidate[], over: Partial<DirectorInput> = {
 const containers = { ...SILICONE_CONTAINERS, sourcing: { ...SILICONE_CONTAINERS.sourcing, moq: 500 } };
 
 describe("Director de Proyecto", () => {
+  it("sells in the USA: Amazon US economics and a USPTO trademark, whatever the candidate's primary marketplace", () => {
+    expect(DIRECTOR_POLICY.targetMarketplace).toBe("AMAZON_US");
+    // the same containers evaluated with Amazon DE as primary: the plan still uses Amazon US
+    const de = { ...containers, primaryMarketplace: "AMAZON_DE" as const };
+    const p = planProject(cand("de", de), input([]));
+    expect(p.marketplace).toBe("AMAZON_US");
+    expect(p.currency).toBe("USD");
+    expect(p.actions.find((a) => a.kind === "TRAMITE")!.detail).toContain("USPTO");
+    // without Amazon US in the evaluation it cannot be planned, and says so
+    const euOnly = { ...containers, primaryMarketplace: "AMAZON_DE" as const, markets: containers.markets.filter((m) => m.marketplace === "AMAZON_DE") };
+    const plan = directorPlan(input([cand("eu", euOnly)]));
+    expect(plan.chosen).toBeNull();
+    expect(plan.skipped[0]!.reason).toContain("AMAZON_US");
+    // a policy without a target market plans each candidate where it was evaluated (EUIPO for Amazon DE)
+    const free = planProject(cand("de", de), input([]), { ...DIRECTOR_POLICY, targetMarketplace: null });
+    expect(free.marketplace).toBe("AMAZON_DE");
+    expect(free.launchExtras[0]!.concept).toContain("EUIPO");
+    expect(free.launchExtras[0]!.eur).toBe(850);
+  });
+
   it("adds calendar days without a clock", () => {
     expect(addDays("2026-12-10", 0)).toBe("2026-12-10");
     expect(addDays("2026-12-10", 22)).toBe("2027-01-01");
@@ -53,7 +73,10 @@ describe("Director de Proyecto", () => {
     // PPC is apart from the product budget: launch budget = base daily units × ramp × PPC share × cost per order × 30 days
     const daily = (650 / 30) * 0.4 * 0.5 * 0.7;
     expect(p.ppc.launchDailyBudget).toBeCloseTo(daily * p.ppc.costPerOrder, 1);
-    expect(p.investment.totalEur).toBeCloseTo(6000 + p.investment.ppcEur + 1150, 1);
+    // launch extras: USPTO application (350 USD × 0.92 = 322 €, official fee for 1 class) + photos 300 € (reference)
+    expect(p.launchExtras.map((x) => x.eur)).toEqual([322, 300]);
+    expect(p.launchExtras[0]!.concept).toContain("USPTO");
+    expect(p.investment.totalEur).toBeCloseTo(6000 + p.investment.ppcEur + 622, 1);
     expect(p.actions.filter((a) => a.owner === "CEO" && a.kind === "PAGO").length).toBeGreaterThanOrEqual(4);
     expect(p.actions.map((a) => a.day)).toEqual([...p.actions.map((a) => a.day)].sort((x, y) => x - y));
     expect(p.success.checks).toHaveLength(4);
