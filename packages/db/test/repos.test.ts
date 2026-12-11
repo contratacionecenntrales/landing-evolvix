@@ -90,8 +90,9 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect(again.productId).toBe(saved.productId);
     expect(again.product.stage).toBe("REJECTED");
     expect(await db!.marketListing.count({ where: { productId: saved.productId } })).toBe(5);
+    // the shared test DB keeps growing (many later evaluations): the newest-first list is checked for order, the row by id
     const list = await repos.evaluations.list(500);
-    expect(list.some((e) => e.id === again.id)).toBe(true);
+    expect((await repos.evaluations.get(again.id))!.result.inputHash).toBe(r2.inputHash);
     const times = list.map((e) => e.evaluatedAt.getTime());
     expect(times).toEqual([...times].sort((a, b) => b - a));
   });
@@ -1079,6 +1080,17 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
         expect(snap.chosen!.scenarios.find((x) => x.key === "BASE")!.afterTaxEur).toBe(again.plan.chosen.desk.tax.afterTax.find((x) => x.key === "BASE")!.afterTaxEur);
         expect(snap.chosen!.actions.length).toBe(again.plan.chosen.actions.length);
       } else expect(snap.chosen).toBeNull();
+
+      // the niche dossier of the chosen product: evaluation, Xray, photos (never invented) and the risk control
+      const dos = await rt.dossier();
+      if (again.plan.chosen) {
+        expect(dos!.planId).toBe(again.id);
+        expect(dos!.dossier.product.productId).toBe(again.plan.chosen.productId);
+        expect(dos!.dossier.why.metrics.length).toBe(12);
+        expect(dos!.dossier.numbers!.rigor!.policyVersion).toBe("evolvix-rigor-2026.12");
+        for (const c of dos!.dossier.competitors) expect(c.image === null || c.image.startsWith("/sandbox/amazon/")).toBe(true);
+        expect(dos!.dossier.competitorImagesNote).toMatch(/SP-API Catalog|sin Xray/);
+      } else expect(dos).toBeNull();
     } finally {
       await db!.directorPlan.deleteMany({ where: { id: { in: ids } } });
     }

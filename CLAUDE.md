@@ -39,6 +39,9 @@ mercado; Plataforma lo filtra y lo vigila) y un veto del equipo le hace planific
 **Sectores** (el Head of Sectors crea un especialista por cada sector del pipeline). Calculan y fechan; un bloqueo de la mesa veta el producto.
 Lo que exige una persona con licencia (agente de aduanas, abogado de marcas en EE. UU., asesor fiscal) lo confirma esa persona.
 Jarvis responde sobre el plan («¿cómo va el proyecto?») con la herramienta `project_plan`.
+**Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
+caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
+(`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
 
 ## 2. Reglas de ejecución (obligatorias)
 
@@ -96,6 +99,7 @@ Jarvis responde sobre el plan («¿cómo va el proyecto?») con la herramienta `
 | IA de OpenAI y Hostalia (2026-12-09 ✅) | `@evolvix/agents` `OpenAIProvider` (traduce el formato interno de bloques texto/`tool_use`/`tool_result` a Chat Completions y vuelta; streaming SSE con llamadas a funciones por fragmentos; reintentos 429/5xx con `Retry-After`; `reasoning_effort` solo con `EVOLVIX_LLM_REASONING=on`) + `llmVendor` + `probeOpenAI` (GET `/models/{id}`, sin prompt) · `@evolvix/jarvis` `OpenAIEmbedder` (`dimensions` = 1024) · conexiones `OPENAI` y `EMBEDDINGS` · `deploy/hostalia/ia.sh` (pide la clave sin mostrarla, la guarda en `.env.production` 600, reinicia y prueba) |
 | Director de Proyecto (2026-12-10 ✅) | `@evolvix/ops` `planProject` + `directorPlan` + `lotForBudget` + `directorLines` + `teamVerdict` / `directorOrders` / `directorTeam` (puros, política `evolvix-director-2026.12.2`: equipo 24/7, veto, encargos, venta en Amazon US con marca en la USPTO; reserva, muestras, inspección, plazos, ritmo de ventas por escenario, PPC de lanzamiento + TACoS, criterio de éxito) · `@evolvix/db` `createDirectorRuntime` (pipeline → `evaluatePortfolio` → filtros del Top 5 → plan) · `DirectorPlan` · acción `WINNERS` del piloto recalcula el plan · nodo `PROJECT_DIRECTOR` (nivel 2, reporta a Jarvis) · sala `/director` (presupuesto, lote, PPC, curva de caja, calendario, plan de acción) · `pnpm ops:director` |
 | Mesa de lanzamiento (2026-12-10 ✅) | `@evolvix/ops` `launchDesk` (puro, política `evolvix-launchdesk-2026.12`: estrés arancelario sobre el lote real y colchón por bisección, ISF/IOR/agente/fianza/documentos con fecha, negociación del MOQ con borrador al proveedor, marca USPTO con abogado de EE. UU. y Brand Registry, impuestos (sales tax por Amazon, W-8BEN-E, convenio, beneficio tras IS de referencia), especialistas por sector con su playbook y los requisitos de compliance; logística: m³, peso facturable, flete, FCL, mercancía peligrosa; calidad: muestra AQL y defectos de las reseñas a corregir) · `ProjectPlan.desk`, pasos con `agent` · organigrama de 33 nodos (6 Heads que reportan al Director y 7 agentes) · Jarvis `project_plan` (`JarvisData.projectPlan`) + especialistas dinámicos en el equipo · tarjeta «Mesa de lanzamiento» en `/director` |
+| Control de riesgo e informe del nicho (2026-12-11 ✅) | `@evolvix/ops` `rigorReview` + `stressCandidate` + `dataQuality` (puros, política `evolvix-rigor-2026.12`: tornado de 7 imprevistos sobre el plan completo, caso pésimo, rejilla 2^7 = 128, calidad del dato MEDIDO/DECLARADO/REFERENCIA/FALTA, ACOS al CPC de mercado; bloquea o avisa) dentro de `directorPlan` (`evolvix-director-2026.12.3`, `ProjectPlan.rigor`, un bloqueo veta) · `nicheDossier` (puro, `evolvix-dossier-2026.12`: por qué este nicho con las 12 métricas, mercado y competencia del Xray, hueco de las reseñas, números y riesgo, marcas y sub-nichos, por qué no los otros) · `@evolvix/marketplaces` `gateway.catalogImages` (fotos de la competencia, solo catálogo) · `createDirectorRuntime().dossier()` · tarjeta «Control de riesgo» en `/director` y sala `/director/informe` (imprimible) |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -122,7 +126,8 @@ evolvix/
 │       │   │                     #   F14: /mejora-continua (lista priorizada, aceptar/descartar, auditar ahora)
 │       │   │                     #   F15: /configuracion (piloto automático, temas, bandeja del CEO, tareas automáticas, 13 conexiones)
 │       │   │                     #   F17: /ganadores (Top 5 del día con evidencia y riesgos, marcas por sector, 7 días)
-│       │   │                     #   Director: /director (plan de la primera inversión: lote, PPC, caja por escenario, calendario, plan de acción)
+│       │   │                     #   Director: /director (plan de la primera inversión: lote, PPC, caja por escenario, calendario, plan de acción, control de riesgo)
+│       │   │                     #   · /director/informe (informe del nicho con fotos, imprimible)
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   Mejora 10: /usuarios · /auditoria (solo propietario) · /salir (POST, cierra la sesión)
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
@@ -193,6 +198,8 @@ evolvix/
 │   │   ├── src/winners.ts        #   F17: dailyTopPicks (Analista Top 5) + brandArchitecture (Arquitecto de marcas), puros
 │   │   ├── src/director.ts       #   Director de Proyecto: planProject/directorPlan (lote que cabe, costes, calendario, PPC, 3 escenarios, plan de acción), puros
 │   │   ├── src/launch-desk.ts    #   Mesa de lanzamiento: launchDesk (aranceles, aduanas, compras, logística, calidad, marca, impuestos, especialistas por sector), puro
+│   │   ├── src/rigor.ts          #   control de riesgo del Director: rigorReview (tornado, caso pésimo, 128 combinaciones, calidad del dato), puro
+│   │   ├── src/dossier.ts        #   informe del nicho: nicheDossier (por qué este nicho, mercado, competencia con fotos, marcas y sub-nichos), puro
 │   │   ├── src/director-team.ts  #   el equipo 24/7 del Director: teamVerdict (veto), directorOrders (revisión y misión por ciclo), directorTeam (20 nodos), puros
 │   │   ├── src/heartbeat.ts      #   mejora 9: assessWorkerHealth (latido del worker), puro
 │   │   ├── src/inventory.ts      #   mejora 6: planInventory + inventoryAlerts (cobertura, punto de pedido, pedido sugerido y caja), puros
@@ -274,7 +281,7 @@ evolvix/
 │                                 #   F14: improvement-runtime.ts (facts, audit, overview, decide, notice)
 │                                 #   F15: autopilot-runtime.ts (facts, cycle, configure, overview, inbox, dailyReport, notice)
 │                                 #   F17: winners-runtime.ts (run, today, latest, history, brandThemes)
-│                                 #   Director: director-runtime.ts (run, latest, history, currentBudget, orders, team)
+│                                 #   Director: director-runtime.ts (run, latest, history, currentBudget, orders, team, dossier)
 │                                 #   Mejora 10: access-runtime.ts (createUser, authenticate, current, update, list, record, trail)
 │                                 #   F10·E2: learning.ts (activeGatekeeperPolicy, record, importCsv, loadSandbox, calibrate, decide, revert)
 │                                 #   F11: learning.ts (track, untrack, salesPort, confirmReading, calibrateIfChanged, salesOverview, notice)
@@ -1097,14 +1104,36 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
       vigilar «Grietas tras lavavajillas» (sin arreglo); 13 trámites con fecha. 33 nodos en el organigrama.
     - 586 tests (… · 46 jarvis · 146 ops · 31 integración · …) + smoke E2E sin errores (6 departamentos, Jarvis responde con el plan del Director).
     - **Pendiente**: una agenda semanal de lo que vence necesita una fecha de arranque fija del proyecto (hoy el plan se recalcula cada día desde hoy).
+  - **Control de riesgo estricto e informe del nicho con fotos** (2026-12-11; el CEO: «que se vuelvan muy estrictos y garanticen o afinen mucho los
+    números y minimicen el riesgo, y los informes con fotos y avanzados de por qué sí este nicho y sus sub-nichos creados»):
+    - **Control de riesgo** (`rigorReview`, puro, política `evolvix-rigor-2026.12`; Director `evolvix-director-2026.12.3`): el plan completo
+      (`planProject`, inyectado) se recalcula con cada imprevisto en su valor adverso (precio −10 %, coste de fábrica +15 %, flete y fijos del envío
+      +50 %, arancel +10 pp, ventas −30 %, CPC +30 %, conversión PPC −25 %), con todos a la vez (caso pésimo) y en las 128 combinaciones (los 4 mejores
+      candidatos; sin azar). Calidad de los 9 datos que mueven el dinero (MEDIDO 1 · DECLARADO 0,6 · REFERENCIA 0,3 · FALTA 0; el coste cuenta como
+      medido con ≥ 2 cotizaciones pegadas) con cómo afinar cada uno. Bloquea (un imprevisto hace perder el base, caso pésimo > 25 % de pérdida,
+      < 60 % de combinaciones con beneficio, caja que no vuelve) o avisa (> 10 %, < 90 %, caja después de 365 días, ACOS al CPC de mercado sobre el de
+      equilibrio, dato < 70 %). Los bloqueos vetan como el equipo; avisos y bloqueos entran en las condiciones y el éxito exige superarlo.
+    - **Informe del nicho** (`nicheDossier`, puro, `evolvix-dossier-2026.12`; `createDirectorRuntime().dossier()`; sala `/director/informe`, imprimible):
+      fotos del producto (estudio de mercado), por qué este nicho (12 métricas a favor ≥ 0,7 / vigilar / en contra < 0,4, de más a menos peso), mercado
+      del Xray orgánico (sin patrocinados ni duplicados: facturación, banda de precio, top 3, recién llegados < 100 reseñas, tendencia, búsquedas y CPC),
+      competencia con fotos (`gateway.catalogImages`, catálogo de SP-API; sin foto → vacío con el motivo), defectos de las reseñas ≥ 15 %, escenarios y
+      control de riesgo, marcas que contienen el producto y las de su sector con sus sub-nichos, por qué no los otros, riesgos y fuentes.
+    - Datos de demostración: control «con avisos» (376 € en el caso pésimo, base 4.361 €, 128/128 combinaciones, dato 74 %, ACOS de mercado con estrés
+      49,1 % frente a 36,6 % de equilibrio); el ventilador de cuello queda bloqueado (precio −10 % → pierde 903 €). Informe: 10 competidores, 1 con foto
+      (solo hay grabación del primero), marca EVX-HOGA en observación.
+    - **Hallazgo del modelo**: la puja del PPC está topada al ACOS objetivo, así que CPC y conversión apenas mueven el beneficio (−26 €) y las ventas
+      lentas mueven la caja, no el beneficio del lote; por eso el control mira también la fecha de recuperación y el ACOS al CPC de mercado.
+    - **Error corregido** en un test: la BD de tests compartida pasó de 500 evaluaciones y la del test de F1 quedaba fuera de la lista; se comprueba por id.
+    - 600 tests (123 gatekeeper · 61 connectors · 42 marketplaces · 65 agents · 51 intelligence · 46 jarvis · 160 ops · 31 integración · 21 web) + smoke E2E
+      (7 imprevistos, informe con sus secciones y fotos).
 
-### Estado del sistema (2026-12-10)
+### Estado del sistema (2026-12-11)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
   departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector), y el Director de Proyecto
-  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores). IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 586 tests, barrido de estrés
-  de 672 variantes sin problemas, smoke E2E de las 20 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
+  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos). IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 600 tests, barrido de estrés
+  de 672 variantes sin problemas, smoke E2E de las 21 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
   registro de auditoría, la última).
 - **Lo único externo**: la clave de OpenAI en el servidor (`bash deploy/hostalia/ia.sh`), el resto de claves reales y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
   (pagar el lote, publicar el listing). Con la captura se ajustan los mapeos que difieran sin pedir nada más.
@@ -1463,6 +1492,11 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   envío de la evaluación (no se suman otra vez). La evaluación no trae el código HTS: el tipo es el del formulario y lo confirma un agente de aduanas
   con licencia. El tipo del IS (25 %) y el resto de importes fiscales son referencias etiquetadas, no asesoramiento. Las cabezas de la mesa son el
   único nivel 2 que reporta a otro nivel 2 (el Director); los especialistas por sector no están en `AgentHierarchy` (salen del pipeline cada día).
+- **Control de riesgo**: los valores adversos y los topes son política (`RIGOR_POLICY`), no previsiones. La rejilla solo corre en los 4 mejores
+  candidatos (128 planes cada uno, ~1 ms por plan). Un plan que no se puede calcular bajo estrés cuenta como pérdida de todo lo invertido. La calidad
+  del dato no se inventa: el arancel siempre es DECLARADO hasta que un agente de aduanas confirme el HTS (la evaluación no trae el código).
+- **Informe del nicho**: solo ensambla lo medido o calculado. Fotos del producto = estudio de mercado de su ASIN; de la competencia = catálogo de
+  SP-API, una llamada por ASIN al abrir el informe (en SANDBOX solo los ASIN grabados tienen foto, dibujos SVG). Ninguna foto de archivo.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
 
 ## 11. Arquitectura V2 — Enjambre de inteligencia, jerarquía y War Room (Fase 6)

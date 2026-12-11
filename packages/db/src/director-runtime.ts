@@ -10,10 +10,13 @@
  */
 import { evaluatePortfolio, type CandidateInput } from "@evolvix/gatekeeper";
 import {
-  AUTOPILOT_POLICY, DIRECTOR_POLICY, directorLines, directorOrders, directorPlan, directorTeam, localClock, teamVerdict,
+  AUTOPILOT_POLICY, DIRECTOR_POLICY, directorLines, nicheDossier, type Dossier, type XrayRow, directorOrders, directorPlan, directorTeam, localClock, teamVerdict,
   type DirectorBudget, type DirectorCandidate, type DirectorOrders, type DirectorPlan, type DirectorPolicy, type TeamFacts, type TeamProposal, type TeamVerdict,
 } from "@evolvix/ops";
 import { ORG } from "@evolvix/intelligence";
+import { createMarketplaceGateway } from "@evolvix/marketplaces";
+import type { BrandProposal } from "@evolvix/ops";
+import type { GatekeeperResult, MarketplaceId } from "@evolvix/gatekeeper";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { getPrisma } from "./client.js";
 import { activeGatekeeperPolicy } from "./learning.js";
@@ -120,7 +123,12 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     const fc = (cal?.result as { forecast?: { price?: { bias: number | null } } } | null)?.forecast;
     const priceBias = cal && cal.mature >= 5 ? fc?.price?.bias ?? null : null;
 
-    const plan = directorPlan({ date, budget: b, candidates, receivingDays: gatekeeper.leadTime.receivingDays, priceBias }, policy);
+    // the risk control counts the supplier quotes on file (the latest paste per product is the active one)
+    const quoteSets = ids.length ? await db.productDataset.findMany({ where: { productId: { in: ids }, kind: "SUPPLIER_QUOTES" }, orderBy: { createdAt: "desc" }, select: { productId: true, rowCount: true } }) : [];
+    const supplierQuotes: Record<string, number> = {};
+    for (const q of quoteSets) if (!(q.productId in supplierQuotes)) supplierQuotes[q.productId] = q.rowCount;
+
+    const plan = directorPlan({ date, budget: b, candidates, receivingDays: gatekeeper.leadTime.receivingDays, priceBias, supplierQuotes }, policy);
     const row = await db.directorPlan.create({
       data: {
         planDate: date, trigger, mode, policyVersion: policy.version, gatekeeperPolicyVersion: gatekeeper.version, status: plan.status,
@@ -227,7 +235,69 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     return directorTeam(facts);
   }
 
-  return { run, latest, history, currentBudget, orders, team, policy };
+  /**
+   * The niche dossier of the latest plan's chosen product (`nicheDossier`): its photos (latest market study), its latest
+   * evaluation, the niche's active Xray, the competitors' photos (SP-API catalog, one call per ASIN, never invented: an ASIN
+   * without a photo says so) and the Brand Architect's latest brands. Read only.
+   */
+  async function dossier(): Promise<{ planId: string; dossier: Dossier } | null> {
+    const last = await latest();
+    const chosen = last?.plan.chosen;
+    if (!last || !chosen) return null;
+    const pid = chosen.productId;
+    const [product, study, evaluation, listing, brandsRow] = await Promise.all([
+      db.product.findUnique({ where: { id: pid }, select: { id: true, name: true, category: true, projectId: true, referenceAsin: true, project: { select: { id: true, name: true } } } }),
+      db.marketStudy.findFirst({ where: { productId: pid }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { asin: true, images: true, createdAt: true } }),
+      db.gatekeeperEvaluation.findFirst({ where: { productId: pid }, orderBy: [{ evaluatedAt: "desc" }, { id: "desc" }], select: { id: true, evaluatedAt: true, input: true, result: true } }),
+      db.marketListing.findFirst({ where: { productId: pid, marketplace: chosen.marketplace as never, externalId: { not: null } }, select: { externalId: true } }),
+      db.winnersReport.findFirst({ orderBy: { reportDate: "desc" }, select: { reportDate: true, brands: true } }),
+    ]);
+    const xrayImport = product?.projectId ? await db.dataImport.findFirst({
+      where: { projectId: product.projectId, source: "HELIUM10_XRAY", supersededAt: null, status: "SUCCEEDED" }, orderBy: { startedAt: "desc" },
+      select: { fileName: true, startedAt: true, rows: { where: { valid: true }, orderBy: { line: "asc" }, select: { data: true } } },
+    }) : null;
+    const rows: XrayRow[] = (xrayImport?.rows ?? []).map((r) => r.data as unknown as XrayRow).filter((r) => r && typeof r.asin === "string" && typeof r.monthlyRevenue === "number");
+    const images = ((study?.images ?? []) as Array<{ url: string; variant: string }>).filter((i) => i && typeof i.url === "string");
+
+    // competitors' photos: the organic top of the Xray by revenue, catalog only (the same rule as the dossier's table)
+    const competitorImages: Record<string, string | null> = {};
+    const reasons = new Set<string>();
+    const asins = [...new Set(rows.filter((r) => !r.sponsored).sort((a, b) => b.monthlyRevenue - a.monthlyRevenue || a.asin.localeCompare(b.asin)).map((r) => r.asin))].slice(0, 10);
+    const amazonMp = (chosen.marketplace.startsWith("AMAZON_") ? chosen.marketplace : "AMAZON_US") as MarketplaceId;
+    if (asins.length) {
+      const { gateway } = createMarketplaceGateway(env, { clock });
+      const got = await Promise.all(asins.map(async (a) => [a, await gateway.catalogImages(a, amazonMp)] as const));
+      for (const [a, g] of got) {
+        competitorImages[a] = g.images.find((i) => i.variant === "MAIN")?.url ?? g.images[0]?.url ?? null;
+        if (!competitorImages[a]) reasons.add(g.error ?? "sin fotos en el catálogo");
+      }
+    }
+    const withPhoto = Object.values(competitorImages).filter(Boolean).length;
+    const competitorImagesNote = !asins.length ? "sin Xray: no hay competidores que mostrar"
+      : `SP-API Catalog · ${amazonMp}: ${withPhoto} de ${asins.length} con foto` + (reasons.size ? ` (el resto: ${[...reasons].map((r) => r.split("\n")[0]!.slice(0, 120)).join("; ")})` : "")
+        + (mode === "SANDBOX" ? " · SANDBOX: solo los ASIN grabados tienen foto" : "");
+
+    const result = evaluation?.result as GatekeeperResult | undefined;
+    const d = nicheDossier({
+      plan: last.plan,
+      product: {
+        productId: pid, name: product?.name ?? chosen.name, category: product?.category ?? chosen.category,
+        niche: product?.project ? { projectId: product.project.id, name: product.project.name } : null,
+        asin: study?.asin ?? product?.referenceAsin ?? listing?.externalId ?? null,
+        images,
+        imagesSource: images.length ? `SP-API Catalog (estudio de mercado del ${study!.createdAt.toISOString().slice(0, 10)}, ASIN ${study!.asin})` : "sin fotos: vincula el ASIN de referencia en /productos y lanza el estudio de mercado",
+      },
+      evaluation: evaluation && result ? { id: evaluation.id, evaluatedAt: evaluation.evaluatedAt.toISOString(), totalScore: result.totalScore, verdict: result.verdict, metrics: result.metrics } : null,
+      candidate: (evaluation?.input as never) ?? null,
+      xray: xrayImport ? { rows, importedAt: xrayImport.startedAt.toISOString(), fileName: xrayImport.fileName ?? "export de Xray" } : null,
+      competitorImages, competitorImagesNote,
+      brands: brandsRow ? { date: brandsRow.reportDate, proposals: (brandsRow.brands ?? []) as unknown as BrandProposal[] } : null,
+      mode,
+    });
+    return { planId: last.id, dossier: d };
+  }
+
+  return { run, latest, history, currentBudget, orders, team, dossier, policy };
 }
 
 export type DirectorRuntime = ReturnType<typeof createDirectorRuntime>;

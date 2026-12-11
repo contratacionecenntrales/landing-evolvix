@@ -74,8 +74,8 @@ describe("Director de Proyecto · el equipo", () => {
     const reviewed = { reviewed: true, vetoed: false, reasons: [], proposal: "APPROVE" as const };
     const vetoed = { reviewed: true, vetoed: true, reasons: ["Agente COMPLIANCE: sin LFGB"], proposal: "REJECT" as const };
     const inp = (candidates: DirectorCandidate[]) => ({ date: "2026-12-10", budget: { productEur: 6000, ppcCapEur: null, includeLaunchExtras: true }, receivingDays: DEFAULT_POLICY.leadTime.receivingDays, candidates });
-    const p = directorPlan(inp([c("best", SILICONE_CONTAINERS, { team: vetoed }), c("fan", NECK_FAN, { team: reviewed })]));
-    expect(p.chosen?.productId).toBe("fan");
+    const p = directorPlan(inp([c("best", SILICONE_CONTAINERS, { team: vetoed }), c("alt", SILICONE_CONTAINERS, { team: reviewed })]));
+    expect(p.chosen?.productId).toBe("alt");
     expect(p.alternatives[0]).toMatchObject({ productId: "best", reason: expect.stringMatching(/Vetado por el equipo/) });
     const only = directorPlan(inp([c("best", SILICONE_CONTAINERS, { team: vetoed })]));
     expect(only.status).toBe("ESPERAR");

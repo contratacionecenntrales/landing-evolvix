@@ -26,3 +26,5 @@ export * from "./spend.js";
 export * from "./demand.js";
 export * from "./competitors.js";
 export * from "./inventory.js";
+export * from "./rigor.js";
+export * from "./dossier.js";

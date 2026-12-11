@@ -30,9 +30,10 @@ import {
   computeUnitEconomics, convert, MARKETPLACE_PROFILES,
   type CandidateInput, type Channel, type Currency, type MarketEconomicsInput, type MarketplaceId, type UnitEconomics,
 } from "@evolvix/gatekeeper";
+import { RIGOR_POLICY, rigorReview, type PlanMoney, type RigorReport } from "./rigor.js";
 
 export const DIRECTOR_POLICY = {
-  version: "evolvix-director-2026.12.2", // .1: the whole team works for the project · .2: the CEO sells in the USA (Amazon US, USPTO)
+  version: "evolvix-director-2026.12.3", // .1: the whole team works for the project · .2: the CEO sells in the USA (Amazon US, USPTO) · .3: strict risk control (rigor)
   /** Where the first investment is sold (CEO, 2026-12-10: «En USA venderemos»). The plan uses this marketplace's economics;
    *  a candidate not evaluated there cannot be planned. null = each candidate's own primary marketplace. */
   targetMarketplace: "AMAZON_US" as MarketplaceId | null,
@@ -155,6 +156,8 @@ export interface DirectorInput {
   receivingDays: number;
   /** F17·E2 · real launches' price bias (actual − forecast, relative): an optimistic forecast lowers the conservative price. */
   priceBias?: number | null;
+  /** Supplier quotes on file per product (rigor: the factory cost counts as measured with ≥ 2). */
+  supplierQuotes?: Readonly<Record<string, number>>;
 }
 
 export interface ScenarioResult {
@@ -249,6 +252,8 @@ export interface ProjectPlan {
   kpis: Array<{ when: string; metric: string; target: string; ifNot: string }>;
   risks: string[];
   success: { definition: string; met: boolean; checks: Array<{ label: string; ok: boolean; value: string }> };
+  /** Strict risk control (`rigorReview`): set by the Director's choice, absent in plans before .3. */
+  rigor?: RigorReport;
 }
 
 export type DirectorStatus = "LISTO" | "CONDICIONAL" | "ESPERAR" | "SIN_CANDIDATOS";
@@ -659,20 +664,41 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
   }
   const cons = (p: ProjectPlan) => p.scenarios.find((s) => s.key === "CONSERVADOR")!;
   const baseOf = (p: ProjectPlan) => p.scenarios.find((s) => s.key === "BASE")!;
-  // a team veto or a blocking launch desk (a certificate not feasible, a trademark conflict, no tariff cushion) sends it to the back
-  const vetoed = (p: ProjectPlan) => Number((p.team?.vetoed ?? false) || p.desk.status === "BLOQUEA");
-  plans.sort((a, b) =>
+  // a team veto, a blocking launch desk (a certificate not feasible, a trademark conflict, no tariff cushion) or the risk control sends it to the back
+  const vetoed = (p: ProjectPlan) => Number((p.team?.vetoed ?? false) || p.desk.status === "BLOQUEA" || p.rigor?.status === "BLOQUEA");
+  const rank = (a: ProjectPlan, b: ProjectPlan) =>
     vetoed(a) - vetoed(b)
     || Number(b.qualifiedTop5) - Number(a.qualifiedTop5)
     || Number(b.lot.moqOk) - Number(a.lot.moqOk)
     || cons(b).roi - cons(a).roi
     || b.totalScore - a.totalScore
-    || a.productId.localeCompare(b.productId));
+    || a.productId.localeCompare(b.productId);
+  plans.sort(rank);
+  // strict risk control: every number of each plan pushed against the bad case (the grid only on the best few: 128 plans each)
+  const candOf = new Map(eligible.map((c) => [c.productId, c]));
+  const moneyOf = (p: ProjectPlan): PlanMoney => ({
+    investmentEur: p.investment.totalEur, scenarios: p.scenarios.map((x) => ({ key: x.key, profitEur: x.eur.profit })),
+    basePaybackDay: baseOf(p).paybackDay, ppc: { cpc: p.ppc.cpc, conversionRate: p.ppc.conversionRate, price: p.unit.price, breakEvenAcos: p.unit.breakEvenAcos },
+  });
+  plans.forEach((p, i) => {
+    const cand = candOf.get(p.productId)!;
+    p.rigor = rigorReview({
+      candidate: cand.input, marketplace: p.marketplace as MarketplaceId, plan: moneyOf(p),
+      replan: (c, salesFactor) => moneyOf(planProject({ ...cand, input: { ...c, signals: { ...c.signals, monthlyUnits: c.signals.monthlyUnits * salesFactor } } }, input, policy)),
+      priceBiasKnown: input.priceBias !== undefined && input.priceBias !== null, supplierQuotes: input.supplierQuotes?.[p.productId] ?? 0,
+      grid: i < RIGOR_POLICY.gridCandidates,
+    });
+    for (const b of p.rigor.blockers) p.conditions.push(`Control de riesgo · ${b}`);
+    for (const w of p.rigor.warnings) p.conditions.push(`Control de riesgo · ${w}`);
+    p.success.checks.push({ label: "Supera el control de riesgo (estrés de todos los números)", ok: p.rigor.status !== "BLOQUEA", value: p.rigor.status === "OK" ? "aprobado" : p.rigor.status === "ATENCION" ? "con avisos" : "bloquea" });
+    p.success.met = p.success.checks.every((x) => x.ok);
+  });
+  plans.sort(rank);
   const chosen = plans[0] ?? null;
   const alternatives = plans.slice(1, 1 + policy.alternatives).map((p) => ({
     productId: p.productId, name: p.name, qualifiedTop5: p.qualifiedTop5, units: p.lot.units, moqOk: p.lot.moqOk,
     conservativeRoi: cons(p).roi, baseRoi: baseOf(p).roi, paybackDate: baseOf(p).paybackDate,
-    reason: p.team?.vetoed ? `Vetado por el equipo: ${p.team.reasons[0]}` : p.desk.status === "BLOQUEA" ? `Bloqueado por la mesa de lanzamiento: ${p.desk.blockers[0]}` : !p.qualifiedTop5 ? "No supera todos los filtros del Top 5." : !p.lot.moqOk ? `MOQ ${p.lot.moq} > ${p.lot.units} uds.` : `Conservador ${pct(cons(p).roi)} frente a ${pct(cons(chosen!).roi)} del elegido.`,
+    reason: p.team?.vetoed ? `Vetado por el equipo: ${p.team.reasons[0]}` : p.rigor?.status === "BLOQUEA" ? `Bloqueado por el control de riesgo: ${p.rigor.blockers[0]}` : p.desk.status === "BLOQUEA" ? `Bloqueado por la mesa de lanzamiento: ${p.desk.blockers[0]}` : !p.qualifiedTop5 ? "No supera todos los filtros del Top 5." : !p.lot.moqOk ? `MOQ ${p.lot.moq} > ${p.lot.units} uds.` : `Conservador ${pct(cons(p).roi)} frente a ${pct(cons(chosen!).roi)} del elegido.`,
   }));
 
   let status: DirectorStatus;
@@ -685,7 +711,8 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
   } else {
     const b = baseOf(chosen);
     const money = `${chosen.lot.units} uds de «${chosen.name}» (${chosen.marketplace}) · base: ${eurFmt(b.eur.profit)} de beneficio tras PPC, caja recuperada ${b.paybackDate ?? "—"}`;
-    if (!chosen.team?.vetoed && chosen.desk.status === "BLOQUEA") { status = "ESPERAR"; headline = `Esperar: la mesa de lanzamiento bloquea todos los candidatos planificables (${chosen.desk.blockers[0]}). Borrador: ${money}.`; }
+    if (!chosen.team?.vetoed && chosen.rigor?.status === "BLOQUEA") { status = "ESPERAR"; headline = `Esperar: el control de riesgo bloquea todos los candidatos planificables (${chosen.rigor.blockers[0]}). Borrador: ${money}.`; }
+    else if (!chosen.team?.vetoed && chosen.desk.status === "BLOQUEA") { status = "ESPERAR"; headline = `Esperar: la mesa de lanzamiento bloquea todos los candidatos planificables (${chosen.desk.blockers[0]}). Borrador: ${money}.`; }
     else if (chosen.team?.vetoed) { status = "ESPERAR"; headline = `Esperar: el equipo veta todos los candidatos planificables (${chosen.team.reasons[0]}). Borrador: ${money}.`; }
     else if (!chosen.qualifiedTop5) { status = "ESPERAR"; headline = `Esperar: el mejor candidato aún no supera todos los filtros del Top 5. Borrador: ${money}.`; }
     else if (chosen.conditions.length) { status = "CONDICIONAL"; headline = `Invertir con condiciones (${chosen.conditions.length}): ${money}.`; }
@@ -704,6 +731,10 @@ export function directorLines(p: DirectorPlan): string[] {
   lines.push(`Lanzamiento ${c.timeline.find((x) => x.key === "LAUNCH")?.date} · lote agotado ${b.soldOutDate ?? "—"} · caja recuperada ${b.paybackDate ?? "—"}.`);
   for (const s of c.scenarios) lines.push(`  ${s.label}: beneficio ${eurFmt(s.eur.profit)} (ROI ${pct(s.roi)}), caja máxima ${eurFmt(s.eur.peakCashNeed)}.`);
   for (const x of c.conditions) lines.push(`  Condición: ${x}`);
+  if (c.rigor) {
+    lines.push(c.rigor.headline);
+    for (const a of c.rigor.advice.slice(0, 3)) lines.push(`  Asegurar: ${a}`);
+  }
   if (c.desk) {
     lines.push(c.desk.headline);
     const after = c.desk.tax.afterTax.find((a) => a.key === "BASE");

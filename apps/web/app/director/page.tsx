@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, CheckCircle2, CircleAlert, Compass, Megaphone, Package, RefreshCw, Target, Users, XCircle } from "lucide-react";
+import { CalendarDays, FileText, CheckCircle2, CircleAlert, Compass, Megaphone, Package, RefreshCw, Target, Users, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +10,7 @@ import { getDirector } from "@/lib/director";
 import { replanDirectorAction, teamNowAction } from "./actions";
 import { BudgetForm } from "./budget-form";
 import { DeskCard } from "./desk-card";
+import { RigorCard } from "./rigor-card";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +68,7 @@ export default async function DirectorPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {c ? <Link href="/director/informe" data-testid="director-dossier-link" className="inline-flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium hover:bg-surface-2"><FileText aria-hidden className="size-4" />Informe del nicho</Link> : null}
           <form action={teamNowAction}>
             <Button type="submit" data-testid="director-team-now"><Users aria-hidden className="size-4" />Poner al equipo a trabajar ahora</Button>
           </form>
@@ -247,6 +249,7 @@ export default async function DirectorPage() {
             </CardContent>
           </Card>
 
+          {c.rigor ? <RigorCard rigor={c.rigor} /> : null}
           {c.desk ? <DeskCard desk={c.desk} currency={c.currency} /> : null}
 
           <div className="grid gap-4 lg:grid-cols-2">

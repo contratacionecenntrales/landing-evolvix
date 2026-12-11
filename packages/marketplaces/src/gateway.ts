@@ -1,7 +1,7 @@
 import { MARKETPLACE_PROFILES, type MarketplaceId } from "@evolvix/gatekeeper";
 import { AdsReportPendingError, type AdsProfile, type AdvertisedProductRow, type AmazonAdsClient } from "./amazon/ads.js";
 import { amazonMarketplace, type AmazonMarketplace, type SpApiRegion } from "./amazon/endpoints.js";
-import { amazonFeeQuote, amazonObservation } from "./amazon/map.js";
+import { amazonFeeQuote, amazonImages, amazonObservation } from "./amazon/map.js";
 import type { TikTokAdsClient, TikTokCampaignDayRow } from "./tiktok/ads.js";
 import type { CatalogItem, InventorySummary, ItemOffersPayload, SpApiClient } from "./amazon/sp-api.js";
 import { rateCardQuote } from "./fees.js";
@@ -9,7 +9,7 @@ import { HttpError, type Clock } from "./http.js";
 import { MARKETPLACES_POLICY, type MarketplacesPolicy } from "./policy.js";
 import type { TikTokOrderStatement, TikTokShopClient, TikTokSkuTransaction } from "./tiktok/client.js";
 import { settlementSample, tiktokObservation, tiktokSettlementQuote } from "./tiktok/map.js";
-import type { AmazonMarketView, ConnectorChannel, ConnectorMode, FeeQuote, LaunchAdvertising, LaunchInventory, LaunchSales, RawSample, LaunchSalesRef, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
+import type { AmazonMarketView, ProductImage, ConnectorChannel, ConnectorMode, FeeQuote, LaunchAdvertising, LaunchInventory, LaunchSales, RawSample, LaunchSalesRef, ListingRef, ListingSync, MarketObservation, SyncStepError } from "./types.js";
 import type { WalmartClient, WalmartSearchItem } from "./walmart/client.js";
 import { walmartObservation } from "./walmart/map.js";
 
@@ -135,6 +135,21 @@ export class MarketplaceGateway {
         .catch((e): FeeQuote | null => { errors.push({ step: "fees", message: msg(e) }); return null; });
     }
     return { ...base, presence: "LISTED", mode, observation, fees, feePrice, errors, calls };
+  }
+
+  /**
+   * Photos of an ASIN in one Amazon marketplace (catalog only, one call): the niche dossier shows the competitors' photos with it.
+   * Never throws: no connector, an ASIN not sold there or an ASIN without a recording (SANDBOX) → no images and the reason.
+   */
+  async catalogImages(asin: string, marketplace: MarketplaceId): Promise<{ images: ProductImage[]; mode: ConnectorMode | "UNCONFIGURED"; error: string | null }> {
+    const mp = amazonMarketplace(marketplace);
+    const conn = this.connectors.amazon[mp.region];
+    if (!conn) return { images: [], mode: "UNCONFIGURED", error: this.connectors.unconfigured[`AMAZON_${mp.region}`] ?? "conector sin credenciales" };
+    try {
+      return { images: amazonImages(await conn.client.getCatalogItem(asin, mp.id), mp.id), mode: conn.mode, error: null };
+    } catch (e) {
+      return { images: [], mode: conn.mode, error: /sin grabación/.test(msg(e)) ? "sin grabación de este ASIN" : e instanceof HttpError && e.status === 404 ? "no se vende en este marketplace" : msg(e) };
+    }
   }
 
   private async syncTikTok(listing: ListingRef, observedAt: string, errors: SyncStepError[]): Promise<ListingSync> {

@@ -466,6 +466,25 @@ fecha; lo que exige licencia lo confirma una persona con licencia (agente de adu
 Jarvis lee el último plan del Director (herramienta `project_plan`): inversión, beneficio por escenario antes y después de impuestos, condiciones,
 lo que vigila la mesa y los próximos pagos o trámites del CEO con fecha. No delega en agentes ni propone decisiones.
 
+**Control de riesgo estricto** (`evolvix-rigor-2026.12`, `rigorReview`). Antes de poner un euro, cada número del plan se empuja contra el caso malo:
+
+- **Calidad del dato**: cada dato que mueve el dinero (tarifas, demanda, CPC, conversión, coste de fábrica, flete, arancel, reseñas, corrección con
+  lanzamientos reales) sale como *medido*, *declarado*, *referencia* o *falta*, con su fuente y cómo afinarlo.
+- **Qué cuesta cada imprevisto**: el plan completo se recalcula con precio −10 %, coste +15 %, flete +50 %, arancel +10 pp, ventas −30 %, CPC +30 % y
+  conversión −25 %, uno a uno; el **caso pésimo** los pone todos a la vez y la **rejilla** prueba las 128 combinaciones (sin azar).
+- **Bloquea** si un solo imprevisto hace perder dinero en el escenario base, si el caso pésimo pierde más del 25 % de lo invertido, si menos del 60 %
+  de las combinaciones ganan o si la caja no vuelve; **avisa** desde el 10 % de pérdida, por debajo del 90 % de combinaciones, con la caja de vuelta
+  después de 365 días, con el ACOS de mercado por encima del de equilibrio o con una calidad del dato menor del 70 %. Un bloqueo hace planificar el
+  siguiente candidato.
+- En los datos de demostración: «con avisos», beneficio entre 376 € (caso pésimo) y 4.534 € (optimista), 128 de 128 combinaciones con beneficio,
+  calidad del dato 74 %; el ventilador de cuello queda bloqueado (con el precio −10 % pierde dinero).
+
+**Informe del nicho con fotos** (`/director/informe`, botón «Informe del nicho»; `nicheDossier`, `evolvix-dossier-2026.12`), imprimible o en PDF:
+el producto y sus fotos (estudio de mercado de su ASIN), **por qué este nicho** (las 12 métricas a favor, a vigilar o en contra, con su
+explicación), el mercado en números (facturación de la primera página, banda de precio, cuota del top 3, recién llegados, búsquedas y CPC), la
+competencia con **sus fotos** (catálogo de SP-API: una que no llega se queda vacía, nunca una foto de archivo), el hueco que dejan las reseñas, los
+números del plan y el control de riesgo, las **marcas y sub-nichos** del Arquitecto de marcas, por qué no los otros, riesgos y fuentes.
+
 ## Puesta en marcha en un servidor (Fase 12)
 
 Necesitas un servidor Linux con Docker (2 vCPU y 4 GB bastan para empezar) y, para HTTPS, un dominio apuntando a él.

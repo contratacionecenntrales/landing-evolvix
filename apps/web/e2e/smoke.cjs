@@ -461,6 +461,21 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
     if (!(await page.locator('[data-testid="desk-tariff"]').count()) || !(await page.locator('[data-testid="desk-tax"]').count())) throw new Error("director: falta el estrés arancelario o el beneficio tras impuestos");
     if (!(await page.locator('[data-testid="desk-logistics"]').count()) || !(await page.locator('[data-testid="desk-quality"]').count())) throw new Error("director: falta el envío o la calidad del lote");
     console.log("director · mesa:", (await page.locator('[data-testid="launch-desk-headline"]').innerText()).slice(0, 140));
+    // strict risk control: 7 drivers, worst case, combinations, data quality
+    await page.locator('[data-testid="director-rigor"]').waitFor({ timeout: 10000 });
+    const drivers = await page.locator('[data-testid="director-rigor-driver"]').count();
+    if (drivers !== 7) throw new Error(`director: ${drivers} imprevistos en el control de riesgo (esperaba 7)`);
+    console.log("director · riesgo:", (await page.locator('[data-testid="director-rigor-headline"]').innerText()).slice(0, 160));
+    // the niche dossier with photos
+    await page.click('[data-testid="director-dossier-link"]');
+    await page.locator('[data-testid="dossier"]').waitFor({ timeout: 60000 });
+    for (const k of ["why", "market", "competitors", "brands", "risks"]) if (!(await page.locator(`[data-testid="dossier-${k}"]`).count())) throw new Error(`informe del nicho: falta la sección ${k}`);
+    const comps = await page.locator('[data-testid="dossier-competitor"]').count();
+    const photos = await page.locator('[data-testid="dossier-competitors"] img').count();
+    if (comps < 5) throw new Error(`informe del nicho: ${comps} competidores (esperaba al menos 5)`);
+    if (photos < 1) throw new Error("informe del nicho: ninguna foto de la competencia");
+    console.log(`informe del nicho: ${comps} competidores, ${photos} con foto ·`, (await page.locator('[data-testid="dossier-title"]').innerText()));
+    await page.goto(BASE + "/director");
   }
   // the whole team works for the project: 33 nodes (+ the sector specialists) with their status; «put the team to work now» runs a cycle with the Director's orders
   const members = await page.locator('[data-testid="team-member"]').count();
