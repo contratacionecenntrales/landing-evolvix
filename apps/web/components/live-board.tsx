@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { linkButton } from "@/components/page-header";
 import { useEffect, useId, useMemo, useState } from "react";
 import type { LiveBoard as Board, LiveSeries } from "@evolvix/ops";
 import { CountUp, SwarmNetwork, Ticker } from "./live-motion";
@@ -153,31 +155,31 @@ export function LiveBoard({ initial, greeting }: { initial: Board; greeting?: st
 
   return (
     <div className="flex flex-col gap-5" data-testid="live-board" data-now={board.now}>
-      <section className="flex flex-wrap items-end justify-between gap-3">
+      <section className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-5">
         <div>
-          {greeting ? <div className="text-sm font-medium text-accent-strong" data-testid="greeting">{greeting} · Evolvix Global</div> : null}
-          <h1 className="text-[28px] leading-tight font-bold tracking-tight">Centro de mando <span className="bg-gradient-to-r from-accent to-series-3 bg-clip-text text-transparent">en vivo</span></h1>
-          <p className="text-sm text-ink-2">Toda la empresa en una pantalla: cada cifra es un recuento exacto de sus propias tablas, actualizado en directo cada pocos segundos.</p>
+          {greeting ? <div className="mb-1 text-[12.5px] text-ink-2" data-testid="greeting">{greeting} · Evolvix Global</div> : null}
+          <h1>Centro de mando</h1>
+          <p>Cada cifra es un recuento exacto de las tablas de la empresa, en directo.</p>
         </div>
         <div className="flex items-center gap-2 text-xs" data-testid="live-status">
-          <span className={`flex items-center gap-2 rounded-full border px-3 py-1 font-semibold ${connected ? "border-accent/40 bg-accent-soft text-accent-strong" : "border-line text-ink-2"}`}>
+          <span className="flex h-7 items-center gap-2 rounded-md border border-line bg-surface px-2.5 font-medium text-ink">
             {connected ? <span className="live-dot" aria-hidden /> : null}{connected ? "En directo" : "Conectando…"}
           </span>
-          <span className="text-ink-2 tabular">datos de las {time(board.now)}{age !== null ? ` · hace ${age} s` : ""}</span>
+          <span className="font-mono text-[11.5px] text-ink-2 tabular">datos de las {time(board.now)}{age !== null ? ` · hace ${age} s` : ""}</span>
         </div>
       </section>
 
 
       <Ticker items={board.feed.slice(0, 10).map((f) => ({ kind: f.kind, text: f.text }))} />
 
-      <section className="panel glow-ring relative overflow-hidden rounded-3xl p-6" data-testid="live-autonomy">
+      <section className="panel relative overflow-hidden rounded-[10px] p-6" data-testid="live-autonomy">
         <div aria-hidden className="aurora -top-24 -left-16 size-72 bg-accent" />
         <div aria-hidden className="aurora -right-20 -bottom-28 size-80 bg-series-3" style={{ animationDelay: "-6s" }} />
         <div className="relative grid gap-6 xl:grid-cols-[300px_1fr]">
           <div className="flex flex-col gap-4">
             <div>
-              <div className="flex items-center gap-2 text-[11px] font-bold tracking-[0.18em] text-accent-strong uppercase"><span className="live-dot" aria-hidden />Empresa autónoma · 24/7</div>
-              <h2 className="shimmer-text mt-1 text-2xl leading-tight font-extrabold tracking-tight">Investiga, evalúa, contacta y decide sola</h2>
+              <div className="flex items-center gap-2 text-[12.5px] text-ink-2"><span className="live-dot" aria-hidden />Empresa autónoma · últimas 24 h</div>
+              <h2 className="mt-1 text-[18px] leading-snug font-semibold tracking-tight">Investiga, evalúa, contacta y decide sola</h2>
               <p className="mt-1 text-xs text-ink-2">Lo que la empresa hizo sin nadie en las últimas 24 h. Solo pagar y publicar esperan a una persona.</p>
             </div>
             <dl className="grid grid-cols-2 gap-2.5">
@@ -189,13 +191,13 @@ export function LiveBoard({ initial, greeting }: { initial: Board; greeting?: st
                 { k: "Decisiones del CEO delegado", v: board.autopilot?.decisionsToday ?? 0 },
                 { k: "Cotizaciones recibidas", v: a.suppliers.quoted },
               ].map((x, i) => (
-                <div key={x.k} className="rise rounded-xl border border-line bg-surface/80 px-3 py-2.5 backdrop-blur" style={{ animationDelay: `${150 + i * 70}ms` }}>
-                  <dd className="text-2xl font-bold"><CountUp value={x.v} format={int} ms={1200} /></dd>
+                <div key={x.k} className="rise rounded-lg border border-line bg-surface-2 px-3 py-2.5" style={{ animationDelay: `${150 + i * 70}ms` }}>
+                  <dd className="text-[22px] font-semibold tabular"><CountUp value={x.v} format={int} ms={1200} /></dd>
                   <dt className="text-[11px] leading-tight text-ink-2">{x.k}</dt>
                 </div>
               ))}
             </dl>
-            <Link href="/proveedores" className="w-fit rounded-full bg-accent-strong px-4 py-1.5 text-xs font-semibold text-[var(--accent-ink)] shadow-[var(--shadow)] transition hover:brightness-110">Ver el contacto con proveedores →</Link>
+            <Link href="/proveedores" className={`${linkButton} w-fit`}>Contacto con proveedores<ArrowRight aria-hidden /></Link>
           </div>
           <SwarmNetwork busy={board.running.map((r) => r.agent)} counts={{ ...a.scouted, contacted: a.suppliers.contacted, quoted: a.suppliers.quoted }} />
         </div>

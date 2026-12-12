@@ -77,7 +77,7 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
     fulfillmentFee: "4.2", storageCostPerUnitMonth: "0.09" })) await fill(`m_AMAZON_DE_${k}`, v);
   await Promise.all([page.waitForURL(/\/evaluaciones\//, { timeout: 20000 }), page.click('button:has-text("Evaluar con el Gatekeeper")')]);
   console.log("evaluation", page.url());
-  console.log("verdict text:", await page.locator("header").innerText());
+  console.log("verdict text:", await page.locator("main header").first().innerText());
   await page.screenshot({ path: OUT + "3-evaluacion.png", fullPage: true });
   const json = await (await page.request.get(page.url() + "/json")).json();
   console.log("json score", json.result.totalScore, json.result.verdict, json.result.inputHash.slice(0, 12));
@@ -100,7 +100,7 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.selectOption('[name="agent"]', "HUNTER");
   await Promise.all([page.waitForURL(/\/agentes\/c/, { timeout: 30000 }), page.click('button:has-text("Enviar a Agente Hunter")')]);
   await page.getByRole("heading", { name: "Consultas a otros agentes" }).waitFor();
-  console.log("hunter run", page.url(), "|", (await page.locator("header").innerText()).replace(/\s+/g, " "));
+  console.log("hunter run", page.url(), "|", (await page.locator("main header").first().innerText()).replace(/\s+/g, " "));
   console.log("hunter findings:", await page.locator("li:has(svg[aria-label]) .font-medium").count(), "evidence links:", await page.locator('a[href^="#toolu_"]').count());
   await page.screenshot({ path: OUT + "5-agente-hunter.png", fullPage: true });
   await page.click('a[href^="/agentes/"]:has-text("Agente Compliance")');
@@ -111,7 +111,7 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.selectOption('[name="agent"]', "CFO");
   await Promise.all([page.waitForURL(/\/agentes\/c/, { timeout: 30000 }), page.click('button:has-text("Enviar a Agente CFO")')]);
   await page.getByRole("heading", { name: "Flujo de caja del lote" }).waitFor();
-  console.log("cfo run", page.url(), "|", (await page.locator("header").innerText()).replace(/\s+/g, " "));
+  console.log("cfo run", page.url(), "|", (await page.locator("main header").first().innerText()).replace(/\s+/g, " "));
   await page.screenshot({ path: OUT + "6-agente-cfo.png", fullPage: true });
 
   // Phase 9: agents in the job queue — «Reintentar» queues a new run and the page follows it live
@@ -120,9 +120,9 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
     page.waitForURL((u) => u.pathname.startsWith("/agentes/") && u.href !== cfoUrl, { timeout: 30000 }),
     page.getByTestId("run-retry").click(),
   ]);
-  const firstStatus = (await page.locator("header").innerText()).match(/En cola|En curso|Completada|Fallida/)?.[0];
+  const firstStatus = (await page.locator("main header").first().innerText()).match(/En cola|En curso|Completada|Fallida/)?.[0];
   await page.getByRole("heading", { name: "Flujo de caja del lote" }).waitFor({ timeout: 60000 });
-  console.log("retry →", new URL(page.url()).pathname, "| first seen:", firstStatus, "| now:", (await page.locator("header").innerText()).match(/Completada|Fallida/)?.[0]);
+  console.log("retry →", new URL(page.url()).pathname, "| first seen:", firstStatus, "| now:", (await page.locator("main header").first().innerText()).match(/Completada|Fallida/)?.[0]);
   await page.screenshot({ path: OUT + "23-reintento.png", fullPage: true });
   await page.goto(BASE + "/agentes");
   console.log("runs listed:", await page.locator('tbody tr').count());

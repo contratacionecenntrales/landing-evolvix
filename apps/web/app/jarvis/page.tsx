@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader, linkButton } from "@/components/page-header";
 import { AlertTriangle, Info, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,17 +47,14 @@ export default async function CommandCenterPage({ searchParams }: { searchParams
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-ink-2">War Room · Pantalla 1</p>
-          <h1 className="text-xl font-semibold">Jarvis · Command Center</h1>
-          <p className="text-sm text-ink-2">Órdenes en lenguaje natural, agentes trabajando en tiempo real y tus decisiones. {briefing.headline}.</p>
-        </div>
-        <div className="flex items-center gap-2 text-xs">
+      <PageHeader
+        title="Jarvis"
+        summary={<>Órdenes en lenguaje natural, agentes en tiempo real y tus decisiones. {briefing.headline}.</>}
+        actions={<>
           <Badge>Modo {mode}</Badge>
-          {conversationId ? <Link className="text-ink-2 hover:underline" href="/jarvis">Nueva conversación</Link> : null}
-        </div>
-      </header>
+          {conversationId ? <Link className={linkButton} href="/jarvis">Nueva conversación</Link> : null}
+        </>}
+      />
 
       <section aria-labelledby="managers" className="flex flex-col gap-3">
         <h2 id="managers" className="text-sm font-semibold">Resumen de los Managers y estado del enjambre</h2>

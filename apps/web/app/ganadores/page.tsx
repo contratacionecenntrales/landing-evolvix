@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
 import { RefreshCw, ShieldCheck, Tags, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,21 +25,18 @@ export default async function GanadoresPage() {
   const g = w.policy.gates;
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Top 5 diario y marcas</h1>
-          <p className="max-w-3xl text-sm text-ink-2">
-            El departamento <span className="font-medium">Plataforma y Resultados</span> trabaja dentro del piloto automático, día y noche. Cada día el
-            Analista Top 5 pasa todo el pipeline por el estrés y elige <span className="font-medium">como mucho {w.policy.picksPerDay}</span> productos
-            que superan todos los filtros con colchón; el Arquitecto de marcas agrupa los ganadores en marcas por sector y sub-nicho.
-            Nadie puede garantizar el éxito: lo que sí se garantiza es que ningún producto entra sin superar cada filtro, y que si no hay
-            {` ${w.policy.picksPerDay}`} buenos la lista sale más corta en lugar de rellenarse.
-          </p>
-        </div>
-        <form action={recomputeWinnersAction}>
+      <PageHeader
+        title="Top 5 diario y marcas"
+        summary={<>Como mucho {w.policy.picksPerDay} productos al día que superan todos los filtros con colchón, agrupados en marcas por sector.</>}
+        info={<>El departamento <span className="font-medium text-ink">Plataforma y Resultados</span> trabaja dentro del piloto automático, día y noche. Cada día el
+          Analista Top 5 pasa todo el pipeline por el estrés y elige como mucho {w.policy.picksPerDay} productos
+          que superan todos los filtros con colchón; el Arquitecto de marcas agrupa los ganadores en marcas por sector y sub-nicho.
+          Nadie puede garantizar el éxito: lo que sí se garantiza es que ningún producto entra sin superar cada filtro, y que si no hay
+          {` ${w.policy.picksPerDay}`} buenos la lista sale más corta en lugar de rellenarse.</>}
+        actions={<form action={recomputeWinnersAction}>
           <Button type="submit" variant="outline" data-testid="winners-recompute"><RefreshCw aria-hidden className="size-4" />Recalcular ahora</Button>
-        </form>
-      </div>
+        </form>}
+      />
 
       <div className="grid gap-3 sm:grid-cols-4">
         <StatTile label="Top de hoy" value={r ? `${r.picks.length}/${w.policy.picksPerDay}` : "—"} hint={shown ? `${shown.reportDate}${today ? "" : " (último calculado)"}` : "Aún no se ha calculado"} />

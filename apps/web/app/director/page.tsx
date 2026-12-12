@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { CalendarDays, FileText, CheckCircle2, CircleAlert, Compass, Megaphone, Package, RefreshCw, Target, Users, XCircle , Palette, Store} from "lucide-react";
+import { PageHeader, linkButton } from "@/components/page-header";
+import { CalendarDays, FileText, CheckCircle2, CircleAlert, Megaphone, Package, RefreshCw, Target, Users, XCircle , Palette, Store} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +21,7 @@ const pct = (x: number) => `${(x * 100).toFixed(1).replace(".", ",")} %`;
 const date = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`).toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "—");
 
 const TEAM_STATUS = {
-  HECHO: { label: "Hecho", cls: "border-good text-good-text" },
+  HECHO: { label: "Hecho", cls: "border-l-good" },
   EN_CURSO: { label: "En curso", cls: "border-accent" },
   ENCARGADO: { label: "Encargado", cls: "border-warning" },
   VETA: { label: "Veta", cls: "border-critical text-critical" },
@@ -35,10 +36,10 @@ function agentName(desk: { departments: Array<{ agents: Array<{ key: string; nam
 }
 
 const STATUS = {
-  LISTO: { label: "Listo para invertir", cls: "border-good text-good-text" },
-  CONDICIONAL: { label: "Invertir con condiciones", cls: "border-warning" },
-  ESPERAR: { label: "Esperar", cls: "border-warning" },
-  SIN_CANDIDATOS: { label: "Sin producto validado", cls: "border-line" },
+  LISTO: { label: "Listo para invertir", cls: "border-l-good" },
+  CONDICIONAL: { label: "Invertir con condiciones", cls: "border-l-warning" },
+  ESPERAR: { label: "Esperar", cls: "border-l-warning" },
+  SIN_CANDIDATOS: { label: "Sin producto validado", cls: "border-l-line-strong" },
 } as const;
 
 export default async function DirectorPage() {
@@ -57,28 +58,24 @@ export default async function DirectorPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-semibold"><Compass aria-hidden className="size-5" />Director de Proyecto · primera inversión</h1>
-          <p className="max-w-3xl text-sm text-ink-2">{plan.mission}</p>
-          <p className="mt-1 max-w-3xl text-xs text-ink-2">
-            Recalcula el plan cada día después del Top 5 (piloto automático) o cuando cambias el presupuesto. Nunca paga, ni compra, ni publica:
-            esos pasos están marcados como <span className="font-medium">CEO</span> en el plan de acción. Nadie puede garantizar las ventas; el plan dice qué
-            tiene que pasar para ganar y dónde parar si no pasa.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {c ? <Link href="/director/informe" data-testid="director-dossier-link" className="inline-flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium hover:bg-surface-2"><FileText aria-hidden className="size-4" />Informe del nicho</Link> : null}
-          <Link href="/director/tienda" data-testid="director-store-link" className="inline-flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium hover:bg-surface-2"><Store aria-hidden className="size-4" />Tienda y sub-nichos</Link>
-          {c ? <Link href="/director/estudio" data-testid="director-studio-link" className="inline-flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium hover:bg-surface-2"><Palette aria-hidden className="size-4" />Estudio creativo</Link> : null}
-          <form action={teamNowAction}>
-            <Button type="submit" data-testid="director-team-now"><Users aria-hidden className="size-4" />Poner al equipo a trabajar ahora</Button>
-          </form>
+      <PageHeader
+        title="Director de Proyecto"
+        summary="Plan de la primera inversión: producto, lote, costes, calendario, PPC y caja en tres escenarios."
+        info={<>{plan.mission} Recalcula el plan cada día después del Top 5 (piloto automático) o cuando cambias el presupuesto. Nunca paga, ni compra, ni publica:
+          esos pasos están marcados como <span className="font-medium text-ink">CEO</span> en el plan de acción. Nadie puede garantizar las ventas; el plan dice qué
+          tiene que pasar para ganar y dónde parar si no pasa.</>}
+        actions={<>
+          {c ? <Link href="/director/informe" data-testid="director-dossier-link" className={linkButton}><FileText aria-hidden />Informe del nicho</Link> : null}
+          <Link href="/director/tienda" data-testid="director-store-link" className={linkButton}><Store aria-hidden />Tienda y sub-nichos</Link>
+          {c ? <Link href="/director/estudio" data-testid="director-studio-link" className={linkButton}><Palette aria-hidden />Estudio creativo</Link> : null}
           <form action={replanDirectorAction}>
-            <Button type="submit" variant="outline" data-testid="director-replan"><RefreshCw aria-hidden className="size-4" />Recalcular ahora</Button>
+            <Button type="submit" variant="outline" data-testid="director-replan"><RefreshCw aria-hidden className="size-4" />Recalcular</Button>
           </form>
-        </div>
-      </div>
+          <form action={teamNowAction}>
+            <Button type="submit" data-testid="director-team-now"><Users aria-hidden className="size-4" />Poner al equipo a trabajar</Button>
+          </form>
+        </>}
+      />
 
       <Card>
         <CardContent className="flex flex-col gap-3 pt-5">
@@ -90,7 +87,7 @@ export default async function DirectorPage() {
         </CardContent>
       </Card>
 
-      <div className={`rounded-lg border-2 bg-surface p-4 ${st.cls}`} data-testid="director-status">
+      <div className={`rounded-[10px] border border-line border-l-[3px] bg-surface p-4 shadow-[var(--shadow)] ${st.cls}`} data-testid="director-status">
         <div className="flex flex-wrap items-center gap-2">
           <Badge className={st.cls}>{st.label}</Badge>
           <span className="text-xs text-ink-2">Plan del {date(latest!.planDate)} · {latest!.policyVersion} · Gatekeeper {latest!.gatekeeperPolicyVersion} · {latest!.trigger}{latest!.createdBy ? ` · ${latest!.createdBy}` : ""}</span>

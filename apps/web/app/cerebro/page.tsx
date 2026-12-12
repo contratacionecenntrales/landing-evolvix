@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Brain, CircleDot, Hand, Hourglass, Sparkles, Target, Zap } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
+import { CircleDot, Hand, Hourglass, Sparkles, Target, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,21 +65,18 @@ export default async function BrainPage() {
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6" data-testid="brain">
       <AutoRefresh active everyMs={20_000} />
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-accent-strong"><Brain className="size-4" /> El Cerebro · piensa y manda 24/7</p>
-          <h1 className="mt-1 text-2xl font-bold text-ink">Una sola meta: que el proyecto sea rentable</h1>
-          <p className="mt-1 max-w-3xl text-sm text-ink-2">
-            Cada 30 minutos mide la empresa frente a su objetivo, encuentra el cuello de botella, recuerda qué órdenes funcionaron, decide y
-            ordena al piloto automático lo que hay que hacer. Reglas fijas y aprendizaje medido ({o.policy.version}); nunca paga ni publica.
-          </p>
-        </div>
-        <form action={thinkNowAction}>
+      <PageHeader
+        eyebrow="El Cerebro · piensa y manda 24/7"
+        title="Una sola meta: que el proyecto sea rentable"
+        summary="Mide la empresa frente a su objetivo, encuentra el cuello de botella y ordena al piloto lo que toca."
+        info={<>Cada 30 minutos mide la empresa frente a su objetivo, encuentra el cuello de botella, recuerda qué órdenes funcionaron, decide y
+          ordena al piloto automático lo que hay que hacer. Reglas fijas y aprendizaje medido ({o.policy.version}); nunca paga ni publica.</>}
+        actions={<form action={thinkNowAction}>
           <Button type="submit" data-testid="brain-think"><Sparkles className="size-4" /> Pensar y actuar ahora</Button>
-        </form>
-      </header>
+        </form>}
+      />
 
-      <section className="panel panel-glow relative overflow-hidden rounded-2xl border border-line bg-surface p-5">
+      <section className="panel relative overflow-hidden rounded-[10px] p-5">
         <div className="aurora -left-20 -top-24 size-72" style={{ background: "var(--accent)" }} />
         <div className="aurora -right-16 bottom-0 size-64" style={{ background: "var(--series-3)", animationDelay: "-6s" }} />
         <div className="relative grid gap-6 lg:grid-cols-[300px_1fr]">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
 import { Factory, MessageSquareReply, PackageSearch, Radar, Send, ShieldCheck, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,24 +37,20 @@ export default async function SuppliersPage() {
   ];
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6" data-testid="suppliers">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-accent-strong">War Room · Importación · 24/7</p>
-          <h1 className="text-2xl font-bold tracking-tight">Contacto con proveedores</h1>
-          <p className="mt-1 max-w-3xl text-sm text-ink-2">
-            Cada ciclo del piloto automático, el <strong>Agente de Contacto con Proveedores</strong> elige las fábricas de Alibaba y 1688 que el radar encontró para
-            el producto del Director y el Top 5, les pide cotización con las medidas, el lote y las mejoras reales, hace el seguimiento y lee sus respuestas.
-            Nunca paga, pide ni firma.
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <Badge className={o.delivery.configured ? "border-good/50 text-good-text" : "border-warning/60 text-warning"} data-testid="outreach-delivery">
-            <span className={`live-dot mr-1.5 inline-block size-1.5 rounded-full ${o.delivery.configured ? "bg-good" : "bg-warning"}`} aria-hidden />
+      <PageHeader
+        title="Contacto con proveedores"
+        summary="Pide cotización a las fábricas del radar para el producto del Director y el Top 5, hace el seguimiento y lee las respuestas."
+        info={<>Cada ciclo del piloto automático, el <strong className="font-medium text-ink">Agente de Contacto con Proveedores</strong> elige las fábricas de Alibaba y 1688 que el radar encontró para
+          el producto del Director y el Top 5, les pide cotización con las medidas, el lote y las mejoras reales, hace el seguimiento y lee sus respuestas.
+          Nunca paga, pide ni firma.</>}
+        actions={<>
+          <Badge className={o.delivery.configured ? "text-good-text" : "text-warning"} data-testid="outreach-delivery">
+            <span className={`mr-1.5 inline-block size-1.5 rounded-full ${o.delivery.configured ? "bg-good" : "bg-warning"}`} aria-hidden />
             {o.delivery.configured ? "Canal de envío conectado" : "Canal de envío sin conectar"}
           </Badge>
           <form action={runOutreachAction}><Button type="submit" data-testid="outreach-run"><Send aria-hidden className="size-4" />Ejecutar el agente ahora</Button></form>
-        </div>
-      </header>
+        </>}
+      />
 
       <section className="panel rounded-2xl p-5" aria-label="Embudo de proveedores" data-testid="outreach-funnel">
         <ol className="grid grid-cols-2 gap-3 md:grid-cols-6">

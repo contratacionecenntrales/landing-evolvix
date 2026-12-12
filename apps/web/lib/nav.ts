@@ -1,0 +1,95 @@
+import {
+  Bell, Bot, Brain, Cable, Compass, Factory, FileText, FlaskConical, FolderSearch, GraduationCap, Layers, LayoutDashboard, Network, Package,
+  Palette, Radar, RefreshCw, Rocket, ScrollText, Send, Settings2, Sparkles, Store, Trophy, Users, Workflow,
+} from "lucide-react";
+
+export type NavIcon = typeof Bell;
+export type NavBadgeKey = "alerts" | "learning" | "improvements" | "inbox";
+export interface NavItem {
+  href: string;
+  label: string;
+  /** What the room does, in a few words (command palette and tooltips). */
+  hint: string;
+  Icon: NavIcon;
+  badge?: NavBadgeKey;
+  ownerOnly?: boolean;
+  children?: Array<{ href: string; label: string; Icon: NavIcon; hint: string }>;
+}
+export interface NavGroup { label: string; items: NavItem[] }
+
+/** The whole map of the company: one source for the sidebar, the breadcrumb and the command palette. */
+export const NAV: NavGroup[] = [
+  {
+    label: "Mando",
+    items: [
+      { href: "/cerebro", label: "El Cerebro", hint: "Resultados clave, cuello de botella y órdenes", Icon: Brain },
+      { href: "/", label: "Centro de mando", hint: "Toda la empresa en directo", Icon: LayoutDashboard },
+      { href: "/jarvis", label: "Jarvis", hint: "Chat, propuestas y Kanban de decisiones", Icon: Sparkles },
+    ],
+  },
+  {
+    label: "Proyecto",
+    items: [
+      {
+        href: "/director", label: "Director", hint: "Plan de la primera inversión", Icon: Compass,
+        children: [
+          { href: "/director/tienda", label: "Tienda y sub-nichos", hint: "Reparto del stock por sub-nicho", Icon: Store },
+          { href: "/director/informe", label: "Informe del nicho", hint: "Por qué este nicho, con fotos", Icon: FileText },
+          { href: "/director/estudio", label: "Estudio creativo", hint: "Marketing y diseño del lanzamiento", Icon: Palette },
+        ],
+      },
+      { href: "/ganadores", label: "Top 5 y marcas", hint: "Lo que supera todos los filtros hoy", Icon: Trophy },
+      { href: "/proveedores", label: "Proveedores", hint: "Fábricas contactadas y cotizaciones", Icon: Send },
+    ],
+  },
+  {
+    label: "Inteligencia",
+    items: [
+      { href: "/sala-de-juntas", label: "Sala de Juntas", hint: "Enjambre de scouts en directo", Icon: Network },
+      { href: "/radar", label: "Radar viral", hint: "TikTok Shop y anuncios ganadores", Icon: Radar },
+      { href: "/sourcing", label: "Sourcing", hint: "Cotizaciones y fábricas lado a lado", Icon: Factory },
+      { href: "/laboratorio", label: "Laboratorio", hint: "Helium 10 y matriz de mercados", Icon: FlaskConical },
+      { href: "/analisis-masivo", label: "Análisis masivo", hint: "Cientos de candidatos bajo estrés", Icon: Layers },
+    ],
+  },
+  {
+    label: "Operación",
+    items: [
+      { href: "/productos", label: "Productos", hint: "Imágenes y estudio en los 6 Amazon", Icon: Package },
+      { href: "/nichos", label: "Nichos", hint: "Exports de Helium 10 y evaluaciones", Icon: FolderSearch },
+      { href: "/agentes", label: "Agentes", hint: "Ejecuciones e informes de los 6 agentes", Icon: Bot },
+      { href: "/alertas", label: "Alertas", hint: "Mercado, cartera y competidores", Icon: Bell, badge: "alerts" },
+      { href: "/operaciones", label: "Operaciones", hint: "Conectores, colas y ejecuciones", Icon: Workflow },
+    ],
+  },
+  {
+    label: "Sistema",
+    items: [
+      { href: "/aprendizaje", label: "Aprendizaje", hint: "Resultados reales y calibración", Icon: GraduationCap, badge: "learning" },
+      { href: "/mejora-continua", label: "Mejora continua", hint: "Lo que el sistema propone mejorar", Icon: RefreshCw, badge: "improvements" },
+      { href: "/conexiones", label: "Conexiones", hint: "Fuentes externas y comprobaciones", Icon: Cable },
+      { href: "/puesta-en-marcha", label: "Puesta en marcha", hint: "Servidor y ruta al primer nicho real", Icon: Rocket },
+      { href: "/configuracion", label: "Configuración", hint: "Piloto automático y bandeja del CEO", Icon: Settings2, badge: "inbox" },
+      { href: "/usuarios", label: "Usuarios", hint: "Personas y roles", Icon: Users, ownerOnly: true },
+      { href: "/auditoria", label: "Auditoría", hint: "Quién hizo qué y cuándo", Icon: ScrollText, ownerOnly: true },
+    ],
+  },
+];
+
+export function isActive(href: string, path: string): boolean {
+  return href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`);
+}
+
+/** Group › room › sub-room for a path (deepest match wins). */
+export function trail(path: string): Array<{ label: string; href?: string }> {
+  for (const g of NAV) {
+    for (const it of g.items) {
+      const child = it.children?.find((c) => isActive(c.href, path));
+      if (child) return [{ label: g.label }, { label: it.label, href: it.href }, { label: child.label, href: child.href }];
+      if (isActive(it.href, path)) return [{ label: g.label }, { label: it.label, href: it.href }];
+    }
+  }
+  const extra: Record<string, string> = { evaluaciones: "Evaluación", acceso: "Acceso" };
+  const seg = path.split("/")[1] ?? "";
+  return extra[seg] ? [{ label: "Operación" }, { label: extra[seg]! }] : [];
+}

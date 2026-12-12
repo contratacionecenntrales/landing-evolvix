@@ -16,6 +16,14 @@ pnpm dev                             # http://localhost:3000
 pnpm test && pnpm typecheck
 ```
 
+## Interfaz (diseño v3 «Precision»)
+
+- Menú por áreas (Mando, Proyecto, Inteligencia, Operación, Sistema); las salas del Director cuelgan de él.
+- **⌘K** (o «/») abre el buscador: escribe el nombre de una sala y pulsa Intro. También cambia el tema.
+- Tema claro por defecto y oscuro con el botón de la luna (se recuerda en este navegador).
+- Cada sala abre con una línea de lo que hace; el método completo está en «Cómo funciona».
+- Para añadir una sala: `apps/web/lib/nav.ts` (menú, migas de pan y ⌘K salen de ahí) y `PageHeader` en la página.
+
 ## Subir exportaciones de Helium 10 (manual)
 
 1. **Nichos e importaciones → Nuevo nicho** (nombre, marketplace, marcas establecidas).
