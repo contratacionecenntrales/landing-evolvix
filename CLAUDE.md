@@ -39,6 +39,9 @@ mercado; Plataforma lo filtra y lo vigila) y un veto del equipo le hace planific
 **Sectores** (el Head of Sectors crea un especialista por cada sector del pipeline). Calculan y fechan; un bloqueo de la mesa veta el producto.
 Lo que exige una persona con licencia (agente de aduanas, abogado de marcas en EE. UU., asesor fiscal) lo confirma esa persona.
 Jarvis responde sobre el plan («¿cómo va el proyecto?») con la herramienta `project_plan`.
+**Estudio creativo y War Room en vivo** (2026-12-12): **Director de Marketing** (Estratega de marca, Copywriter, creadores/UGC) y **Director de
+Diseño** (marca, galería/A+/vídeo, packaging) preparan el lanzamiento del producto del Director (`/director/estudio`). La interfaz es oscura
+con brillo turquesa y el **centro de mando en vivo** (`/`) recibe por SSE (`/api/live`) cifras exactas de las tablas cada 4 s.
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -100,6 +103,7 @@ caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planif
 | Director de Proyecto (2026-12-10 ✅) | `@evolvix/ops` `planProject` + `directorPlan` + `lotForBudget` + `directorLines` + `teamVerdict` / `directorOrders` / `directorTeam` (puros, política `evolvix-director-2026.12.2`: equipo 24/7, veto, encargos, venta en Amazon US con marca en la USPTO; reserva, muestras, inspección, plazos, ritmo de ventas por escenario, PPC de lanzamiento + TACoS, criterio de éxito) · `@evolvix/db` `createDirectorRuntime` (pipeline → `evaluatePortfolio` → filtros del Top 5 → plan) · `DirectorPlan` · acción `WINNERS` del piloto recalcula el plan · nodo `PROJECT_DIRECTOR` (nivel 2, reporta a Jarvis) · sala `/director` (presupuesto, lote, PPC, curva de caja, calendario, plan de acción) · `pnpm ops:director` |
 | Mesa de lanzamiento (2026-12-10 ✅) | `@evolvix/ops` `launchDesk` (puro, política `evolvix-launchdesk-2026.12`: estrés arancelario sobre el lote real y colchón por bisección, ISF/IOR/agente/fianza/documentos con fecha, negociación del MOQ con borrador al proveedor, marca USPTO con abogado de EE. UU. y Brand Registry, impuestos (sales tax por Amazon, W-8BEN-E, convenio, beneficio tras IS de referencia), especialistas por sector con su playbook y los requisitos de compliance; logística: m³, peso facturable, flete, FCL, mercancía peligrosa; calidad: muestra AQL y defectos de las reseñas a corregir) · `ProjectPlan.desk`, pasos con `agent` · organigrama de 33 nodos (6 Heads que reportan al Director y 7 agentes) · Jarvis `project_plan` (`JarvisData.projectPlan`) + especialistas dinámicos en el equipo · tarjeta «Mesa de lanzamiento» en `/director` |
 | Control de riesgo e informe del nicho (2026-12-11 ✅) | `@evolvix/ops` `rigorReview` + `stressCandidate` + `dataQuality` (puros, política `evolvix-rigor-2026.12`: tornado de 7 imprevistos sobre el plan completo, caso pésimo, rejilla 2^7 = 128, calidad del dato MEDIDO/DECLARADO/REFERENCIA/FALTA, ACOS al CPC de mercado; bloquea o avisa) dentro de `directorPlan` (`evolvix-director-2026.12.3`, `ProjectPlan.rigor`, un bloqueo veta) · `nicheDossier` (puro, `evolvix-dossier-2026.12`: por qué este nicho con las 12 métricas, mercado y competencia del Xray, hueco de las reseñas, números y riesgo, marcas y sub-nichos, por qué no los otros) · `@evolvix/marketplaces` `gateway.catalogImages` (fotos de la competencia, solo catálogo) · `createDirectorRuntime().dossier()` · tarjeta «Control de riesgo» en `/director` y sala `/director/informe` (imprimible) |
+| Estudio y mando en vivo (2026-12-12 ✅) | `@evolvix/ops` `creativeStudio` (puro, `evolvix-studio-2026.12`: promesas de los defectos corregibles, listing en inglés con keywords por volumen y límites de Amazon, claims solo con certificado OBTAINED, canales y KPI del plan, paleta por sector, 7 imágenes con medidas reales, A+, packaging, vídeo, calendario con fechas) + `liveBoard`/`binCounts` (puros, `evolvix-live-2026.12`) · `@evolvix/db` `createDirectorRuntime().studio()` + `createLiveRuntime().snapshot()` · nodos `HEAD_MARKETING`/`HEAD_DESIGN` + 6 agentes (41 en el organigrama) · SSE `GET /api/live` · tema War Room (`globals.css`, `.panel`, `NavLink`, `LiveClock`, `LiveBoard`) · salas `/` y `/director/estudio` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -200,6 +204,8 @@ evolvix/
 │   │   ├── src/launch-desk.ts    #   Mesa de lanzamiento: launchDesk (aranceles, aduanas, compras, logística, calidad, marca, impuestos, especialistas por sector), puro
 │   │   ├── src/rigor.ts          #   control de riesgo del Director: rigorReview (tornado, caso pésimo, 128 combinaciones, calidad del dato), puro
 │   │   ├── src/dossier.ts        #   informe del nicho: nicheDossier (por qué este nicho, mercado, competencia con fotos, marcas y sub-nichos), puro
+│   │   ├── src/studio.ts         #   estudio creativo: creativeStudio (Director de Marketing + Director de Diseño), puro
+│   │   ├── src/live.ts           #   centro de mando en vivo: liveBoard + binCounts (recuentos exactos por ventanas fijas), puros
 │   │   ├── src/director-team.ts  #   el equipo 24/7 del Director: teamVerdict (veto), directorOrders (revisión y misión por ciclo), directorTeam (20 nodos), puros
 │   │   ├── src/heartbeat.ts      #   mejora 9: assessWorkerHealth (latido del worker), puro
 │   │   ├── src/inventory.ts      #   mejora 6: planInventory + inventoryAlerts (cobertura, punto de pedido, pedido sugerido y caja), puros
@@ -1127,12 +1133,30 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - 600 tests (123 gatekeeper · 61 connectors · 42 marketplaces · 65 agents · 51 intelligence · 46 jarvis · 160 ops · 31 integración · 21 web) + smoke E2E
       (7 imprevistos, informe con sus secciones y fotos).
 
-### Estado del sistema (2026-12-11)
+- **Centro de mando en vivo y estudio creativo** (2026-12-12; el CEO: «quiero algo espectacular… paneles en tiempo real y datos exactos» con una
+  captura de ejemplo, y «quiero directores de marketing y diseño, los mejores, creándolo todo»):
+  - **Diseño War Room**: tema oscuro único (azul marino + brillo turquesa `#2ee6d6`, solo decoración), paneles de vidrio, barra lateral por grupos
+    (Mando, War Room, Operación, Sistema) con la sala activa, barra superior con estado y reloj de Madrid (arranca solo en el navegador).
+    Series de gráficos validadas con el validador de paleta sobre `#0f1d2e`: `#12b0a4`, `#d9840a`, `#8b7cf6`. Impresión en claro.
+  - **Centro de mando en vivo** (`/`): `liveBoard` (puro) sobre `createLiveRuntime().snapshot()` (ventanas acotadas: 2 h de eventos, 24 h de
+    ejecuciones, 14 días de evaluaciones); SSE `/api/live` cada 4 s (solo si cambia, con latido). KPI con curvas y tooltip, barras cada 5 min,
+    flujo de actividad (enjambre, agentes, alertas, piloto, decisiones), radar de los agentes en curso (posición derivada del nombre, sin azar) y
+    estado de la plataforma. Cada cifra es un recuento de filas.
+  - **Estudio creativo** (`creativeStudio`, puro; `/director/estudio`): Director de Marketing (Estratega de marca, Copywriter, Agente de creadores
+    y UGC) y Director de Diseño (Diseñador de marca, de listing, de packaging), nivel 2 bajo el Director. Promesas = defectos ≥ 10 % de las
+    negativas **con arreglo** (glosario ES→EN de la política; sin traducción → al copywriter; sin arreglo → no se promete); listing en inglés
+    (título ≤ 200 con las 2 keywords de más volumen, 5 bullets ≤ 250, backend ≤ 249 bytes sin repetir palabras); claims solo con el certificado
+    `OBTAINED`; canales con los números del plan (PPC) y referencias marcadas (Vine 200 $, cupón 10 %); paleta por sector; 7 imágenes con las
+    medidas reales; A+; caja +1 cm con «Made in China» y FNSKU; vídeo de 30 s; 6 pasos fechados antes del lanzamiento (CEO / persona / sistema).
+    Sus 8 nodos entran en el equipo del Director (`TeamFacts.studio`). Organigrama: 41 nodos.
+  - 610 tests (… · 51 intelligence · 169 ops · 32 integración · 21 web) + smoke E2E (centro de mando «En directo», estudio con 6 agentes y 7 imágenes).
+
+### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
   departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector), y el Director de Proyecto
-  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos). IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 600 tests, barrido de estrés
+  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 610 tests, barrido de estrés
   de 672 variantes sin problemas, smoke E2E de las 21 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
   registro de auditoría, la última).
 - **Lo único externo**: la clave de OpenAI en el servidor (`bash deploy/hostalia/ia.sh`), el resto de claves reales y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
@@ -1495,6 +1519,10 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **Control de riesgo**: los valores adversos y los topes son política (`RIGOR_POLICY`), no previsiones. La rejilla solo corre en los 4 mejores
   candidatos (128 planes cada uno, ~1 ms por plan). Un plan que no se puede calcular bajo estrés cuenta como pérdida de todo lo invertido. La calidad
   del dato no se inventa: el arancel siempre es DECLARADO hasta que un agente de aduanas confirme el HTS (la evaluación no trae el código).
+- **Estudio creativo**: prepara y fecha; nunca publica, encarga ni registra. El copy es una plantilla determinista sobre datos medidos (en LIVE
+  el Copywriter puede pulirlo con el Agente Listing); lo marcado «Persona» lo hace un diseñador o fotógrafo. Paletas, Vine y cupón son referencias.
+- **Centro de mando en vivo**: SSE por sondeo de la BD (como el enjambre); con muchas pestañas abiertas cada una hace una ronda de consultas
+  cada 4 s (deuda: compartir la foto entre conexiones si pesa). Un solo tema oscuro a propósito; la impresión vuelve a claro.
 - **Informe del nicho**: solo ensambla lo medido o calculado. Fotos del producto = estudio de mercado de su ASIN; de la competencia = catálogo de
   SP-API, una llamada por ASIN al abrir el informe (en SANDBOX solo los ASIN grabados tienen foto, dibujos SVG). Ninguna foto de archivo.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.

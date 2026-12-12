@@ -1,71 +1,83 @@
 @import "tailwindcss";
 
-/* Design tokens — chart roles follow the validated reference palette (slot 1 blue,
-   fixed status colors, hairline chrome). Dark values are selected steps, not a flip. */
+/* War Room theme (2026-12-12): deep navy surfaces with a teal glow, one dark theme on purpose (a control room is read
+   in the dark). Chart slots validated for the dark surface (dataviz validator, surface #0f1d2e): teal #12b0a4, amber
+   #d9840a, violet #8b7cf6 — lightness band, chroma, CVD ΔE ≥ 15 and ≥ 3:1 contrast all pass. Text inks ≥ 7:1 / ≥ 4.5:1.
+   The glow (#2ee6d6) is chrome only, never a data mark. Status colors stay reserved and always ship with a label. */
 :root {
-  color-scheme: light;
-  --page: #f9f9f9;
-  --surface: #ffffff;
-  --surface-2: #f3f4f6;
-  --text: #191919;
-  --text-2: #666666;
-  --border: rgba(11, 11, 11, 0.1);
-  --grid: #e7e7e7;
-  --axis: #c2c2c2;
-  --series-1: #257de0;
-  --series-1-track: #cce3fd;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --good: #0aac23;
-  --good-text: #006c10;
+  color-scheme: dark;
+  --page: #07111d;
+  --surface: #0f1d2e;
+  --surface-2: #16283c;
+  --surface-3: #1c3249;
+  --text: #e8f2f7;
+  --text-2: #93a9bb;
+  --border: rgba(126, 220, 230, 0.12);
+  --grid: #1f3348;
+  --axis: #35506b;
+  --series-1: #12b0a4;
+  --series-1-track: #12403f;
+  --series-2: #d9840a;
+  --series-3: #8b7cf6;
+  --good: #22c55e;
+  --good-text: #4ade80;
   --warning: #fbb315;
-  --critical: #dc3c3d;
-  --accent: #257de0;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --page: #0b0b0b;
-    --surface: #191919;
-    --surface-2: #222222;
-    --text: #efefef;
-    --text-2: #9c9c9c;
-    --border: rgba(255, 255, 255, 0.1);
-    --grid: #303030;
-    --axis: #474747;
-    --series-1: #338ced;
-    --series-1-track: #1757ac;
-    --series-2: #e76624;
-    --series-3: #00a888;
-    --good: #0aac23;
-    --good-text: #53c556;
-    --warning: #fbb315;
-    --critical: #dc3c3d;
-    --accent: #338ced;
-  }
+  --critical: #ef4444;
+  --accent: #2ee6d6;
+  --glow: rgba(46, 230, 214, 0.35);
 }
 
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
   --color-ink: var(--text);
   --color-ink-2: var(--text-2);
   --color-line: var(--border);
   --color-grid: var(--grid);
   --color-series-1: var(--series-1);
   --color-series-1-track: var(--series-1-track);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
   --color-good: var(--good);
   --color-good-text: var(--good-text);
   --color-warning: var(--warning);
   --color-critical: var(--critical);
   --color-accent: var(--accent);
-  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 body {
-  background: var(--page);
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(46, 230, 214, 0.08), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, rgba(139, 124, 246, 0.06), transparent 60%),
+    var(--page);
+  background-attachment: fixed;
   color: var(--text);
   font-family: var(--font-sans);
 }
 .tabular { font-variant-numeric: tabular-nums; }
+
+/* Glass panel: gradient surface, hairline border, soft depth. */
+.panel {
+  background: linear-gradient(160deg, rgba(28, 50, 73, 0.92), rgba(15, 29, 46, 0.96));
+  border: 1px solid var(--border);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.8);
+}
+.panel-glow { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 0 0 1px rgba(46, 230, 214, 0.18), 0 18px 40px -20px var(--glow); }
+
+/* Live dot and radar sweep (motion off when the reader asks for it). */
+@keyframes pulse-dot { 0%, 100% { box-shadow: 0 0 0 0 rgba(46, 230, 214, 0.55); } 50% { box-shadow: 0 0 0 6px rgba(46, 230, 214, 0); } }
+.live-dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--accent); animation: pulse-dot 2s ease-in-out infinite; }
+@keyframes sweep { to { transform: rotate(360deg); } }
+.radar-sweep { transform-origin: 50% 50%; animation: sweep 4s linear infinite; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.feed-in { animation: rise 0.4s ease-out; }
+@media (prefers-reduced-motion: reduce) { .live-dot, .radar-sweep, .feed-in { animation: none; } }
+
+@media print {
+  :root { color-scheme: light; --page: #fff; --surface: #fff; --surface-2: #f3f4f6; --surface-3: #eef0f2; --text: #111; --text-2: #555; --border: rgba(0,0,0,.15); --grid: #e5e5e5; }
+  body { background: #fff; }
+  .panel, .panel-glow { background: #fff; box-shadow: none; }
+}

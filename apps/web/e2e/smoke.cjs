@@ -21,6 +21,10 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 90) + " @ " + page.url()); });
 
   await page.goto(BASE + "/");
+  // the live command board: exact counts streamed by SSE
+  await page.getByTestId("live-status").filter({ hasText: "En directo" }).waitFor({ timeout: 30000 });
+  for (const k of ["products", "runs", "alerts", "director"]) if (!(await page.getByTestId(`live-kpi-${k}`).count())) throw new Error(`centro de mando: falta el KPI ${k}`);
+  console.log("centro de mando:", (await page.getByTestId("live-kpi-products").innerText()).replace(/\n/g, " ").slice(0, 80));
   await page.screenshot({ path: OUT + "1-panel.png", fullPage: true });
 
   // Create a fresh niche
@@ -475,11 +479,22 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
     if (comps < 5) throw new Error(`informe del nicho: ${comps} competidores (esperaba al menos 5)`);
     if (photos < 1) throw new Error("informe del nicho: ninguna foto de la competencia");
     console.log(`informe del nicho: ${comps} competidores, ${photos} con foto ·`, (await page.locator('[data-testid="dossier-title"]').innerText()));
+    // the creative studio: Head of Marketing + Head of Design with their 6 agents, the listing and the 7-image gallery
+    await page.goto(BASE + "/director");
+    await page.click('[data-testid="director-studio-link"]');
+    await page.locator('[data-testid="studio"]').waitFor({ timeout: 60000 });
+    const studioAgents = await page.locator('[data-testid="studio-agent"]').count();
+    const shots = await page.locator('[data-testid="studio-shot"]').count();
+    if (studioAgents !== 6 || shots !== 7) throw new Error(`estudio creativo: ${studioAgents} agentes y ${shots} imágenes (esperaba 6 y 7)`);
+    const listingTitle = await page.getByTestId("studio-listing-title").innerText();
+    if (listingTitle.length > 200) throw new Error(`estudio creativo: título de ${listingTitle.length} caracteres`);
+    await page.screenshot({ path: OUT + "36-estudio.png", fullPage: true });
+    console.log("estudio creativo:", studioAgents, "agentes ·", shots, "imágenes ·", listingTitle.slice(0, 80));
     await page.goto(BASE + "/director");
   }
   // the whole team works for the project: 33 nodes (+ the sector specialists) with their status; «put the team to work now» runs a cycle with the Director's orders
   const members = await page.locator('[data-testid="team-member"]').count();
-  if (members < 33) throw new Error(`director: ${members} miembros del equipo (esperaba al menos 33)`);
+  if (members < 41) throw new Error(`director: ${members} miembros del equipo (esperaba al menos 41)`);
   await page.click('[data-testid="director-team-now"]');
   await page.locator('[data-testid="director-team-summary"]').waitFor({ timeout: 120000 });
   await page.waitForLoadState("networkidle");

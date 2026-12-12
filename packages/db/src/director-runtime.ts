@@ -10,7 +10,7 @@
  */
 import { evaluatePortfolio, type CandidateInput } from "@evolvix/gatekeeper";
 import {
-  AUTOPILOT_POLICY, DIRECTOR_POLICY, directorLines, nicheDossier, type Dossier, type XrayRow, directorOrders, directorPlan, directorTeam, localClock, teamVerdict,
+  AUTOPILOT_POLICY, DIRECTOR_POLICY, creativeStudio, type CreativeStudio, directorLines, nicheDossier, type Dossier, type XrayRow, directorOrders, directorPlan, directorTeam, localClock, teamVerdict,
   type DirectorBudget, type DirectorCandidate, type DirectorOrders, type DirectorPlan, type DirectorPolicy, type TeamFacts, type TeamProposal, type TeamVerdict,
 } from "@evolvix/ops";
 import { ORG } from "@evolvix/intelligence";
@@ -196,6 +196,24 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
   }
 
   /** The whole org chart and what each node is doing for the project right now (read only). */
+  /**
+   * The creative studio (Head of Marketing + Head of Design) of the latest plan's chosen product: its latest evaluation input
+   * and the brand the Brand Architect put it in. Pure computation over what is stored; read only.
+   */
+  async function studio(): Promise<{ planId: string; studio: CreativeStudio } | null> {
+    const last = await latest();
+    const chosen = last?.plan.chosen;
+    if (!last || !chosen) return null;
+    const [evaluation, brandsRow] = await Promise.all([
+      db.gatekeeperEvaluation.findFirst({ where: { productId: chosen.productId }, orderBy: [{ evaluatedAt: "desc" }, { id: "desc" }], select: { input: true } }),
+      db.winnersReport.findFirst({ orderBy: { reportDate: "desc" }, select: { brands: true } }),
+    ]);
+    if (!evaluation?.input) return null;
+    const brands = (brandsRow?.brands ?? []) as Array<{ codename: string; status: string; products: Array<{ productId: string }> }>;
+    const brand = brands.find((b) => b.products.some((p) => p.productId === chosen.productId)) ?? null;
+    return { planId: last.id, studio: creativeStudio({ candidate: evaluation.input as unknown as CandidateInput, plan: chosen, brand: brand ? { codename: brand.codename, status: brand.status } : null }) };
+  }
+
   async function team() {
     const now = clock();
     const chosen = await chosenNow();
@@ -232,6 +250,8 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
       // plans saved before the launch desk have no `desk`
       desk: last?.plan.chosen?.desk ? { departments: last.plan.chosen.desk.departments, specialists: last.plan.chosen.desk.specialists } : null,
     };
+    const st = chosen && last?.plan.chosen?.productId === chosen.productId ? await studio().catch(() => null) : null;
+    if (st) facts.studio = { departments: st.studio.departments };
     return directorTeam(facts);
   }
 
@@ -297,7 +317,7 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     return { planId: last.id, dossier: d };
   }
 
-  return { run, latest, history, currentBudget, orders, team, dossier, policy };
+  return { run, latest, history, currentBudget, orders, team, dossier, studio, policy };
 }
 
 export type DirectorRuntime = ReturnType<typeof createDirectorRuntime>;

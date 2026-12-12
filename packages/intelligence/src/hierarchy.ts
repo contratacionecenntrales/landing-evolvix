@@ -11,7 +11,7 @@ export interface AgentNode {
   role: AgentRole;
   title: string;
   reportsTo: string | null;
-  department: "EXECUTIVE" | "MARKET_INTELLIGENCE" | "PRODUCT_SUPPLY" | "GROWTH" | "PLATFORM" | "IMPORT" | "LEGAL" | "TAX" | "SECTORS" | "LOGISTICS" | "QUALITY";
+  department: "EXECUTIVE" | "MARKET_INTELLIGENCE" | "PRODUCT_SUPPLY" | "GROWTH" | "PLATFORM" | "IMPORT" | "LEGAL" | "TAX" | "SECTORS" | "LOGISTICS" | "QUALITY" | "MARKETING" | "DESIGN";
   /** Sources or tools the agent works with. */
   scope: string[];
   /** Active in the V2 hierarchy (stage 1: market intelligence · stage 2: product & supply · stage 3: growth & launch). */
@@ -48,6 +48,12 @@ export const ORG: AgentNode[] = [
     reportsTo: "PROJECT_DIRECTOR", department: "LOGISTICS", scope: ["Agente de Logística"], swarm: false },
   { key: "HEAD_QUALITY", name: "Head of Quality", level: 2, role: "MANAGER", title: "Muestras, defectos de la competencia que hay que corregir e inspección antes del envío",
     reportsTo: "PROJECT_DIRECTOR", department: "QUALITY", scope: ["Agente de Calidad"], swarm: false },
+
+  // Estudio creativo (2026-12-12) · marketing and design of the launch: positioning, listing, creators; brand, gallery, packaging
+  { key: "HEAD_MARKETING", name: "Director de Marketing", level: 2, role: "MANAGER", title: "Posicionamiento, listing en inglés, cupón, Vine, creadores y KPI del lanzamiento",
+    reportsTo: "PROJECT_DIRECTOR", department: "MARKETING", scope: ["Estratega de marca", "Copywriter", "Agente de creadores y UGC"], swarm: false },
+  { key: "HEAD_DESIGN", name: "Director de Diseño", level: 2, role: "MANAGER", title: "Identidad de marca, galería de 7 imágenes, A+, vídeo y packaging",
+    reportsTo: "PROJECT_DIRECTOR", department: "DESIGN", scope: ["Diseñador de marca", "Diseñador de listing", "Diseñador de packaging"], swarm: false },
 
   { key: "SCOUT_TIKTOK", name: "TikTok Shop & Viral Spy", level: 1, role: "SCOUT", title: "Productos explosivos, afiliados, creadores y hooks (US, UK, ES, DE)",
     reportsTo: "HEAD_MARKET_INTEL", department: "MARKET_INTELLIGENCE", scope: ["TikTok Shop (scraper)"], swarm: true },
@@ -89,6 +95,19 @@ export const ORG: AgentNode[] = [
     reportsTo: "HEAD_LOGISTICS", department: "LOGISTICS", scope: ["medidas del producto", "cotización de flete", "calendario del plan"], swarm: false },
   { key: "QUALITY_AGENT", name: "Agente de Calidad (muestras e inspección)", level: 1, role: "ANALYST", title: "Lista de las muestras con los defectos de las reseñas de la competencia e inspección AQL del lote",
     reportsTo: "HEAD_QUALITY", department: "QUALITY", scope: ["reseñas 1-3★ (M08)", "ANSI/ASQ Z1.4"], swarm: false },
+
+  { key: "BRAND_STRATEGIST", name: "Estratega de marca", level: 1, role: "ANALYST", title: "Posiciona sobre los defectos de la competencia que la fábrica corrige; precio frente al top 10",
+    reportsTo: "HEAD_MARKETING", department: "MARKETING", scope: ["reseñas 1-3★ (M08)", "Xray top 10", "plan del Director"], swarm: false },
+  { key: "COPYWRITER", name: "Copywriter (listing en inglés)", level: 1, role: "ANALYST", title: "Título, 5 bullets, descripción y backend con las keywords que venden, dentro de los límites de Amazon",
+    reportsTo: "HEAD_MARKETING", department: "MARKETING", scope: ["Cerebro", "Magnet", "certificados obtenidos"], swarm: false },
+  { key: "CREATOR_MANAGER", name: "Agente de creadores y UGC", level: 1, role: "ANALYST", title: "Creadores de TikTok, muestras, comisión de afiliado y vídeos que pasan a anuncios",
+    reportsTo: "HEAD_MARKETING", department: "MARKETING", scope: ["demostrabilidad 3 s", "comisión de afiliado"], swarm: false },
+  { key: "BRAND_DESIGNER", name: "Diseñador de marca", level: 1, role: "ANALYST", title: "Paleta del sector, tipografía, brief del logo y del nombre",
+    reportsTo: "HEAD_DESIGN", department: "DESIGN", scope: ["Arquitecto de marcas", "Agente de Marca"], swarm: false },
+  { key: "LISTING_DESIGNER", name: "Diseñador de listing (galería, A+ y vídeo)", level: 1, role: "ANALYST", title: "7 imágenes con las medidas reales y las normas de Amazon, 5 módulos A+ y vídeo de 30 s",
+    reportsTo: "HEAD_DESIGN", department: "DESIGN", scope: ["medidas del producto", "promesas del listing"], swarm: false },
+  { key: "PACKAGING_DESIGNER", name: "Diseñador de packaging", level: 1, role: "ANALYST", title: "Caja con holgura, marcado de origen, etiqueta FNSKU y tarjeta de bienvenida",
+    reportsTo: "HEAD_DESIGN", department: "DESIGN", scope: ["medidas del producto", "normas FBA"], swarm: false },
 ];
 export const MISSION_SCOUTS = ["SCOUT_TIKTOK", "SCOUT_META", "SCOUT_FACTORY", "SCOUT_ARBITRAGE", "HUNTER"] as const;
 export type MissionScout = (typeof MISSION_SCOUTS)[number];

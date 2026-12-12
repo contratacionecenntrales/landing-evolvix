@@ -28,3 +28,5 @@ export * from "./competitors.js";
 export * from "./inventory.js";
 export * from "./rigor.js";
 export * from "./dossier.js";
+export * from "./studio.js";
+export * from "./live.js";

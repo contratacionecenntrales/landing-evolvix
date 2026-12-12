@@ -127,6 +127,8 @@ export interface TeamFacts {
   orders: DirectorOrders;
   /** The launch desk of the Director's latest plan (import & customs, brand & legal, tax, sectors); null = no plan yet. */
   desk?: Pick<DeskReport, "departments" | "specialists"> | null;
+  /** The creative studio (Head of Marketing + Head of Design) on the chosen product. */
+  studio?: { departments: Array<{ headKey: string; name: string; status: "OK" | "ATENCION"; agents: Array<{ key: string; status: "OK" | "ATENCION"; summary: string }> }> } | null;
 }
 
 export interface TeamRoster { members: TeamMember[]; verdict: TeamVerdict; summary: string; working: number }
@@ -152,11 +154,23 @@ export function directorTeam(f: TeamFacts): TeamRoster {
   const deskMember = (base: Omit<TeamMember, "status" | "verdict" | "note" | "at" | "href">, a: { status: DeskStatus; summary: string }): TeamMember =>
     ({ ...base, status: DESK_STATUS[a.status], verdict: DESK_VERDICT[a.status], note: trim(a.summary, 200), at: f.plan?.at ?? null, href: "/director#mesa" });
 
+  const studioAgents = new Map((f.studio?.departments ?? []).flatMap((d) => d.agents.map((a) => [a.key, a] as const)));
+  const studioHeads = new Map((f.studio?.departments ?? []).map((d) => [d.headKey, d] as const));
+  const studioMember = (base: Omit<TeamMember, "status" | "verdict" | "note" | "at" | "href">, a: { status: "OK" | "ATENCION"; summary: string }): TeamMember =>
+    ({ ...base, status: "HECHO", verdict: DESK_VERDICT[a.status], note: trim(a.summary, 200), at: f.plan?.at ?? null, href: "/director/estudio" });
+
   const orgMembers = f.org.map((n): TeamMember => {
     const base = { key: n.key, name: n.name, level: n.level, department: n.department, reportsTo: n.reportsTo };
     const idle = (note: string): TeamMember => ({ ...base, status: REVIEW_TEAM.has(n.key) && reviewOrdered ? "ENCARGADO" : MISSION_TEAM.has(n.key) && missionOrdered ? "ENCARGADO" : "EN_ESPERA", verdict: null, note: REVIEW_TEAM.has(n.key) && reviewOrdered ? "Revisión encargada por el Director para este ciclo." : MISSION_TEAM.has(n.key) && missionOrdered ? "Misión encargada por el Director para este ciclo." : note, at: null, href: null });
     if (!f.product) return { ...base, status: "EN_ESPERA", verdict: null, note: "Sin producto elegido: sigue con su trabajo habitual del piloto automático.", at: null, href: null };
 
+    const studioAgent = studioAgents.get(n.key);
+    if (studioAgent) return studioMember(base, studioAgent);
+    const studioHead = studioHeads.get(n.key);
+    if (studioHead) return studioMember(base, { status: studioHead.status, summary: `${studioHead.name}: ${studioHead.agents.length} agente(s) preparan el lanzamiento${studioHead.status === "ATENCION" ? " (con puntos a vigilar)" : ""}.` });
+    if (["HEAD_MARKETING", "HEAD_DESIGN", "BRAND_STRATEGIST", "COPYWRITER", "CREATOR_MANAGER", "BRAND_DESIGNER", "LISTING_DESIGNER", "PACKAGING_DESIGNER"].includes(n.key)) {
+      return { ...base, status: "EN_ESPERA", verdict: null, note: "Prepara la marca y el lanzamiento sobre el plan del Director: aún no hay un plan calculado.", at: null, href: "/director/estudio" };
+    }
     const deskAgent = deskAgents.get(n.key);
     if (deskAgent) return deskMember(base, deskAgent);
     const deskHead = deskHeads.get(n.key);

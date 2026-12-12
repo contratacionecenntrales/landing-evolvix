@@ -485,6 +485,29 @@ explicación), el mercado en números (facturación de la primera página, banda
 competencia con **sus fotos** (catálogo de SP-API: una que no llega se queda vacía, nunca una foto de archivo), el hueco que dejan las reseñas, los
 números del plan y el control de riesgo, las **marcas y sub-nichos** del Arquitecto de marcas, por qué no los otros, riesgos y fuentes.
 
+## Centro de mando en vivo y estudio creativo (2026-12-12)
+
+- **Diseño War Room**: tema oscuro único con brillo turquesa, paneles de vidrio, barra lateral por secciones con la sala activa
+  resaltada y barra superior con el estado y el reloj de Madrid. Paleta de gráficos validada para el fondo oscuro (turquesa,
+  ámbar y violeta; contraste y daltonismo comprobados).
+- **Centro de mando en vivo** (`/`): `GET /api/live` (SSE) empuja cada 4 s una foto exacta de las tablas (`liveBoard`, puro, política
+  `evolvix-live-2026.12`):
+  - KPI con curvas: productos y evaluaciones por día, ejecuciones de agentes por hora y su tasa de éxito, tokens, alertas y la primera inversión;
+  - barras de la actividad del enjambre cada 5 min (2 h) y flujo de actividad en directo (enjambre, agentes, alertas, piloto y decisiones);
+  - radar de los agentes que trabajan en ese instante y estado de la plataforma (worker, piloto, CEO delegado, Top 5).
+- **Estudio creativo** (`/director/estudio`, `creativeStudio`, puro, `evolvix-studio-2026.12`): dos departamentos nuevos reportan al Director.
+  - **Director de Marketing**: Estratega de marca, Copywriter y Agente de creadores y UGC. Prepara:
+    - el posicionamiento sobre los defectos de la competencia que la fábrica corrige;
+    - el listing en inglés con las keywords por volumen, dentro de los límites de Amazon;
+    - cupón, Vine, TikTok y KPI con «qué hacer si no».
+  - **Director de Diseño**: Diseñador de marca, de listing y de packaging. Prepara:
+    - la paleta del sector, la tipografía y los briefs del logo y del nombre;
+    - 7 imágenes con las medidas reales y las normas de la principal, el A+ y el vídeo de 30 s;
+    - una caja con marcado de origen y la FNSKU.
+  - Calendario creativo con fechas atadas al plan.
+  - Ningún claim de certificado sin el certificado. Las fotos, el logo, el nombre y la publicación los hace una persona.
+- El organigrama pasa a 41 puestos.
+
 ## Puesta en marcha en un servidor (Fase 12)
 
 Necesitas un servidor Linux con Docker (2 vCPU y 4 GB bastan para empezar) y, para HTTPS, un dominio apuntando a él.

@@ -7,12 +7,14 @@ import { VerdictBadge } from "@/components/verdict-badge";
 import { dateTime, MARKETPLACE_LABEL } from "@/lib/format";
 import { getRepos } from "@/lib/niche";
 import { activePolicy } from "@/lib/learning";
+import { getLive } from "@/lib/live";
+import { LiveBoard } from "@/components/live-board";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const { evaluations, projects } = getRepos();
-  const [all, niches, policy] = await Promise.all([evaluations.list(200), projects.list(), activePolicy()]);
+  const [all, niches, policy, live] = await Promise.all([evaluations.list(200), projects.list(), activePolicy(), getLive().snapshot()]);
 
   // Latest evaluation per product.
   const latest = [...new Map(all.map((e) => [e.product.id, e])).values()];
@@ -21,9 +23,11 @@ export default async function DashboardPage() {
   const ranked = [...latest].sort((a, b) => Number(b.totalScore) - Number(a.totalScore));
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <header>
-        <h1 className="text-xl font-semibold">Panel de evaluación de productos</h1>
+    <div className="mx-auto flex max-w-[1500px] flex-col gap-6">
+      <LiveBoard initial={live} />
+
+      <header className="mt-4">
+        <h2 className="text-lg font-semibold">Panel de evaluación de productos</h2>
         <p className="text-sm text-ink-2">12-Point Gatekeeper · política <Link href="/aprendizaje" className="underline">{policy.version}</Link></p>
       </header>
 

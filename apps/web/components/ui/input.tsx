@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import type { InputHTMLAttributes, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 
-const base = "w-full rounded-md border border-line bg-surface px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-accent";
+const base = "w-full rounded-lg border border-line bg-surface-2/70 px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-accent";
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(base, "h-9", className)} {...props} />;

@@ -284,7 +284,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
   });
 
   it("F6: misión del enjambre sobre Postgres (organigrama, tareas, eventos en serie, informes, brief, Hunter con Helium 10)", async () => {
-    expect(await repos.swarm.syncHierarchy()).toBe(33);
+    expect(await repos.swarm.syncHierarchy()).toBe(41);
     const head = await db!.agentHierarchy.findUniqueOrThrow({ where: { key: "HEAD_MARKET_INTEL" }, include: { subordinates: true } });
     expect(head).toMatchObject({ level: 2, reportsTo: "JARVIS" });
     expect(head.subordinates.map((s) => s.key).sort()).toEqual(["HUNTER", "SCOUT_ARBITRAGE", "SCOUT_FACTORY", "SCOUT_META", "SCOUT_TIKTOK"]);
@@ -1091,6 +1091,16 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
         for (const c of dos!.dossier.competitors) expect(c.image === null || c.image.startsWith("/sandbox/amazon/")).toBe(true);
         expect(dos!.dossier.competitorImagesNote).toMatch(/SP-API Catalog|sin Xray/);
       } else expect(dos).toBeNull();
+
+      // the creative studio (Head of Marketing + Head of Design) of the same product, and both heads in the team
+      const st = await rt.studio();
+      if (again.plan.chosen) {
+        expect(st!.studio.productId).toBe(again.plan.chosen.productId);
+        expect(st!.studio.design.gallery).toHaveLength(7);
+        expect(st!.studio.marketing.listing.title.length).toBeLessThanOrEqual(200);
+        const team = await rt.team();
+        expect(team.members.find((m) => m.key === "HEAD_MARKETING")!.href).toBe("/director/estudio");
+      } else expect(st).toBeNull();
     } finally {
       await db!.directorPlan.deleteMany({ where: { id: { in: ids } } });
     }
