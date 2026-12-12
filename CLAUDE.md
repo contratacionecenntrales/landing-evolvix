@@ -143,7 +143,8 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── docs/mejora-continua.md       # F14: protocolo del agente de código (cada 6 h, una mejora por pasada en su rama)
 ├── Dockerfile · docker-compose.prod.yml · .env.production.example   # F12·E3: servidor (web, worker, migraciones, HTTPS)
-├── deploy/hostalia/              # instalar.sh (Docker, cortafuegos, secretos generados en el servidor, HTTPS, copia diaria) · ia.sh (clave de OpenAI y modelos) · actualizar.sh · copia.sh · captura.sh (F12·E2) · guía
+├── deploy/aws/                   # README.md (Lightsail + RDS, paso a paso) · migrar-a-rds.sh (Docker → RDS con comprobación de filas y vuelta atrás automática)
+├── deploy/hostalia/              # db.sh (funciones de base de datos: Docker o externa) · instalar.sh (Docker, cortafuegos, secretos generados en el servidor, HTTPS, copia diaria) · ia.sh (clave de OpenAI y modelos) · actualizar.sh · copia.sh · captura.sh (F12·E2) · guía
 ├── .env.example
 ├── apps/
 │   ├── worker/                   # F5 ✅ BullMQ: `pnpm worker` (trabajos + tareas programadas), cli.ts (ops:sync, ops:briefing, ops:study, ops:swarm, ops:portfolio, ops:watch)
@@ -484,6 +485,7 @@ docker compose -f docker-compose.prod.yml up -d --build   # servidor completo (v
 bash deploy/hostalia/instalar.sh --dominio <dominio> [--modo SANDBOX]   # VPS de Hostalia: todo en un comando (como root, en el repo clonado)
 bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → reconstruir → migrar → preflight
 bash deploy/hostalia/captura.sh [FUENTE…]        # F12·E2: primera captura real anonimizada (exige LIVE) → captures/captura-<instante>.tar.gz
+sudo bash deploy/aws/migrar-a-rds.sh             # AWS: pasa la base de datos de Docker a RDS (comprueba filas; si algo falla vuelve sola a Docker)
 bash deploy/hostalia/ia.sh                       # IA de OpenAI: pide la clave sin mostrarla, modelos de chat y embeddings → .env.production, reinicia y prueba
 pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
 pnpm ops:autopilot --delegate | --no-delegate  # F16: delegar las decisiones en el CEO delegado (por defecto) o volver a decidir tú
@@ -1305,6 +1307,12 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     funciona con el 10 % de los ingresos, Foldly salió del top), FoldEat bajó el precio un 15 % sin vender más.
   - 642 tests (123 gatekeeper · 61 connectors · 42 marketplaces · 65 agents · 55 intelligence · 46 jarvis · 191 ops · 38 integración · 21 web) + smoke E2E.
 
+- **Despliegue en AWS** (2026-12-12; el CEO: «es mejor idea usar el hosting de AWS»): `deploy/aws/README.md` (Lightsail con el mismo instalador
+  de Hostalia, región us-east-1; después RDS PostgreSQL 16 por emparejamiento de VPC, sin acceso público) y `deploy/aws/migrar-a-rds.sh` (exige una
+  base vacía con pgvector, copia de seguridad antes, copia, compara filas de 10 tablas y vuelve sola a Docker si la aplicación no arranca).
+  `deploy/hostalia/db.sh` (funciones compartidas) y `copia.sh` copia también una base de datos externa. Probado contra un Postgres con TLS y una
+  contraseña con `#@/ñ`: camino bueno (mismas filas, preflight listo) y camino de fallo (vuelve a Docker con la web arriba).
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
@@ -1587,6 +1595,12 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - El límite de intentos vive en memoria del proceso web (se reinicia con él); detrás de Caddy el cliente sale de `X-Forwarded-For`.
   - La web escucha en 127.0.0.1 por defecto: se publica por Caddy (`--profile https`) u otro proxy con HTTPS.
   - La imagen lleva el monorepo completo (los paquetes son fuentes TS y el worker corre con `tsx`): más grande, pero un único artefacto.
+  - **AWS** (`deploy/aws/`, 2026-12-12): Lightsail (mismo instalador; vale cualquier Ubuntu/Debian) y, después, RDS PostgreSQL 16 por
+    emparejamiento de VPC, sin acceso público. `migrar-a-rds.sh` exige una base de datos vacía con pgvector, para la web durante la copia, compara
+    filas y vuelve sola a Docker si la aplicación no arranca; deja `DATABASE_URL_DOCKER_ANTERIOR` para volver atrás. `copia.sh` copia contra
+    `DATABASE_URL` cuando es externa (cliente Postgres 16 en un contenedor; la URL viaja por variable de entorno) y rechaza una copia sin tablas.
+    Las URL de Prisma llevan parámetros propios (`connection_limit`, `schema`…) que `db.sh` quita antes de psql/pg_dump. Probado con un Postgres
+    con TLS y contraseña con `#@/ñ`: 10 tablas con las mismas filas, preflight listo, y el camino de fallo vuelve a Docker con la web arriba.
   - **Hostalia** (`deploy/hostalia/`): VPS sin panel (Ubuntu/Debian, root). El repositorio se clona con una deploy key de solo lectura;
     `instalar.sh` genera `.env`/`.env.production` (600) con `openssl rand` solo si no existen (nunca los pisa) y muestra la contraseña de
     acceso una vez. Copia diaria `pg_dump` a `backups/` (14 días, en el mismo servidor: descargarla o contratar backup externo).

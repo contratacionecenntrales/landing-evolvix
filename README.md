@@ -572,6 +572,13 @@ escenario base, sin pérdidas en el conservador, caja de vuelta en ≤ 240 días
   - Ningún claim de certificado sin el certificado. Las fotos, el logo, el nombre y la publicación los hace una persona.
 - El organigrama pasa a 41 puestos.
 
+## En AWS (Lightsail y RDS)
+
+`deploy/aws/README.md`: el mismo paquete y el mismo instalador en un servidor **Lightsail** (Ubuntu 24.04, 4 GB) con instantáneas automáticas y,
+cuando haya dinero real en juego, la base de datos en **RDS PostgreSQL 16** con `sudo bash deploy/aws/migrar-a-rds.sh`: comprueba RDS (versión,
+pgvector, vacía), copia los datos con la web parada, compara las filas, cambia `DATABASE_URL` (TLS) y, si la aplicación no arranca contra RDS,
+vuelve sola a la base de datos de Docker. La copia diaria (`deploy/hostalia/copia.sh`) sigue funcionando contra RDS.
+
 ## Puesta en marcha en un servidor (Fase 12)
 
 Necesitas un servidor Linux con Docker (2 vCPU y 4 GB bastan para empezar) y, para HTTPS, un dominio apuntando a él.
