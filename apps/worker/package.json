@@ -27,7 +27,8 @@
     "reviews": "tsx src/cli.ts reviews",
     "competitors": "tsx src/cli.ts competitors",
     "demand": "tsx src/cli.ts demand",
-    "autopilot": "tsx src/cli.ts autopilot"
+    "autopilot": "tsx src/cli.ts autopilot",
+    "sellers": "tsx src/cli.ts sellers"
   },
   "dependencies": {
     "@evolvix/connectors": "workspace:*",

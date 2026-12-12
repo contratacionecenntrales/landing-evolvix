@@ -284,10 +284,10 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
   });
 
   it("F6: misión del enjambre sobre Postgres (organigrama, tareas, eventos en serie, informes, brief, Hunter con Helium 10)", async () => {
-    expect(await repos.swarm.syncHierarchy()).toBe(42);
+    expect(await repos.swarm.syncHierarchy()).toBe(43);
     const head = await db!.agentHierarchy.findUniqueOrThrow({ where: { key: "HEAD_MARKET_INTEL" }, include: { subordinates: true } });
     expect(head).toMatchObject({ level: 2, reportsTo: "JARVIS" });
-    expect(head.subordinates.map((s) => s.key).sort()).toEqual(["HUNTER", "SCOUT_ARBITRAGE", "SCOUT_FACTORY", "SCOUT_META", "SCOUT_TIKTOK"]);
+    expect(head.subordinates.map((s) => s.key).sort()).toEqual(["HUNTER", "SCOUT_ARBITRAGE", "SCOUT_FACTORY", "SCOUT_META", "SCOUT_TIKTOK", "SELLER_ANALYST"]);
 
     const pets = await repos.projects.create({ name: "Mascotas enjambre test", marketplace: "AMAZON_US" });
     for (const [report, file] of [["XRAY", "xray-pet-accessories.csv"], ["CEREBRO", "cerebro-pet-accessories.csv"]] as const) {

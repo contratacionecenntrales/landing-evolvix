@@ -61,6 +61,10 @@ export const XRAY_SPEC: ReportSpec = {
     f("salesTrend90d", "percent", false, "salestrend90days", "salestrend90dayspercent", "salestrend"),
     f("displayOrder", "integer", false, "displayorder", "position"),
     f("sponsored", "boolean", false, "sponsored", "issponsored"),
+    // seller intelligence: how old the listing and the seller are, and how fast reviews come in
+    f("createdAt", "string", false, "creationdate", "datefirstavailable", "dateavailable", "listingcreated"),
+    f("sellerAgeMonths", "integer", false, "selleragemo", "selleragemonths", "sellerage"),
+    f("reviewVelocity", "integer", false, "reviewvelocity", "reviewsvelocity", "reviewspermonth"),
   ],
 };
 

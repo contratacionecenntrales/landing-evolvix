@@ -1407,3 +1407,18 @@ model CatalogProduct {
   @@unique([scanId, key])
   @@index([scanId, rank])
 }
+
+/// Analista de vendedores: one report per local date (Europe/Madrid); recomputing the same day replaces it.
+model SellerIntelReport {
+  id            String   @id @default(cuid())
+  reportDate    String   @unique
+  trigger       String
+  mode          String
+  policyVersion String
+  inputHash     String
+  /// The whole `sellerIntel` report: sellers, lessons, niche competition, contested products, outsiders, data notes.
+  report        Json
+  summary       Json
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}

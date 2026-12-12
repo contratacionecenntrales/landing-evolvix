@@ -616,6 +616,22 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("escáner:", scanned, "productos ·", coverage, "marketplaces ·", candidates, "candidatos ·", (await page.getByTestId("catalog-next").innerText()).slice(0, 80));
   await page.screenshot({ path: OUT + "39-escaner-producto.png", fullPage: true });
 
+  // Analista de vendedores: re-reads every seller, the niches' competition and the contested products
+  await page.goto(BASE + "/vendedores");
+  await page.getByTestId("sellers-run").click();
+  await page.waitForURL(/\/vendedores$/, { timeout: 60000 });
+  await page.getByTestId("sellers-kpis").waitFor({ timeout: 30000 });
+  const sellerRows = await page.getByTestId("sellers-row").count();
+  const nicheRows = await page.getByTestId("sellers-niche").count();
+  if (sellerRows < 10) throw new Error(`vendedores: ${sellerRows} vendedores (esperaba al menos 10)`);
+  if (nicheRows < 1) throw new Error("vendedores: ninguna fila de competencia por nicho");
+  if (!(await page.getByTestId("sellers-newcomer").count())) throw new Error("vendedores: ningún vendedor nuevo en los datos de demostración");
+  if (!(await page.getByTestId("sellers-contested-row").count())) throw new Error("vendedores: sin productos con competencia");
+  await page.screenshot({ path: OUT + "40-vendedores.png", fullPage: true });
+  await page.locator('[data-testid="sellers-newcomer"] a').first().click();
+  await page.getByTestId("seller-investments").waitFor({ timeout: 30000 });
+  console.log("vendedores:", sellerRows, "vendedores ·", nicheRows, "nichos ·", await page.locator("[data-testid=seller-detail] h1").first().innerText());
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

@@ -17,6 +17,7 @@
  * pnpm ops:catalog ["kw1, kw2"] [--mp=AMAZON_US,EBAY_US,…] [--json] — escáner de catálogo: barre los marketplaces y analiza cada producto uno a uno.
  * pnpm ops:brain [--json] — El Cerebro: avance hacia el objetivo, cuello de botella, órdenes y lo aprendido (sin ejecutar: lo ejecuta cada ciclo).
  * pnpm ops:director [--budget=6000] [--ppc=1500|--ppc=none] [--sin-extras] [--json] — Director de Proyecto: plan de la primera inversión.
+ * pnpm ops:sellers [--json]           — Analista de vendedores: quién vende, quién es nuevo, en qué invierte, qué le funciona y la competencia por nicho.
  * pnpm ops:winners [--json]           — F17: the day's Top 5 (at most 5 products that pass every gate) and the brand plans by sector.
  * pnpm ops:autopilot [--plan|--pause|--resume|--delegate|--no-delegate] — F15: run one autopilot cycle now (missions, re-evaluations, Jarvis reviews and, F16, the delegated CEO's decisions), only show the plan, or flip the switches.
  * pnpm ops:portfolio [archivo.csv | --pipeline | --round=<id>] [--queue] — bulk analysis in rounds (análisis masivo).
@@ -24,7 +25,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, parseKeywords, type ReadinessRunOptions } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, parseKeywords, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
@@ -253,6 +254,19 @@ try {
     const sp = await createSpendRuntime({ db: rt.db }).today();
     console.log(`Gasto de hoy · ${sp.date} · ${sp.mode} · ${sp.policyVersion}`);
     console.log(sp.lines.map((l) => `  ${l}`).join("\n"));
+  } else if (cmd === "sellers") {
+    const r = await createSellerIntelRuntime({ db: rt.db }).run("cli");
+    if (rest.includes("--json")) console.log(JSON.stringify(r.report, null, 2));
+    else {
+      console.log(r.lines.join("\n"));
+      console.log("\nVendedores (facturación al mes):");
+      for (const s of r.report.sellers) console.log(`  ${s.outcome.padEnd(11)} ${s.name}: ${s.summary}`);
+      if (r.report.outsiders.length) {
+        console.log("\nInvierten fuera de la primera página de Amazon:");
+        for (const o of r.report.outsiders.slice(0, 10)) console.log(`  · ${o.name}: ${o.detail}`);
+      }
+      for (const n of r.report.dataNotes) console.log(`  ! ${n}`);
+    }
   } else if (cmd === "winners") {
     const w = await createWinnersRuntime({ db: rt.db }).run("cli");
     if (rest.includes("--json")) console.log(JSON.stringify({ report: w.report, brands: w.brands }, null, 2));
@@ -352,7 +366,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|winners|director|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|sellers|winners|director|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

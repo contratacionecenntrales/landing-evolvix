@@ -2,7 +2,7 @@ import "server-only";
 import {
   AGENTS, buildSignals, Helium10ParseError, parseHelium10, REPORT_SPECS, type Helium10Report,
 } from "@evolvix/connectors";
-import { createCompetitorWatchRuntime, createRepos, reportOfSource } from "@evolvix/db";
+import { createCompetitorWatchRuntime, createRepos, createSellerIntelRuntime, reportOfSource } from "@evolvix/db";
 import { median } from "./stats";
 
 /** Upload slots, in display order. Each report is routed to its owner agent. */
@@ -37,6 +37,9 @@ export async function uploadReport(projectId: string, report: Helium10Report, fi
     if (report === "XRAY") {
       try { competitorAlerts = (await createCompetitorWatchRuntime().run(projectId, "upload")).alertsCreated; }
       catch (e) { console.error("competitor watch failed", e); } // the upload is stored either way
+      // the Analista de vendedores re-reads every seller with the new photo of page 1
+      try { await createSellerIntelRuntime().run("upload"); }
+      catch (e) { console.error("seller intel failed", e); }
     }
     return { ok: true, report, rowsOk: saved.rowsOk, rowsRejected: saved.rowsRejected, warnings: parsed.warnings, ...(competitorAlerts !== undefined ? { competitorAlerts } : {}) };
   } catch (e) {

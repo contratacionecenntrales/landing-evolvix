@@ -58,6 +58,10 @@ malo**; lo que no cabe queda para el segundo lote y los sub-nichos que faltan va
 une la misma ficha en todos y analiza **cada producto uno a uno** (demanda, precio por marketplace, precio de origen en China, margen de cribado,
 competencia, arbitraje, huecos en Europa, diferenciación, avisos, puntuación, veredicto y siguiente paso; `/escaner`). Ningún marketplace entrega su
 catálogo entero: se barre lo que devuelven sus búsquedas, y el margen es una estimación para ordenar, no para decidir.
+**Analista de vendedores** (2026-12-12): cada día (y tras cada Xray) lee la primera página de cada nicho a lo largo de todos sus exports, los anuncios
+de Meta y las tiendas de TikTok: quién vende, quién es **nuevo**, en qué invierte (PPC, Meta, creadores, precio, reseñas; «sin dato» nunca es «no
+invierte»), si **le funciona** (ingresos, puesto, cuota, valoración) o no, qué rasgos separan a los que ganan de los que pierden (correlación, no causa),
+cómo entran los nuevos, la **competencia de cada nicho** (7 componentes) y qué productos están más disputados (`/vendedores`).
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -125,6 +129,7 @@ caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planif
 | Tienda multi-sub-nicho (2026-12-12 ✅) | `@evolvix/ops` `storePlan` + `subNicheOf` + `storeLines` + `budgetForUnits` (puros, `evolvix-store-2026.12`: un líder por sector × sub-nicho, envío consolidado (fijos ÷ k), MOQ y tope de cobertura de 150 días, k máximo con todos los sub-nichos sin pérdida en el conservador, comparación 1…k, una marca para todos, comprobación de otros marketplaces (mismo stock si es la misma aduana), pendientes PRODUCTO/SIN_DINERO/IDEA, misiones) · `DirectorPlan.plan.store` (sin migración) · `currentBudget` con marketplaces y nicho · temas del piloto en LIVE · sala `/director/tienda` |
 | Diseño v3 «Precision» (2026-12-12 ✅) | tipografía Geist (paquete `geist`, local, sin red) · tokens claros y grafito oscuro en `globals.css` (primario tinta, acento turquesa solo como señal, series validadas en los dos temas) · armazón `components/shell/` (`Sidebar` por áreas con sub-salas del Director, `Topbar` con migas de pan, estado, reloj y tema, `CommandPalette` ⌘K / «/») · navegación única en `lib/nav.ts` (`NAV`, `isActive`, `trail`) · tema en la cookie `evx-theme` (servidor, sin parpadeo) · `components/page-header.tsx` (título, una línea, acciones y «Cómo funciona» plegado; `linkButton`) · primitivas `ui/` y `StatTile` reajustadas · degradados, auroras y texto brillante retirados |
 | Escáner de catálogo (2026-12-12 ✅) | `@evolvix/intelligence` `scanMarketplaces` (borde de E/S) + `analyzeCatalog` (puro, `evolvix-catalog-2026.12`: une fichas por ASIN y por similitud IDF con el título ancla, sin encadenar; demanda (BSR, ventas TikTok, reseñas Walmart, favoritos Etsy, ventas en China), techo de precio en EE. UU., suelo de origen (Temu, AliExpress, eBay desde CN), margen de cribado con tarifas SP-API o comisión por defecto (sin envío → tope), competencia, arbitraje, amplitud, huecos en Amazon UE, personalización de Etsy, 8 avisos, puntuación 30/25/20/15/10, veredicto CANDIDATO/VIGILAR/DESCARTAR, hash) · proveedores oficiales `EbayBrowseClient` (token de aplicación + `item_summary/search`) y `EtsyClient` (Open API v3 `listings/active`) · `fixtures/catalog.json` (`scripts/build-catalog-fixtures.py`) · `@evolvix/db` `createCatalogRuntime` + `CatalogScan`/`CatalogProduct` (migración `catalog_scan`) · conexiones `EBAY` y `ETSY` (15) · salas `/escaner` y `/escaner/[id]` · `pnpm ops:catalog` |
+| Analista de vendedores (2026-12-12 ✅) | `@evolvix/ops` `sellerIntel` + `mergeSameNiches` + `sellerLines` (puros, `evolvix-sellers-2026.12`: vendedor por marca normalizada, nuevos < 12 meses o recién llegados al top 10, inversión por canal con nivel 0-3 o sin dato, FUNCIONA/NO_FUNCIONA/ESTABLE/SIN_SEÑAL por señales entre exports, 11 rasgos con efecto y confianza por el grupo menor, playbook de los nuevos, competencia del nicho (concentración, foso de reseñas, Amazon, anuncios, secuestro, guerra de precios, puerta cerrada; ALTA ≥ 60), productos disputados del pipeline y del escáner, anunciantes de fuera del top, notas de datos) · nichos con la misma primera página fusionados (solapamiento ≥ 0,6) · Xray con `createdAt`/`sellerAgeMonths`/`reviewVelocity` opcionales · `@evolvix/db` `createSellerIntelRuntime` + `SellerIntelReport` (uno por día local; migración `seller_intel`) · acción `WINNERS` del piloto y subida de Xray · nodo `SELLER_ANALYST` (43) · salas `/vendedores` y `/vendedores/[key]` · `pnpm ops:sellers [--json]` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -156,6 +161,7 @@ evolvix/
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   Mejora 10: /usuarios · /auditoria (solo propietario) · /salir (POST, cierra la sesión)
 │       │   │                     #   Escáner: /escaner (barrido, cobertura, productos uno a uno) · /escaner/[id] (análisis de un producto)
+│       │   │                     #   Vendedores: /vendedores (lecciones, nuevos, competencia por nicho, todos, disputados) · /vendedores/[key]
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
 │       │   │                     #   memoria · F6: Managers, enjambre en vivo, Kanban Aprobar/Más datos/Descartar,
@@ -231,6 +237,7 @@ evolvix/
 │   │   ├── src/dossier.ts        #   informe del nicho: nicheDossier (por qué este nicho, mercado, competencia con fotos, marcas y sub-nichos), puro
 │   │   ├── src/studio.ts         #   estudio creativo: creativeStudio (Director de Marketing + Director de Diseño), puro
 │   │   ├── src/live.ts           #   centro de mando en vivo: liveBoard + binCounts (recuentos exactos por ventanas fijas), puros
+│   │   ├── src/sellers.ts        #   Analista de vendedores: sellerIntel (nuevos, inversión, qué funciona, competencia por nicho), puro
 │   │   ├── src/brain.ts          #   El Cerebro: brainThink (percibe, diagnostica, recuerda, decide, ordena) + commandPlan (manda al piloto), puros
 │   │   ├── src/outreach.ts       #   Agente de Contacto con Proveedores: planOutreach (fábricas, RFQ, seguimiento) + parseSupplierReply, puros
 │   │   ├── src/director-team.ts  #   el equipo 24/7 del Director: teamVerdict (veto), directorOrders (revisión y misión por ciclo), directorTeam (20 nodos), puros
@@ -303,7 +310,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -436,6 +443,7 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   sustituidos); sus alertas `COMPETITOR_*` son de evento y llevan `data.importId` de los dos exports comparados
 - **Escáner** `CatalogScan` (barrido: palabras clave, marketplaces, estado, progreso, barridos por palabra × marketplace, resumen y cobertura, hash) ·
   `CatalogProduct` (cada producto con su análisis completo, puesto, veredicto, puntuación y margen; único por barrido × clave; migración `catalog_scan`)
+- **Vendedores** `SellerIntelReport` (uno por fecha local: informe completo de `sellerIntel`, resumen, hash del input, versión de política; migración `seller_intel`)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -487,6 +495,7 @@ pnpm ops:heartbeat        # mejora 9: ¿late el worker? avisa por el webhook si 
 pnpm ops:winners [--json]  # F17: Top 5 de hoy (como mucho 5 que superan todos los filtros) y marcas por sector
 pnpm ops:catalog ["kw1, kw2"] [--mp=AMAZON_US,EBAY_US,…] [--json]   # escáner de catálogo: barre los marketplaces y analiza cada producto uno a uno
 python3 packages/intelligence/scripts/build-catalog-fixtures.py   # regenera las grabaciones SANDBOX de eBay y Etsy
+pnpm ops:sellers [--json]  # Analista de vendedores: quién vende, quién es nuevo, en qué invierte, qué le funciona y competencia por nicho
 pnpm ops:brain [--json]   # El Cerebro: resultados clave, cuello de botella, razonamiento, órdenes y lo aprendido
 pnpm ops:director [--budget=6000] [--ppc=2500|none] [--sin-extras] [--json]   # Director de Proyecto: plan de la primera inversión (lote, costes, plazos, PPC aparte, beneficio, plan de acción)
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
@@ -1277,12 +1286,31 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     12 a vigilar, 38 descartados.
   - 635 tests (123 gatekeeper · 61 connectors · 42 marketplaces · 65 agents · 55 intelligence · 46 jarvis · 186 ops · 36 integración · 21 web) + smoke E2E.
 
+- **Analista de vendedores** (2026-12-12; el CEO: «otro agente que analice vendedores, nuevos vendedores, en qué invierten, qué les funciona y qué no,
+  qué productos tienen más competencia, tenerlo todo muy atado»):
+  - **Motor puro** `sellerIntel` (`evolvix-sellers-2026.12`): cada Xray del nicho es una foto fechada de la primera página; el vendedor es la marca
+    normalizada (o el vendedor, o el ASIN; Amazon aparte). Nuevo = ficha o vendedor de < 12 meses o recién llegado al top 10. Fichas que salen de la
+    primera página cuentan como «no le funciona».
+  - **Inversión** por canal con evidencia: PPC (patrocinado), Meta (anuncios activos y días; emparejado por marca o dominio), TikTok (creadores, vídeos,
+    comisión), precio frente a la mediana (por debajo o premium) y reseñas al mes. Un canal sin cobertura dice «sin dato», nunca «no invierte».
+  - **Resultado**: señales a favor (ingresos +15 %, sube en el ranking, cuota ≥ 5 % siendo nuevo, valoración ≥ 4) y en contra (ingresos −15 %, baja,
+    bajó el precio sin vender más, valoración < 4, salió del top) → FUNCIONA / NO_FUNCIONA / ESTABLE / SIN_SEÑAL.
+  - **Lecciones**: 11 rasgos comparan la tasa de FUNCIONA con y sin el rasgo (grupos ≥ 2, diferencia ≥ 20 pp; confianza por el grupo menor: 8 media, 20 alta).
+  - **Competencia por nicho** (0-100, 7 componentes con peso; el que falta se dice y no puntúa) con la «puerta abierta» (un nuevo que entra) y **productos
+    disputados** (pipeline por la competencia de su nicho y los 15 más disputados del escáner).
+  - Nichos con la misma primera página (solapamiento de ASIN ≥ 0,6) se fusionan: los datos de demostración tenían decenas de copias de pruebas.
+  - `createSellerIntelRuntime` (Xray de todos los nichos, Meta y TikTok de 60 días, último escáner) + `SellerIntelReport`; corre en la acción `WINNERS` del
+    piloto y tras cada subida de Xray. Nodo `SELLER_ANALYST` bajo el Head of Market Intelligence (43 nodos). Salas `/vendedores` y `/vendedores/[key]`.
+  - Datos de demostración: 21 vendedores, 2 nichos (mascotas 89,3 ALTA; contenedores 17,2 BAJA con la puerta abierta de Plegaly), 2 nuevos (Plegaly le
+    funciona con el 10 % de los ingresos, Foldly salió del top), FoldEat bajó el precio un 15 % sin vender más.
+  - 642 tests (123 gatekeeper · 61 connectors · 42 marketplaces · 65 agents · 55 intelligence · 46 jarvis · 191 ops · 38 integración · 21 web) + smoke E2E.
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
   departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector), y el Director de Proyecto
-  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 635 tests, barrido de estrés
+  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 642 tests, barrido de estrés
   de 672 variantes sin problemas, smoke E2E de las 21 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
   registro de auditoría, la última).
 - **Lo único externo**: la clave de OpenAI en el servidor (`bash deploy/hostalia/ia.sh`), el resto de claves reales y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
@@ -1657,6 +1685,10 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   reseñas. Precios de UE/UK con IVA al cambio de la política (`fxPerUsd`), solo para comparar. En Amazon UE se pone precio solo a los ASIN que también
   salieron en Amazon US (una llamada por ficha). El barrido corre desacoplado en el proceso web (sin cola): uno de más de 1 h se da por perdido.
   **Verificar con la primera cuenta real** los campos de eBay (`itemLocation`, `shippingOptions`) y Etsy (`price.divisor`, `num_favorers`, `includes=Images`).
+- **Analista de vendedores**: solo lee e informa (ni evaluaciones, ni etapas, ni alertas). Las cifras de ventas son las estimaciones del Xray. Las lecciones
+  son correlación entre los vendedores del pipeline, no causa: orientan, no prometen. Con un solo Xray por nicho no hay tendencia (casi todo SIN_SEÑAL);
+  sin la columna de patrocinado no hay PPC; sin misiones del enjambre no hay Meta ni TikTok. El emparejamiento con anuncios y tiendas es por nombre o
+  dominio: una marca con otro nombre comercial queda en «anunciantes de fuera del top».
 - **Diseño v3**: el turquesa es señal (estado, foco, sala activa), nunca relleno de botones; el texto nunca usa colores de serie. Una sala nueva
   se añade en `lib/nav.ts` (menú, migas y ⌘K a la vez) y usa `PageHeader`. Los efectos antiguos (`.aurora`, `.shimmer-text`, `.glow-ring`) quedan
   como clases neutras para no romper salas antiguas; no usarlas en salas nuevas.

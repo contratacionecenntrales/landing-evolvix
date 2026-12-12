@@ -135,7 +135,7 @@ describe("organigrama", () => {
       else expect(boss.level).toBe(n.level + 1);
     }
     expect(ORG.filter((n) => n.reportsTo === "PROJECT_DIRECTOR").map((n) => n.key)).toEqual(["HEAD_IMPORT", "HEAD_LEGAL", "HEAD_TAX", "HEAD_SECTORS", "HEAD_LOGISTICS", "HEAD_QUALITY", "HEAD_MARKETING", "HEAD_DESIGN"]);
-    expect(ORG.filter((n) => n.reportsTo === "HEAD_MARKET_INTEL").map((n) => n.key)).toEqual(["SCOUT_TIKTOK", "SCOUT_META", "SCOUT_FACTORY", "SCOUT_ARBITRAGE", "HUNTER"]);
+    expect(ORG.filter((n) => n.reportsTo === "HEAD_MARKET_INTEL").map((n) => n.key)).toEqual(["SCOUT_TIKTOK", "SCOUT_META", "SCOUT_FACTORY", "SCOUT_ARBITRAGE", "HUNTER", "SELLER_ANALYST"]);
   });
 });
 

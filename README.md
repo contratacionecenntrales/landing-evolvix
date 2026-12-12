@@ -37,6 +37,18 @@ de un producto con todas sus fichas.
   marketplace sale «sin configurar» y el resto sigue.
 - Terminal: `pnpm ops:catalog "pet accessories, kitchen gadgets" [--mp=AMAZON_US,EBAY_US] [--json]`.
 
+## Analista de vendedores
+
+`/vendedores` responde quién vende en cada nicho, quién es nuevo, en qué invierte (PPC, Meta, creadores de TikTok, precio, reseñas), qué le funciona
+y qué no, qué rasgos separan a los que ganan de los que pierden, cómo entran los nuevos, cuánta competencia tiene cada nicho y qué productos están
+más disputados. `/vendedores/<clave>` abre un vendedor con su evidencia y sus fichas.
+
+- Lee los Xray de cada nicho (cada export es una foto de la primera página), los anuncios de Meta y las tiendas de TikTok de las misiones y el último
+  escáner. Se recalcula cada día con el piloto automático y tras cada subida de Xray; «Analizar ahora» lo rehace.
+- Para afinarlo: un segundo Xray del mismo nicho (sin él no hay tendencia), la columna de patrocinado y misiones del enjambre sobre el nicho.
+- Las lecciones son correlación, no causa; «sin dato» no significa «no invierte».
+- Terminal: `pnpm ops:sellers [--json]`.
+
 ## Subir exportaciones de Helium 10 (manual)
 
 1. **Nichos e importaciones → Nuevo nicho** (nombre, marketplace, marcas establecidas).

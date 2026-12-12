@@ -33,6 +33,7 @@ import { createSwarmRuntime, type SwarmRuntime } from "./swarm-runtime.js";
 import { createReviewMiningRuntime } from "./reviews-runtime.js";
 import { createSpendRuntime } from "./spend-runtime.js";
 import { createWinnersRuntime } from "./winners-runtime.js";
+import { createSellerIntelRuntime } from "./sellers-runtime.js";
 import { createDirectorRuntime } from "./director-runtime.js";
 import { createOutreachRuntime } from "./outreach-runtime.js";
 import { createBrainRuntime } from "./brain-runtime.js";
@@ -103,6 +104,7 @@ export function createAutopilotRuntime(opts: {
   const learning = createLearningRuntime({ db, env, clock });
   const memory = new JarvisMemory(createEmbedder(env), new MemoryRepo(db));
   const winners = createWinnersRuntime({ db, env, clock });
+  const sellerIntel = createSellerIntelRuntime({ db, env, clock });
   const director = createDirectorRuntime({ db, env, clock });
   const spend = createSpendRuntime({ db, env, clock });
   const reviewMining = createReviewMiningRuntime({ db, env, clock });
@@ -208,6 +210,9 @@ export function createAutopilotRuntime(opts: {
         let plan = "";
         try { plan = ` · Director: ${(await director.run(`autopilot:${cycleId}`)).plan.status}`; }
         catch (e) { plan = ` · Director: no pudo planificar (${shortError(e)})`; }
+        // the Analista de vendedores refreshes its daily report (a failure here never fails the Top 5)
+        try { const si = (await sellerIntel.run(`autopilot:${cycleId}`)).report.summary; plan += ` · Vendedores: ${si.sellers} (${si.newSellers} nuevos, ${si.works} les funciona)`; }
+        catch (e) { plan += ` · Vendedores: no pudo analizar (${shortError(e)})`; }
         return { kind: a.kind, target: `Top 5 de ${w.reportDate}`, status: "SUCCEEDED", detail: `${w.report.picks.length} producto(s) en el Top 5 (${w.report.qualified} de ${w.report.evaluated} superan los filtros) · ${brands} marca(s) propuesta(s)${plan}.` };
       }
       const r = await (await core()).ask({ message: policy.reviewMessage, conversationId: `conv_autopilot-${cycleId}-${i}`, focusEvaluationId: a.evaluationId });

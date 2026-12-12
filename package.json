@@ -44,6 +44,7 @@
     "ops:reviews": "pnpm --filter @evolvix/worker reviews",
     "ops:competitors": "pnpm --filter @evolvix/worker competitors",
     "ops:demand": "pnpm --filter @evolvix/worker demand",
-    "ops:autopilot": "pnpm --filter @evolvix/worker autopilot"
+    "ops:autopilot": "pnpm --filter @evolvix/worker autopilot",
+    "ops:sellers": "pnpm --filter @evolvix/worker sellers"
   }
 }

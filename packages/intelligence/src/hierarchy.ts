@@ -23,7 +23,7 @@ export const ORG: AgentNode[] = [
     scope: ["Executive Briefs", "objetivos de Evolvix Global", "decisiones del CEO"], swarm: true },
 
   { key: "HEAD_MARKET_INTEL", name: "Head of Market Intelligence & Viral Trends", level: 2, role: "MANAGER", title: "Agregación, cruce y filtrado de inteligencia de mercado",
-    reportsTo: "JARVIS", department: "MARKET_INTELLIGENCE", scope: ["TikTok Shop", "Meta Ads Library", "Alibaba/1688", "Amazon/Walmart/Temu/AliExpress", "Helium 10"], swarm: true },
+    reportsTo: "JARVIS", department: "MARKET_INTELLIGENCE", scope: ["TikTok Shop", "Meta Ads Library", "Alibaba/1688", "Amazon/Walmart/Temu/AliExpress", "Helium 10", "Analista de vendedores"], swarm: true },
   { key: "HEAD_PRODUCT_SUPPLY", name: "Head of Product & Supply Chain", level: 2, role: "MANAGER", title: "Sourcing, unit economics y compliance",
     reportsTo: "JARVIS", department: "PRODUCT_SUPPLY", scope: ["Agente Sourcing", "Agente CFO", "Agente Compliance"], swarm: true },
   { key: "HEAD_GROWTH", name: "Head of Growth & Launch", level: 2, role: "MANAGER", title: "Listing/CRO y adquisición",
@@ -65,6 +65,9 @@ export const ORG: AgentNode[] = [
     reportsTo: "HEAD_MARKET_INTEL", department: "MARKET_INTELLIGENCE", scope: ["SP-API (6 Amazon)", "Walmart API", "Temu/AliExpress (scraper)"], swarm: true },
   { key: "HUNTER", name: "Agente Hunter", level: 1, role: "ANALYST", title: "Helium 10 (Xray, Black Box) y validación de 12 puntos",
     reportsTo: "HEAD_MARKET_INTEL", department: "MARKET_INTELLIGENCE", scope: ["Helium 10", "Gatekeeper"], swarm: true },
+  // works every day inside the autopilot and after every Xray upload (not a swarm scout)
+  { key: "SELLER_ANALYST", name: "Analista de vendedores", level: 1, role: "ANALYST", title: "Quién vende, quién es nuevo, en qué invierte, qué le funciona y qué no, y qué nichos y productos tienen más competencia",
+    reportsTo: "HEAD_MARKET_INTEL", department: "MARKET_INTELLIGENCE", scope: ["Xray (todas las subidas)", "Meta Ads", "TikTok Shop", "escáner de catálogo"], swarm: false },
 
   { key: "SOURCING", name: "Agente Sourcing", level: 1, role: "ANALYST", title: "Supply chain y landed cost", reportsTo: "HEAD_PRODUCT_SUPPLY", department: "PRODUCT_SUPPLY", scope: ["cotizaciones", "landed cost"], swarm: true },
   { key: "CFO", name: "Agente CFO", level: 1, role: "ANALYST", title: "Unit economics y caja", reportsTo: "HEAD_PRODUCT_SUPPLY", department: "PRODUCT_SUPPLY", scope: ["Gatekeeper", "cash flow"], swarm: true },
