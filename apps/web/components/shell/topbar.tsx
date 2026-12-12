@@ -8,7 +8,8 @@ import { trail } from "@/lib/nav";
 import { LiveClock } from "@/components/live-clock";
 import { openPalette } from "./command-palette";
 
-export const THEME_COOKIE = "evx-theme";
+import { THEME_COOKIE } from "@/lib/theme";
+export { THEME_COOKIE };
 
 export function setTheme(next: "light" | "dark") {
   document.documentElement.dataset.theme = next;

@@ -69,7 +69,7 @@ export function CommandPalette({ role }: { role: string }) {
         className="w-full max-w-[560px] overflow-hidden rounded-xl border border-line bg-surface shadow-[0_24px_64px_-16px_rgba(10,14,20,0.35)]">
         <div className="flex items-center gap-2.5 border-b border-line px-4">
           <Search aria-hidden className="size-4 text-ink-2" />
-          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca una sala o un comando…" data-testid="palette-input"
+          <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Busca una sala o un comando…" data-testid="palette-input" style={{ outline: "none" }}
             onKeyDown={(e) => {
               if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, shown.length - 1)); }
               else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
