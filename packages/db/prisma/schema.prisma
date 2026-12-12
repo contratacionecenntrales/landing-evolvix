@@ -1,0 +1,1361 @@
+// Evolvix Commerce OS — PostgreSQL (Supabase) + pgvector
+// Money is stored as Decimal(14,4) in the marketplace currency; ratios as Decimal(9,6) fractions.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [vector]
+}
+
+// ─── Enums ─────────────────────────────────────────────────────────────────────
+enum Marketplace {
+  AMAZON_US
+  AMAZON_UK
+  AMAZON_DE
+  AMAZON_FR
+  AMAZON_IT
+  AMAZON_ES
+  TIKTOK_US
+  TIKTOK_UK
+  TIKTOK_DE
+  TIKTOK_FR
+  TIKTOK_IT
+  TIKTOK_ES
+  WALMART_US
+}
+
+enum Region {
+  US
+  EU
+  UK
+}
+
+enum CurrencyCode {
+  USD
+  EUR
+  GBP
+  CNY
+}
+
+enum PipelineStage {
+  DISCOVERED // ingested from Helium 10 / trends
+  SCREENING // Gatekeeper running / awaiting data
+  REVIEW // Gatekeeper REVIEW or awaiting CEO
+  APPROVED // CEO approved → sourcing
+  SOURCING
+  COMPLIANCE
+  LISTING
+  LAUNCHED
+  REJECTED
+  ARCHIVED
+}
+
+enum Verdict {
+  PASS
+  REVIEW
+  REJECT
+}
+
+enum Incoterm {
+  EXW
+  FOB
+  DDP
+}
+
+enum FreightMode {
+  SEA_LCL
+  SEA_FCL
+  AIR
+  EXPRESS
+}
+
+enum CertificationStatus {
+  OBTAINED
+  FEASIBLE
+  NOT_FEASIBLE
+}
+
+enum DataSource {
+  HELIUM10_BLACKBOX
+  HELIUM10_CEREBRO
+  HELIUM10_MAGNET
+  HELIUM10_XRAY
+  HELIUM10_API
+  AMAZON_SPAPI
+  TIKTOK_SHOP_API
+  TIKTOK_CREATIVE_CENTER
+  WALMART_API
+  SCRAPER
+  MANUAL
+  SANDBOX
+}
+
+enum ImportStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum AgentKind {
+  JARVIS
+  HUNTER
+  SOURCING
+  COMPLIANCE
+  LISTING
+  MEDIA_BUYER
+  CFO
+}
+
+enum AgentRunStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum DecisionType {
+  APPROVE
+  REJECT
+  HOLD
+  OVERRIDE_POLICY
+}
+
+enum DatasetKind {
+  COMPETITOR_REVIEWS // pasted 1–5★ reviews of competitors (review mining input)
+  SUPPLIER_QUOTES // supplier quotes (Sourcing / CFO input)
+}
+
+enum MemoryKind {
+  DECISION
+  RISK_CRITERIA
+  PRODUCT_NOTE
+  SUPPLIER_NOTE
+  MARKET_INSIGHT
+  CONVERSATION
+}
+
+enum FeeSourceKind {
+  SP_API_FEES_ESTIMATE
+  TIKTOK_SETTLEMENTS
+  TIKTOK_RATE_CARD
+  WALMART_RATE_CARD
+}
+
+enum OpsJobKind {
+  MARKETPLACE_SYNC
+  DAILY_BRIEFING
+  MARKET_STUDY
+  PORTFOLIO_WATCH
+  LAUNCH_SALES
+  COMPETITOR_WATCH
+}
+
+enum OpsRunStatus {
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum AlertSeverity {
+  CRITICAL
+  WARNING
+  INFO
+}
+
+enum AlertStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+// ─── Catalogue & pipeline ──────────────────────────────────────────────────────
+model Product {
+  id                 String        @id @default(cuid())
+  projectId          String?
+  name               String
+  category           String
+  stage              PipelineStage @default(DISCOVERED)
+  primaryMarketplace Marketplace
+  /// Packaged unit, metric.
+  lengthCm           Decimal       @db.Decimal(10, 2)
+  widthCm            Decimal       @db.Decimal(10, 2)
+  heightCm           Decimal       @db.Decimal(10, 2)
+  weightKg           Decimal       @db.Decimal(10, 3)
+  /// ProductAttributes flags (fragile, lithiumBattery, isDietarySupplement…).
+  attributes         Json
+  /// Reference ASIN for the cross-market Amazon study (own or the competitor to benchmark).
+  /// Falls back to the Amazon listings' external id (AMAZON_US first).
+  referenceAsin      String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  listings       MarketListing[]
+  quotes         SupplierQuote[]
+  compliance     ComplianceRequirement[]
+  evaluations    GatekeeperEvaluation[]
+  reviewInsights ReviewInsight[]
+  keywords       KeywordMetric[]
+  decisions      Decision[]
+  agentRuns      AgentRun[]
+  memories       MemoryEntry[]
+  datasets       ProductDataset[]
+  alerts         Alert[]
+  launches       LaunchOutcome[]
+  launchTracks   LaunchTracking[]
+  marketStudies  MarketStudy[]
+  project        ResearchProject?        @relation(fields: [projectId], references: [id])
+
+  @@index([stage])
+  @@index([projectId])
+}
+
+/// Product × marketplace: target price and fee overrides used for unit economics.
+model MarketListing {
+  id                      String       @id @default(cuid())
+  productId               String
+  marketplace             Marketplace
+  externalId              String? /// ASIN / TikTok product id / Walmart item id
+  sellingPrice            Decimal      @db.Decimal(14, 4)
+  currency                CurrencyCode
+  dutyRate                Decimal      @db.Decimal(9, 6)
+  additionalTariffRate    Decimal      @default(0) @db.Decimal(9, 6)
+  returnRate              Decimal      @db.Decimal(9, 6)
+  unsellableReturnShare   Decimal      @db.Decimal(9, 6)
+  avgMonthsInStorage      Decimal      @db.Decimal(6, 2)
+  referralRate            Decimal?     @db.Decimal(9, 6)
+  fulfillmentFee          Decimal?     @db.Decimal(14, 4)
+  vatRate                 Decimal?     @db.Decimal(9, 6)
+  storageCostPerUnitMonth Decimal?     @db.Decimal(14, 4)
+  inboundFeePerUnit       Decimal?     @db.Decimal(14, 4)
+  returnProcessingFee     Decimal?     @db.Decimal(14, 4)
+  affiliateCommissionRate Decimal?     @db.Decimal(9, 6)
+  affiliateOrderShare     Decimal?     @db.Decimal(9, 6)
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+
+  product   Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  snapshots MarketSnapshot[]
+  feeQuotes FeeQuote[]
+
+  @@unique([productId, marketplace])
+  @@index([marketplace, externalId])
+}
+
+/// Time series of market observations (BSR, price, sales, reviews) per listing.
+model MarketSnapshot {
+  id             String     @id @default(cuid())
+  listingId      String
+  observedAt     DateTime
+  source         DataSource
+  bsr            Int?
+  price          Decimal?   @db.Decimal(14, 4)
+  unitsSoldMonth Int?
+  revenueMonth   Decimal?   @db.Decimal(14, 2)
+  reviews        Int?
+  rating         Decimal?   @db.Decimal(3, 2)
+  sellerCount    Int?
+  /// Full normalised payload (e.g. Xray first-page competitor list).
+  payload        Json?
+  importId       String?
+  /// Marketplace sync that produced the observation (connectors, Phase 5).
+  opsRunId       String?
+
+  listing    MarketListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  dataImport DataImport?   @relation(fields: [importId], references: [id])
+  opsRun     OpsRun?       @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([listingId, observedAt])
+}
+
+model KeywordMetric {
+  id           String      @id @default(cuid())
+  productId    String
+  marketplace  Marketplace
+  keyword      String
+  searchVolume Int
+  cpc          Decimal?    @db.Decimal(10, 4)
+  /// Cerebro Iq score / competing products etc.
+  extra        Json?
+  source       DataSource
+  observedAt   DateTime
+  importId     String?
+
+  product    Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  dataImport DataImport? @relation(fields: [importId], references: [id])
+
+  @@unique([productId, marketplace, keyword, observedAt])
+  @@index([marketplace, keyword])
+}
+
+/// Defect clusters from 1–3★ review mining (Hunter / Listing agents).
+model ReviewInsight {
+  id                     String   @id @default(cuid())
+  productId              String
+  theme                  String
+  shareOfNegativeReviews Decimal  @db.Decimal(9, 6)
+  solvable               Boolean
+  fixCostPerUnit         Decimal  @db.Decimal(14, 4)
+  sampleQuotes           String[]
+  createdAt              DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+// ─── Sourcing ──────────────────────────────────────────────────────────────────
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String
+  platform  String /// Alibaba, 1688, direct, EU/US local…
+  country   String   @db.Char(2)
+  contact   Json?
+  rating    Decimal? @db.Decimal(3, 2)
+  verified  Boolean  @default(false)
+  notes     String?
+  createdAt DateTime @default(now())
+
+  quotes SupplierQuote[]
+}
+
+model SupplierQuote {
+  id                      String        @id @default(cuid())
+  productId               String
+  supplierId              String
+  unitCost                Decimal       @db.Decimal(14, 4)
+  currency                CurrencyCode
+  incoterm                Incoterm
+  moq                     Int
+  unitsPerShipment        Int
+  manufacturingDays       Int
+  prepCostPerUnit         Decimal       @default(0) @db.Decimal(14, 4)
+  freightMode             FreightMode?
+  freightRatePerCbm       Decimal?      @db.Decimal(14, 4)
+  freightRatePerKg        Decimal?      @db.Decimal(14, 4)
+  freightCurrency         CurrencyCode?
+  freightFixedPerShipment Decimal?      @db.Decimal(14, 4)
+  insuranceRate           Decimal?      @db.Decimal(9, 6)
+  transitDays             Int?
+  validUntil              DateTime?
+  selected                Boolean       @default(false)
+  createdAt               DateTime      @default(now())
+
+  product  Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+
+  @@index([productId, selected])
+}
+
+// ─── Compliance ────────────────────────────────────────────────────────────────
+model ComplianceRequirement {
+  id        String              @id @default(cuid())
+  productId String
+  region    Region
+  code      String /// e.g. EU_GPSR, US_FDA_SUPPLEMENT (see gatekeeper compliance/rules.ts)
+  title     String
+  authority String
+  status    CertificationStatus @default(FEASIBLE)
+  evidence  Json? /// test reports, certificates, DoC links
+  dueDate   DateTime?
+  updatedAt DateTime            @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, region, code])
+}
+
+// ─── Gatekeeper (auditable) ────────────────────────────────────────────────────
+model GatekeeperEvaluation {
+  id             String   @id @default(cuid())
+  productId      String
+  policyVersion  String
+  /// SHA-256 of canonical input + policy version — reproducibility key.
+  inputHash      String   @db.Char(64)
+  evaluatedAt    DateTime
+  totalScore     Decimal  @db.Decimal(6, 2)
+  verdict        Verdict
+  verdictReasons String[]
+  /// Full CandidateInput snapshot.
+  input          Json
+  /// Full GatekeeperResult (unit economics, compliance, flags…).
+  result         Json
+  triggeredBy    String? /// user id or agent run id
+
+  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  metrics MetricScore[]
+
+  @@index([productId, evaluatedAt])
+  @@index([verdict, totalScore])
+  @@index([inputHash])
+}
+
+model MetricScore {
+  id           String  @id @default(cuid())
+  evaluationId String
+  metricId     String /// M01_DEMAND … M12_LEAD_TIME
+  weight       Decimal @db.Decimal(6, 2)
+  score        Decimal @db.Decimal(9, 6)
+  points       Decimal @db.Decimal(6, 2)
+  dataComplete Boolean
+  components   Json
+  observed     Json
+  explanation  String
+
+  evaluation GatekeeperEvaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+
+  @@unique([evaluationId, metricId])
+}
+
+// ─── Ingestion traceability ───────────────────────────────────────────────────
+model DataImport {
+  id            String       @id @default(cuid())
+  projectId     String?
+  source        DataSource
+  marketplace   Marketplace?
+  /// Agent accountable for this data (Xray/Black Box → HUNTER, Cerebro/Magnet → LISTING).
+  assignedAgent AgentKind?
+  fileName      String?
+  fileSha256    String?      @db.Char(64)
+  format        String? /// CSV | JSON
+  numberLocale  String? /// US | EU
+  status        ImportStatus @default(PENDING)
+  rowsTotal     Int          @default(0)
+  rowsOk        Int          @default(0)
+  rowsRejected  Int          @default(0)
+  headerMap     Json?
+  warnings      String[]
+  errors        Json?
+  startedAt     DateTime     @default(now())
+  finishedAt    DateTime?
+  /// Set when a newer upload of the same report replaces this one.
+  supersededAt  DateTime?
+
+  project   ResearchProject? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  rows      ImportRow[]
+  snapshots MarketSnapshot[]
+  keywords  KeywordMetric[]
+
+  @@index([projectId, source, supersededAt])
+}
+
+/// One source line of an import: raw cells + normalised values (full traceability).
+model ImportRow {
+  id        String   @id @default(cuid())
+  importId  String
+  line      Int
+  valid     Boolean
+  raw       Json
+  data      Json?
+  asinRanks Json?
+  errors    String[]
+
+  dataImport DataImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+
+  @@index([importId, valid])
+}
+
+/// A niche under research: groups the manual uploads (one active file per report) and the
+/// products evaluated from them.
+model ResearchProject {
+  id                String      @id @default(cuid())
+  name              String
+  marketplace       Marketplace
+  /// Brands treated as established/registered for M02 (manual list).
+  establishedBrands String[]
+  notes             String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  imports              DataImport[]
+  products             Product[]
+  agentRuns            AgentRun[]
+  missions             SwarmMission[]
+  opportunityDecisions OpportunityDecision[]
+}
+
+// ─── Agents & Jarvis ───────────────────────────────────────────────────────────
+model AgentRun {
+  id             String         @id @default(cuid())
+  agent          AgentKind
+  parentRunId    String? /// Jarvis delegation tree / agent consultations
+  /// Command Center conversation (JARVIS turns).
+  conversationId String?
+  productId      String?
+  projectId      String?
+  /// Gatekeeper evaluation the run worked from (if any).
+  evaluationId   String?
+  status         AgentRunStatus @default(QUEUED)
+  task           String
+  /// LIVE (Claude API) or SANDBOX (deterministic playbook).
+  mode           String         @default("SANDBOX")
+  /// Model that served the run (configuration value, or "sandbox-deterministic").
+  model          String?
+  /// Agent policy + Gatekeeper policy versions, e.g. "evolvix-agents-2026.12+evolvix-2026.12".
+  policyVersion  String?
+  /// Structured (JSON Schema-validated) input / output.
+  input          Json
+  output         Json?
+  error          String?
+  tokensIn       Int?
+  tokensOut      Int?
+  startedAt      DateTime       @default(now())
+  finishedAt     DateTime?
+
+  parent   AgentRun?        @relation("RunTree", fields: [parentRunId], references: [id])
+  children AgentRun[]       @relation("RunTree")
+  product  Product?         @relation(fields: [productId], references: [id])
+  project  ResearchProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  messages AgentMessage[]
+
+  @@index([agent, status])
+  @@index([productId])
+  @@index([projectId, startedAt])
+  @@index([parentRunId])
+  @@index([conversationId, startedAt])
+}
+
+model AgentMessage {
+  id        String   @id @default(cuid())
+  runId     String
+  role      String /// system | user | assistant | tool
+  content   Json
+  toolName  String?
+  createdAt DateTime @default(now())
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, createdAt])
+}
+
+/// CEO decisions (approve / reject / override) — Jarvis executive memory source of truth.
+model Decision {
+  id           String         @id @default(cuid())
+  productId    String?
+  type         DecisionType
+  rationale    String
+  evaluationId String?
+  decidedBy    String
+  decidedAt    DateTime       @default(now())
+  /// Jarvis turn whose proposal the CEO acted on (if any).
+  jarvisRunId  String?
+  /// Pipeline stage before / after the decision (audit).
+  stageBefore  PipelineStage?
+  stageAfter   PipelineStage?
+
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@index([productId, decidedAt])
+}
+
+/// Semantic memory for Jarvis (pgvector). Dimension = JARVIS_POLICY.memory.dimensions (1024).
+/// HNSW cosine index "MemoryEntry_embedding_hnsw" is created in SQL (migration jarvis_core):
+/// keep it when generating future migrations with `migrate diff`.
+model MemoryEntry {
+  id             String                       @id @default(cuid())
+  kind           MemoryKind
+  productId      String?
+  content        String
+  metadata       Json?
+  embedding      Unsupported("vector(1024)")?
+  /// Embedder that produced the vector; vectors of different models are never compared.
+  embeddingModel String?
+  /// Idempotency key (e.g. "policy:evolvix-2026.12:unit-economics", "decision:<id>").
+  sourceKey      String?                      @unique
+  createdAt      DateTime                     @default(now())
+
+  product Product? @relation(fields: [productId], references: [id])
+
+  @@index([kind])
+  @@index([embeddingModel, kind])
+}
+
+/// Data pasted for the agents (competitor reviews, supplier quotes). Snapshots: the latest of each
+/// kind is the active one; earlier ones stay for audit.
+model ProductDataset {
+  id          String      @id @default(cuid())
+  productId   String
+  kind        DatasetKind
+  /// Normalised rows (ReviewInput[] / SupplierQuoteInput[]).
+  rows        Json
+  rowCount    Int
+  /// SHA-256 of the canonical rows — identical pastes are not stored twice.
+  contentHash String      @db.Char(64)
+  createdAt   DateTime    @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, kind, createdAt])
+}
+
+// ─── Operations (Phase 5): marketplace sync, fees, alerts, scheduled briefing ──
+/// One execution of a scheduled/manual job (BullMQ worker or inline).
+model OpsRun {
+  id         String       @id @default(cuid())
+  kind       OpsJobKind
+  /// "schedule" | "manual:<who>" | "seed" …
+  trigger    String
+  status     OpsRunStatus @default(RUNNING)
+  startedAt  DateTime
+  finishedAt DateTime?
+  stats      Json?
+  error      String?
+
+  snapshots MarketSnapshot[]
+  feeQuotes FeeQuote[]
+  alerts    Alert[]
+  briefings BriefingRecord[]
+  studies   MarketStudy[]
+  readings  SalesReading[]
+
+  @@index([kind, startedAt])
+}
+
+/// Per-unit marketplace fees at our price, with provenance (SP-API estimate, settlements, rate card).
+model FeeQuote {
+  id             String        @id @default(cuid())
+  listingId      String
+  opsRunId       String?
+  observedAt     DateTime
+  source         FeeSourceKind
+  sourceLabel    String
+  /// API operation or rate-card version.
+  version        String
+  asOf           String
+  /// True for rate cards; false for marketplace-computed estimates and real settlements.
+  estimated      Boolean
+  mode           String
+  price          Decimal       @db.Decimal(14, 4)
+  currency       CurrencyCode
+  referralFee    Decimal       @db.Decimal(14, 4)
+  referralRate   Decimal       @db.Decimal(12, 10)
+  fulfillmentFee Decimal?      @db.Decimal(14, 4)
+  otherFees      Decimal       @db.Decimal(14, 4)
+  totalFees      Decimal       @db.Decimal(14, 4)
+  details        Json
+
+  listing MarketListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  opsRun  OpsRun?       @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([listingId, observedAt])
+}
+
+/// Market / economics alert. At most one OPEN-or-ACKNOWLEDGED alert per `key`: partial unique index
+/// "Alert_active_key" created in SQL (migration ops_alerts) — keep it in future `migrate diff` output.
+model Alert {
+  id             String        @id @default(cuid())
+  key            String
+  kind           String
+  severity       AlertSeverity
+  status         AlertStatus   @default(OPEN)
+  /// State alerts close themselves when the condition disappears; event alerts wait for the CEO.
+  stateful       Boolean
+  productId      String
+  listingId      String?
+  marketplace    Marketplace?
+  title          String
+  body           String
+  data           Json
+  occurrences    Int           @default(1)
+  firstSeenAt    DateTime
+  lastSeenAt     DateTime
+  opsRunId       String?
+  acknowledgedAt DateTime?
+  acknowledgedBy String?
+  resolvedAt     DateTime?
+  resolvedBy     String?
+  resolution     String?
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  opsRun  OpsRun? @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([status, severity, lastSeenAt])
+  @@index([key, status])
+  @@index([productId, status])
+}
+
+/// Daily executive briefing as generated (scheduled or on demand) and how it was delivered.
+model BriefingRecord {
+  id          String   @id @default(cuid())
+  generatedAt DateTime
+  trigger     String
+  /// Briefing (opportunities, pipeline alerts, next steps) — @evolvix/jarvis buildBriefing.
+  content     Json
+  /// Open market alerts at generation time.
+  alerts      Json
+  delivery    Json
+  opsRunId    String?
+
+  opsRun OpsRun? @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([generatedAt])
+}
+
+/// Cross-market Amazon study of a product: its ASIN in every Amazon marketplace (catalog images,
+/// Buy Box, offers, BSR, Amazon Retail, SP-API fees) and the unit economics per marketplace.
+/// The latest one per product is the current study; older ones stay for comparison.
+model MarketStudy {
+  id              String       @id @default(cuid())
+  productId       String
+  opsRunId        String?
+  asin            String
+  generatedAt     DateTime
+  policyVersion   String
+  /// Evaluation whose costs (sourcing, duties, FX) were used; null → market data only.
+  evaluationId    String?
+  listed          Int
+  viable          Int
+  /// Marketplace with the highest profit per unit among the viable ones.
+  bestMarketplace Marketplace?
+  /// Catalog images (MAIN first) — the product's gallery.
+  images          Json
+  /// One row per marketplace (presence, prices, fees, economics, classification, reasons).
+  rows            Json
+  summary         Json
+  createdAt       DateTime     @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  opsRun  OpsRun? @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([productId, generatedAt])
+}
+
+// ─── F6 · Enjambre de inteligencia de mercado ──────────────────────────────────
+
+enum SwarmMissionStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  PARTIAL
+  FAILED
+}
+
+enum SwarmTaskStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SKIPPED
+}
+
+/// Org chart node (3 levels). Mirror of `intelligence/src/hierarchy.ts` (source of truth), written by the seed.
+model AgentHierarchy {
+  key        String   @id
+  name       String
+  level      Int
+  role       String
+  title      String
+  department String
+  /// Key of the node this one reports to (null for JARVIS).
+  reportsTo  String?
+  scope      String[]
+  /// Runs in the swarm in this stage.
+  swarm      Boolean  @default(false)
+  updatedAt  DateTime @updatedAt
+
+  boss         AgentHierarchy?  @relation("Reports", fields: [reportsTo], references: [key])
+  subordinates AgentHierarchy[] @relation("Reports")
+
+  @@index([level])
+}
+
+/// A research order of the CEO: plan (keywords, markets, niche), status, mode and Jarvis' review.
+model SwarmMission {
+  id            String             @id @default(cuid())
+  query         String
+  niche         String
+  keywords      String[]
+  markets       String[]
+  projectId     String?
+  /// Full plan (with the planner's notes).
+  plan          Json
+  status        SwarmMissionStatus @default(QUEUED)
+  mode          String             @default("SANDBOX")
+  policyVersion String
+  /// "web" | "worker" | "cli" — where the engine ran.
+  runner        String             @default("web")
+  /// Jarvis' review (proposals VALIDATE / MORE_DATA / DISCARD).
+  review        Json?
+  error         String?
+  createdAt     DateTime           @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+
+  project   ResearchProject?      @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  tasks     SwarmTask[]
+  events    SwarmEvent[]
+  reports   IntelligenceReport[]
+  briefs    ManagerBrief[]
+  decisions OpportunityDecision[]
+
+  @@index([createdAt])
+}
+
+/// One agent working on a mission (level 1 scouts, level 2 manager, level 3 Jarvis); progress in real time.
+model SwarmTask {
+  id           String          @id @default(cuid())
+  missionId    String
+  agentKey     String
+  level        Int
+  parentTaskId String?
+  status       SwarmTaskStatus @default(QUEUED)
+  /// 0..1
+  progress     Float           @default(0)
+  message      String?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+
+  mission  SwarmMission         @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  parent   SwarmTask?           @relation("TaskTree", fields: [parentTaskId], references: [id])
+  children SwarmTask[]          @relation("TaskTree")
+  reports  IntelligenceReport[]
+  briefs   ManagerBrief[]
+
+  @@unique([missionId, agentKey])
+  @@index([missionId])
+}
+
+/// Every step of a mission. The serial id is the cursor of the SSE stream (`Last-Event-ID`).
+model SwarmEvent {
+  id        BigInt   @id @default(autoincrement())
+  missionId String
+  taskId    String?
+  agentKey  String?
+  type      String
+  at        DateTime
+  data      Json
+
+  mission SwarmMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+
+  @@index([missionId, id])
+}
+
+/// Level-1 report: normalised items, findings citing them, noise stats, call trace, input hash.
+model IntelligenceReport {
+  id            String   @id @default(cuid())
+  missionId     String
+  taskId        String
+  agentKey      String
+  kind          String
+  mode          String
+  policyVersion String
+  inputHash     String
+  itemCount     Int
+  findingCount  Int
+  report        Json
+  createdAt     DateTime @default(now())
+
+  mission SwarmMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  task    SwarmTask    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([missionId])
+  @@index([kind, createdAt])
+}
+
+/// Level-2 Executive Brief: opportunities, conflicts and their resolution, discarded noise.
+model ManagerBrief {
+  id            String   @id @default(cuid())
+  missionId     String
+  taskId        String
+  managerKey    String
+  headline      String
+  policyVersion String
+  inputHash     String
+  brief         Json
+  createdAt     DateTime @default(now())
+
+  mission SwarmMission @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  task    SwarmTask    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([missionId])
+  @@index([createdAt])
+}
+
+enum OpportunityAction {
+  APPROVE
+  MORE_DATA
+  DISCARD
+}
+
+/// The CEO's decision on a swarm opportunity (Command Center Kanban). History is kept: the latest row per
+/// opportunity key wins. APPROVE opens the 12-point validation (niche `Radar · <producto>`).
+model OpportunityDecision {
+  id             String            @id @default(cuid())
+  missionId      String
+  opportunityKey String
+  name           String
+  action         OpportunityAction
+  /// What Jarvis proposed (VALIDATE / MORE_DATA / DISCARD) and the Manager's score, for the audit trail.
+  proposedAction String?
+  score          Float
+  note           String?
+  projectId      String?
+  decidedBy      String            @default("CEO")
+  decidedAt      DateTime          @default(now())
+
+  mission SwarmMission     @relation(fields: [missionId], references: [id], onDelete: Cascade)
+  project ResearchProject? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([opportunityKey, decidedAt])
+  @@index([missionId])
+}
+
+/// F7 · Bulk analysis in rounds (análisis masivo): many candidates through the 12-Point Gatekeeper, stress
+/// scenarios and breaking points → funnel of 4 rounds → ranking. Informs only: creates no evaluation.
+model PortfolioRun {
+  id                      String    @id @default(cuid())
+  name                    String
+  /// CSV (uploaded file) · PIPELINE (latest evaluation input of every product) · ROUND (re-run of a previous run)
+  source                  String
+  fileName                String?
+  /// QUEUED · RUNNING · SUCCEEDED · FAILED
+  status                  String    @default("QUEUED")
+  mode                    String
+  trigger                 String
+  policyVersion           String?
+  gatekeeperPolicyVersion String?
+  evaluatedAt             DateTime?
+  inputHash               String?
+  submitted               Int       @default(0)
+  valid                   Int       @default(0)
+  finalists               Int       @default(0)
+  /// Row-level errors of the uploaded file (excluded candidates, with row and reason).
+  parseErrors             Json
+  /// The candidate inputs (CandidateInput[]) — kept so a new round can re-run them.
+  candidates              Json
+  /// PortfolioResult: ranked entries, funnel, stats, invalid inputs.
+  result                  Json?
+  /// The run this one is a new round of (comparison: rank moves, verdict changes).
+  previousRunId           String?
+  error                   String?
+  createdAt               DateTime  @default(now())
+  startedAt               DateTime?
+  finishedAt              DateTime?
+
+  previousRun PortfolioRun?  @relation("PortfolioRounds", fields: [previousRunId], references: [id], onDelete: SetNull)
+  nextRuns    PortfolioRun[] @relation("PortfolioRounds")
+
+  @@index([createdAt])
+}
+
+/// F10 · «Probar conexión»: result of a read-only credentials check of an external source (never secrets).
+model ConnectionCheck {
+  id        String   @id @default(cuid())
+  /// Connection key (AMAZON_NA, APIFY, ANTHROPIC…; @evolvix/ops CONNECTIONS).
+  key       String
+  /// true = works · false = failing · null = not checked (missing variables / no automatic check).
+  ok        Boolean?
+  /// EVOLVIX_MODE when the check ran.
+  mode      String
+  detail    String
+  latencyMs Int?
+  /// Sub-checks (e.g. each Apify actor).
+  checks    Json     @default("[]")
+  /// Who asked (manual:CEO, cli).
+  trigger   String
+  checkedAt DateTime @default(now())
+
+  @@index([key, checkedAt])
+}
+
+/// F12 · Go-live check: a real read-only sample of a source compared with the shape the system expects.
+/// Stores field NAMES and findings, never values or secrets.
+model ReadinessCheck {
+  id             String   @id @default(cuid())
+  /// Connection key (@evolvix/ops READINESS_KEYS).
+  key            String
+  /// READY · MISMATCH · INCONCLUSIVE · FAILED · NOT_CONFIGURED · NOT_APPLICABLE
+  status         String
+  mode           String
+  /// LIVE + READY: the source's data is verified for production.
+  production     Boolean
+  summary        String
+  sample         String?
+  findings       Json     @default("[]")
+  observedFields Json     @default("[]")
+  calls          Int      @default(0)
+  latencyMs      Int?
+  policyVersion  String
+  trigger        String
+  checkedAt      DateTime @default(now())
+
+  @@index([key, checkedAt])
+}
+
+/// F10·E2 · Real result of a launched product in one marketplace, against what the Gatekeeper predicted.
+/// One row per (candidate, marketplace); recording newer figures replaces the old ones (updatedAt).
+model LaunchOutcome {
+  id                String   @id @default(cuid())
+  productId         String?
+  /// Evaluation the go decision was based on (latest evaluation on or before the launch date).
+  evaluationId      String?
+  /// Product id in the pipeline (or the candidate id of the SANDBOX batch).
+  candidateId       String
+  name              String
+  marketplace       String
+  launchedAt        DateTime
+  observedDays      Int
+  unitsSold         Float
+  avgSellingPrice   Float
+  netMargin         Float
+  tacos             Float
+  roi               Float?
+  acos              Float?
+  rating            Float?
+  returnRate        Float?
+  landedCostPerUnit Float?
+  discontinued      Boolean  @default(false)
+  /// Snapshot of the CandidateInput the decision used (the calibration re-scores it).
+  input             Json
+  /// Policy version of that evaluation (audit).
+  policyVersion     String?
+  /// MANUAL · CSV · SANDBOX
+  source            String
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([candidateId, marketplace])
+  @@index([productId])
+}
+
+/// F10·E2 · One run of the learning loop: the full CalibrationResult, the shadow run over the pipeline and
+/// the CEO's decision. PROPOSED · NO_PROPOSAL · ACCEPTED · REJECTED · SUPERSEDED.
+model CalibrationRun {
+  id                       String    @id @default(cuid())
+  status                   String
+  mode                     String
+  trigger                  String
+  basePolicyVersion        String
+  calibrationPolicyVersion String
+  proposedVersion          String?
+  inputHash                String
+  launches                 Int
+  mature                   Int
+  result                   Json
+  /// Pipeline verdicts that would change under the proposal (shadowEvaluate).
+  shadow                   Json?
+  decisionNote             String?
+  decidedAt                DateTime?
+  createdAt                DateTime  @default(now())
+
+  activations PolicyActivation[]
+
+  @@index([createdAt])
+}
+
+/// F10·E2 · The Gatekeeper policy in force. The latest row wins while its baseVersion equals the code's
+/// DEFAULT_POLICY version (a code bump of the policy invalidates calibrated versions: recalibrate).
+model PolicyActivation {
+  id               String   @id @default(cuid())
+  version          String
+  baseVersion      String
+  /// Full GatekeeperPolicy (reproducibility: evaluations store the version, this stores what it meant).
+  policy           Json
+  calibrationRunId String?
+  note             String
+  activatedAt      DateTime @default(now())
+
+  calibrationRun CalibrationRun? @relation(fields: [calibrationRunId], references: [id], onDelete: SetNull)
+
+  @@index([activatedAt])
+}
+
+/// F11·E1 · A launched product × marketplace the CEO follows: the weekly job reads its sales through the connectors.
+model LaunchTracking {
+  id          String      @id @default(cuid())
+  productId   String
+  marketplace Marketplace
+  /// Own ASIN / own TikTok product id (copied from the listing when the tracking starts; editable).
+  externalId  String
+  launchedAt  DateTime
+  active      Boolean     @default(true)
+  note        String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  product  Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  readings SalesReading[]
+
+  @@unique([productId, marketplace])
+}
+
+/// F11·E1 · One weekly reading of a followed launch: real sales, real fees at the real price, margin with the
+/// Gatekeeper's unit economics and the draft launch result. READY · INCOMPLETE · FAILED; `confirmedAt` + the
+/// CEO's TACoS turn it into the LaunchOutcome (`outcomeId`).
+model SalesReading {
+  id              String    @id @default(cuid())
+  trackingId      String
+  opsRunId        String?
+  readAt          DateTime
+  status          String
+  mode            String
+  source          String?
+  periodFrom      DateTime
+  periodTo        DateTime
+  observedDays    Int
+  mature          Boolean
+  units           Float?
+  orders          Float?
+  grossRevenue    Float?
+  currency        String
+  avgSellingPrice Float?
+  netMargin       Float?
+  roi             Float?
+  evaluationId    String?
+  /// The full LaunchReading (economics, provenance, problems, notes, draft).
+  payload         Json
+  confirmedAt     DateTime?
+  tacos           Float?
+  outcomeId       String?
+  createdAt       DateTime  @default(now())
+
+  tracking LaunchTracking @relation(fields: [trackingId], references: [id], onDelete: Cascade)
+  opsRun   OpsRun?        @relation(fields: [opsRunId], references: [id], onDelete: SetNull)
+
+  @@index([trackingId, readAt])
+}
+
+// ─── F14 · Mejora continua ────────────────────────────────────────────────────────────
+
+/// One audit of the improvement auditor (worker every 15 min, «Auditar ahora» or `pnpm ops:improve`).
+model ImprovementRun {
+  id            String    @id @default(cuid())
+  trigger       String
+  mode          String
+  status        String /// SUCCEEDED · FAILED
+  policyVersion String
+  found         Int       @default(0)
+  created       Int       @default(0)
+  reopened      Int       @default(0)
+  resolved      Int       @default(0)
+  error         String?
+  startedAt     DateTime
+  finishedAt    DateTime?
+
+  @@index([startedAt])
+}
+
+/// A backlog item: one per key. OPEN · ACCEPTED (the CEO wants it done) · DISMISSED (not worth it while it lasts) ·
+/// RESOLVED (the condition disappeared; it reopens if it comes back).
+model ImprovementFinding {
+  id             String    @id @default(cuid())
+  key            String    @unique
+  rule           String
+  area           String
+  kind           String /// CODE · DATA · POLICY · DECISION
+  severity       String /// HIGH · MEDIUM · LOW
+  priority       Int
+  status         String    @default("OPEN")
+  title          String
+  detail         String
+  recommendation String
+  owner          String
+  href           String
+  evidence       Json
+  occurrences    Int       @default(1)
+  firstSeenAt    DateTime
+  lastSeenAt     DateTime
+  resolvedAt     DateTime?
+  decidedAt      DateTime?
+  decisionNote   String?
+  policyVersion  String
+
+  @@index([status, priority])
+}
+
+// ───────────────────────── F15 · Empresa en piloto automático ─────────────────────────
+
+/// The autopilot switch and the research themes (one row, id "autopilot"). Changed by the CEO in Configuración.
+model AutopilotSetting {
+  id        String    @id @default("autopilot")
+  paused    Boolean   @default(false)
+  /// F16 · the CEO delegated the inbox decisions to the autopilot (rules of `evolvix-delegation-2026.12`).
+  delegated Boolean   @default(true)
+  /// Rotating research themes of the swarm missions (empty = the policy's defaults).
+  themes    String[]
+  note      String?
+  changedAt DateTime?
+  updatedAt DateTime  @updatedAt
+}
+
+/// One autopilot cycle: the plan (pure, `planAutopilotCycle`), what each action did and the daily report if sent.
+model AutopilotCycle {
+  id            String    @id @default(cuid())
+  trigger       String
+  mode          String
+  status        String /// RUNNING · SUCCEEDED · PARTIAL · FAILED · SKIPPED
+  policyVersion String
+  plan          Json
+  /// One entry per action: kind, target, status, ids created (mission, evaluation, Jarvis run), error.
+  results       Json      @default("[]")
+  missions      Int       @default(0)
+  reevaluations Int       @default(0)
+  reviews       Int       @default(0)
+  /// F16 · decisions taken by the delegated CEO in this cycle.
+  decisions     Int       @default(0)
+  failed        Int       @default(0)
+  /// Local date (policy timezone) of the daily report sent at the end of this cycle.
+  reportDate    String?
+  report        Json?
+  error         String?
+  startedAt     DateTime
+  finishedAt    DateTime?
+
+  @@index([startedAt])
+  @@index([reportDate])
+}
+
+/// F17 · the day's report of the «Plataforma y Resultados» department: Top 5 picks (Analista Top 5) and brand proposals
+/// by sector and sub-niche (Arquitecto de marcas). One per local date (Europe/Madrid); recomputing the same day replaces it.
+model WinnersReport {
+  id                      String   @id @default(cuid())
+  reportDate              String   @unique
+  trigger                 String
+  mode                    String
+  policyVersion           String
+  /// Gatekeeper policy in force when the pipeline was stressed.
+  gatekeeperPolicyVersion String
+  picks                   Json
+  brands                  Json
+  stats                   Json
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+/// Mejora 9 · heartbeat of the worker process (one row, id "worker"); checked from outside the worker.
+model WorkerHeartbeat {
+  id             String    @id
+  startedAt      DateTime
+  beatAt         DateTime
+  mode           String
+  version        String
+  /// When the «worker down» notice was sent; cleared by the recovery notice.
+  downNotifiedAt DateTime?
+  updatedAt      DateTime  @updatedAt
+}
+
+/// Mejora 10 · roles: OWNER decides money and policy and manages users; OPERATOR runs the system; VIEWER only reads.
+enum UserRole {
+  OWNER
+  OPERATOR
+  VIEWER
+}
+
+/// Mejora 10 · a person with access. The shared password (EVOLVIX_ACCESS_PASSWORD) still signs in as the owner.
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  role         UserRole
+  /// scrypt$N$r$p$salt$hash (base64url); never the password.
+  passwordHash String
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdBy    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// Mejora 10 · audit trail: who did what and when (every server action, sign-ins and denials). Field values are
+/// summarised and secrets are never stored.
+model AuditEvent {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  actorId   String?
+  actorName String
+  role      String
+  action    String
+  /// OK, DENIED or FAILED.
+  outcome   String
+  path      String?
+  detail    Json
+  ip        String?
+
+  @@index([at])
+  @@index([actorId, at])
+}
+
+/// Director de Proyecto · plan of the first investment (product budget + PPC apart): chosen product, lot, dates, scenarios,
+/// action plan. History kept; the latest one is the plan in force. The budget of the last plan is reused by the autopilot.
+model DirectorPlan {
+  id                      String   @id @default(cuid())
+  planDate                String
+  trigger                 String
+  mode                    String
+  policyVersion           String
+  gatekeeperPolicyVersion String
+  status                  String
+  productEur              Float
+  ppcCapEur               Float?
+  includeLaunchExtras     Boolean  @default(true)
+  productId               String?
+  plan                    Json
+  createdBy               String?
+  createdAt               DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/// Agente de Contacto con Proveedores: one conversation per product × factory (request for quotation, follow-ups, reply).
+model SupplierThread {
+  id          String    @id @default(cuid())
+  productId   String
+  factoryId   String
+  platform    String
+  supplier    String
+  title       String
+  url         String?
+  imageUrl    String?
+  /// ALIBABA (message centre) or SOURCING_AGENT (1688)
+  channel     String
+  /// READY · SENT · FOLLOWED_UP · REPLIED · QUOTED · CLOSED
+  status      String
+  subject     String
+  body        String
+  unitCostUsd Float
+  moq         Int
+  lotUnits    Int
+  rank        Float
+  followUps   Int       @default(0)
+  lastSentAt  DateTime?
+  repliedAt   DateTime?
+  /// Every message in and out: { at, direction, kind, subject?, body, delivery? }
+  messages    Json      @default("[]")
+  /// What `parseSupplierReply` read (figures with their sentence)
+  quote       Json?
+  policyVersion String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([productId, factoryId])
+  @@index([status])
+  @@index([lastSentAt])
+}
+
+/// El Cerebro · one thought per autopilot cycle: key results, the bottleneck, the orders given and what they did (its memory).
+model BrainCycle {
+  id                String   @id @default(cuid())
+  autopilotCycleId  String?
+  mode              String
+  policyVersion     String
+  /// Progress towards the objective, 0-100.
+  progress          Float
+  constraint        String?
+  /// Key results with their progress (the memory reads `progress` per key).
+  krs               Json
+  orders            Json
+  /// Orders that ran this cycle (their action succeeded): what the next thought measures.
+  executed          Json     @default("[]")
+  learning          Json
+  thoughts          Json
+  createdAt         DateTime @default(now())
+
+  @@index([createdAt])
+}

@@ -1,0 +1,82 @@
+# Evolvix Commerce OS en un servidor: Postgres + pgvector, Redis, migraciones, web, worker y (opcional) HTTPS.
+#   cp .env.production.example .env.production   # y rellénalo en el servidor (nunca en git)
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml --profile https up -d   # con Caddy y certificado automático (EVOLVIX_DOMAIN en .env)
+#   docker compose -f docker-compose.prod.yml run --rm tools pnpm ops:preflight
+x-app: &app
+  build: .
+  image: evolvix-commerce-os
+  env_file: .env.production
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: evolvix
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env (junto a este archivo)}
+      POSTGRES_DB: evolvix
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U evolvix -d evolvix"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["redisdata:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # Migraciones + datos esenciales (en LIVE nunca carga datos de demostración). Termina y sale.
+  migrate:
+    <<: *app
+    command: ["sh", "-c", "pnpm db:migrate && pnpm db:seed"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    <<: *app
+    ports: ["${EVOLVIX_WEB_BIND:-127.0.0.1}:3000:3000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *app
+    command: ["pnpm", "worker"]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # Comandos puntuales: docker compose -f docker-compose.prod.yml run --rm tools pnpm ops:readiness --record
+  tools:
+    <<: *app
+    profiles: ["tools"]
+    command: ["pnpm", "ops:preflight"]
+    restart: "no"
+    healthcheck: { disable: true }
+    volumes: ["./captures:/app/captures"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    command: ["caddy", "reverse-proxy", "--from", "${EVOLVIX_DOMAIN:-localhost}", "--to", "web:3000"]
+    ports: ["80:80", "443:443"]
+    volumes: ["caddydata:/data"]
+    depends_on: [web]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  caddydata:

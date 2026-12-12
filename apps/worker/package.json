@@ -1,0 +1,42 @@
+{
+  "name": "@evolvix/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "sync": "tsx src/cli.ts sync",
+    "briefing": "tsx src/cli.ts briefing",
+    "study": "tsx src/cli.ts study",
+    "swarm": "tsx src/cli.ts swarm",
+    "typecheck": "tsc --noEmit",
+    "portfolio": "tsx src/cli.ts portfolio",
+    "watch": "tsx src/cli.ts watch",
+    "connections": "tsx src/cli.ts connections",
+    "readiness": "tsx src/cli.ts readiness",
+    "calibrate": "tsx src/cli.ts calibrate",
+    "sales": "tsx src/cli.ts sales",
+    "preflight": "tsx src/cli.ts preflight",
+    "improve": "tsx src/cli.ts improve",
+    "winners": "tsx src/cli.ts winners",
+    "director": "tsx src/cli.ts director",
+    "brain": "tsx src/cli.ts brain",
+    "heartbeat": "tsx src/cli.ts heartbeat",
+    "spend": "tsx src/cli.ts spend",
+    "reviews": "tsx src/cli.ts reviews",
+    "competitors": "tsx src/cli.ts competitors",
+    "demand": "tsx src/cli.ts demand",
+    "autopilot": "tsx src/cli.ts autopilot"
+  },
+  "dependencies": {
+    "@evolvix/connectors": "workspace:*",
+    "@evolvix/db": "workspace:*",
+    "@evolvix/marketplaces": "workspace:*",
+    "@evolvix/ops": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3"
+  }
+}

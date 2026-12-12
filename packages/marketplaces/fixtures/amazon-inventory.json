@@ -1,0 +1,154 @@
+{
+  "description": "Mejora 6 SANDBOX: FBA Inventory API getInventorySummaries del vendedor de los lanzamientos SANDBOX (forma de la API, no son datos reales). Generado por scripts/build-amazon-inventory.py",
+  "recordings": [
+    {
+      "recordedAt": "2026-12-01T00:00:00Z",
+      "method": "GET",
+      "host": "sellingpartnerapi-na.amazon.com",
+      "path": "/fba/inventory/v1/summaries",
+      "query": {
+        "details": "true",
+        "granularityType": "Marketplace",
+        "granularityId": "ATVPDKIKX0DER",
+        "marketplaceIds": "ATVPDKIKX0DER",
+        "nextToken": null
+      },
+      "status": 200,
+      "latencyMs": 520,
+      "body": {
+        "payload": {
+          "granularity": {
+            "granularityType": "Marketplace",
+            "granularityId": "ATVPDKIKX0DER"
+          },
+          "inventorySummaries": [
+            {
+              "asin": "B0SANDBOX01",
+              "fnSku": "X00SANDB01",
+              "sellerSku": "EVX-OTHER-01",
+              "condition": "NewItem",
+              "inventoryDetails": {
+                "fulfillableQuantity": 75,
+                "inboundWorkingQuantity": 0,
+                "inboundShippedQuantity": 0,
+                "inboundReceivingQuantity": 0,
+                "reservedQuantity": {
+                  "totalReservedQuantity": 0,
+                  "pendingCustomerOrderQuantity": 0,
+                  "pendingTransshipmentQuantity": 0,
+                  "fcProcessingQuantity": 0
+                },
+                "unfulfillableQuantity": {
+                  "totalUnfulfillableQuantity": 0
+                }
+              },
+              "lastUpdatedTime": "2026-12-01T00:00:00Z",
+              "productName": "SANDBOX",
+              "totalQuantity": 75
+            },
+            {
+              "asin": "B0C7K2M4QX",
+              "fnSku": "X00CONT4P1",
+              "sellerSku": "EVX-CONT-4P",
+              "condition": "NewItem",
+              "inventoryDetails": {
+                "fulfillableQuantity": 380,
+                "inboundWorkingQuantity": 0,
+                "inboundShippedQuantity": 0,
+                "inboundReceivingQuantity": 0,
+                "reservedQuantity": {
+                  "totalReservedQuantity": 14,
+                  "pendingCustomerOrderQuantity": 14,
+                  "pendingTransshipmentQuantity": 0,
+                  "fcProcessingQuantity": 0
+                },
+                "unfulfillableQuantity": {
+                  "totalUnfulfillableQuantity": 3
+                }
+              },
+              "lastUpdatedTime": "2026-12-01T00:00:00Z",
+              "productName": "SANDBOX",
+              "totalQuantity": 397
+            }
+          ]
+        },
+        "pagination": {
+          "nextToken": "SANDBOX-INVENTORY-PAGE-2"
+        }
+      }
+    },
+    {
+      "recordedAt": "2026-12-01T00:00:00Z",
+      "method": "GET",
+      "host": "sellingpartnerapi-na.amazon.com",
+      "path": "/fba/inventory/v1/summaries",
+      "query": {
+        "details": "true",
+        "granularityType": "Marketplace",
+        "granularityId": "ATVPDKIKX0DER",
+        "marketplaceIds": "ATVPDKIKX0DER",
+        "nextToken": "SANDBOX-INVENTORY-PAGE-2"
+      },
+      "status": 200,
+      "latencyMs": 520,
+      "body": {
+        "payload": {
+          "granularity": {
+            "granularityType": "Marketplace",
+            "granularityId": "ATVPDKIKX0DER"
+          },
+          "inventorySummaries": [
+            {
+              "asin": "B0C7K2M4QX",
+              "fnSku": "X00CONT4P2",
+              "sellerSku": "EVX-CONT-4P-B",
+              "condition": "NewItem",
+              "inventoryDetails": {
+                "fulfillableQuantity": 100,
+                "inboundWorkingQuantity": 0,
+                "inboundShippedQuantity": 240,
+                "inboundReceivingQuantity": 0,
+                "reservedQuantity": {
+                  "totalReservedQuantity": 0,
+                  "pendingCustomerOrderQuantity": 0,
+                  "pendingTransshipmentQuantity": 0,
+                  "fcProcessingQuantity": 0
+                },
+                "unfulfillableQuantity": {
+                  "totalUnfulfillableQuantity": 0
+                }
+              },
+              "lastUpdatedTime": "2026-12-01T00:00:00Z",
+              "productName": "SANDBOX",
+              "totalQuantity": 340
+            },
+            {
+              "asin": "B0CN7T5VXD",
+              "fnSku": "X00FAN0001",
+              "sellerSku": "EVX-FAN-01",
+              "condition": "NewItem",
+              "inventoryDetails": {
+                "fulfillableQuantity": 470,
+                "inboundWorkingQuantity": 0,
+                "inboundShippedQuantity": 0,
+                "inboundReceivingQuantity": 0,
+                "reservedQuantity": {
+                  "totalReservedQuantity": 6,
+                  "pendingCustomerOrderQuantity": 6,
+                  "pendingTransshipmentQuantity": 0,
+                  "fcProcessingQuantity": 0
+                },
+                "unfulfillableQuantity": {
+                  "totalUnfulfillableQuantity": 2
+                }
+              },
+              "lastUpdatedTime": "2026-12-01T00:00:00Z",
+              "productName": "SANDBOX",
+              "totalQuantity": 478
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,276 @@
+{
+ "note": "SANDBOX: respuestas con la forma de la API oficial (no son datos reales)",
+ "recordings": [
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "open-api.tiktokglobalshop.com",
+   "path": "/authorization/202309/shops",
+   "status": 200,
+   "body": {
+    "code": 0,
+    "message": "Success",
+    "request_id": "SANDBOX",
+    "data": {
+     "shops": [
+      {
+       "id": "7495012345678901234",
+       "name": "Evolvix Home US (SANDBOX)",
+       "region": "US",
+       "seller_type": "LOCAL",
+       "cipher": "ROW_SANDBOX_CIPHER",
+       "code": "USLCEVX01"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "open-api.tiktokglobalshop.com",
+   "path": "/product/202309/products/1729587463920817215",
+   "status": 200,
+   "body": {
+    "code": 0,
+    "message": "Success",
+    "request_id": "SANDBOX",
+    "data": {
+     "id": "1729587463920817215",
+     "title": "Collapsible Silicone Food Storage Containers, 4-Pack with Airtight Lids",
+     "status": "ACTIVATE",
+     "skus": [
+      {
+       "id": "1729587463920883751",
+       "seller_sku": "EVX-SIL-4P",
+       "price": {
+        "currency": "USD",
+        "sale_price": "24.99",
+        "tax_exclusive_price": "24.99"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "open-api.tiktokglobalshop.com",
+   "path": "/product/202309/products/1729601245578934331",
+   "status": 200,
+   "body": {
+    "code": 0,
+    "message": "Success",
+    "request_id": "SANDBOX",
+    "data": {
+     "id": "1729601245578934331",
+     "title": "Magnesium Glycinate Gummies 60ct",
+     "status": "ACTIVATE",
+     "skus": [
+      {
+       "id": "1729601245578990012",
+       "seller_sku": "EVX-MAG-60",
+       "price": {
+        "currency": "USD",
+        "sale_price": "21.99",
+        "tax_exclusive_price": "21.99"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "open-api.tiktokglobalshop.com",
+   "path": "/finance/202309/statements",
+   "status": 200,
+   "body": {
+    "code": 0,
+    "message": "Success",
+    "request_id": "SANDBOX",
+    "data": {
+     "statements": [
+      {
+       "id": "7311001",
+       "statement_time": 1795651200,
+       "currency": "USD",
+       "settlement_amount": "612.40",
+       "revenue_amount": "703.71",
+       "fee_amount": "-91.31",
+       "payment_status": "PAID"
+      }
+     ],
+     "next_page_token": ""
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "open-api.tiktokglobalshop.com",
+   "path": "/finance/202309/statements/7311001/statement_transactions",
+   "status": 200,
+   "body": {
+    "code": 0,
+    "message": "Success",
+    "request_id": "SANDBOX",
+    "data": {
+     "statement_transactions": [
+      {
+       "id": "s1",
+       "type": "ORDER",
+       "order_id": "576913204811001"
+      },
+      {
+       "id": "s2",
+       "type": "ORDER",
+       "order_id": "576913204811002"
+      },
+      {
+       "id": "s3",
+       "type": "ORDER",
+       "order_id": "576913204811003"
+      },
+      {
+       "id": "s4",
+       "type": "ORDER",
+       "order_id": "576913204811004"
+      }
+     ],
+     "next_page_token": ""
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "open-api.tiktokglobalshop.com",
+   "path": "/finance/202309/orders/576913204811001/statement_transactions",
+   "status": 200,
+   "body": {
+    "code": 0,
+    "message": "Success",
+    "request_id": "SANDBOX",
+    "data": {
+     "statement_transactions": [
+      {
+       "order_id": "576913204811001",
+       "currency": "USD",
+       "sku_statement_transactions": [
+        {
+         "product_id": "1729587463920817215",
+         "sku_id": "1729587463920883751",
+         "quantity": 12,
+         "revenue_amount": "299.88",
+         "referral_fee_amount": "-23.99",
+         "transaction_fee_amount": "0",
+         "affiliate_commission_amount": "-22.49",
+         "fbt_fulfillment_fee_amount": "-42.96"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "open-api.tiktokglobalshop.com",
+   "path": "/finance/202309/orders/576913204811002/statement_transactions",
+   "status": 200,
+   "body": {
+    "code": 0,
+    "message": "Success",
+    "request_id": "SANDBOX",
+    "data": {
+     "statement_transactions": [
+      {
+       "order_id": "576913204811002",
+       "currency": "USD",
+       "sku_statement_transactions": [
+        {
+         "product_id": "1729587463920817215",
+         "sku_id": "1729587463920883751",
+         "quantity": 10,
+         "revenue_amount": "249.90",
+         "referral_fee_amount": "-19.99",
+         "transaction_fee_amount": "0",
+         "affiliate_commission_amount": "-18.74",
+         "fbt_fulfillment_fee_amount": "-35.80"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "open-api.tiktokglobalshop.com",
+   "path": "/finance/202309/orders/576913204811003/statement_transactions",
+   "status": 200,
+   "body": {
+    "code": 0,
+    "message": "Success",
+    "request_id": "SANDBOX",
+    "data": {
+     "statement_transactions": [
+      {
+       "order_id": "576913204811003",
+       "currency": "USD",
+       "sku_statement_transactions": [
+        {
+         "product_id": "1729601245578934331",
+         "sku_id": "1729601245578990012",
+         "quantity": 3,
+         "revenue_amount": "65.97",
+         "referral_fee_amount": "-5.28",
+         "transaction_fee_amount": "0",
+         "affiliate_commission_amount": "-9.24",
+         "fbt_fulfillment_fee_amount": "-9.60"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "open-api.tiktokglobalshop.com",
+   "path": "/finance/202309/orders/576913204811004/statement_transactions",
+   "status": 200,
+   "body": {
+    "code": 0,
+    "message": "Success",
+    "request_id": "SANDBOX",
+    "data": {
+     "statement_transactions": [
+      {
+       "order_id": "576913204811004",
+       "currency": "USD",
+       "sku_statement_transactions": [
+        {
+         "product_id": "1729601245578934331",
+         "sku_id": "1729601245578990012",
+         "quantity": 4,
+         "revenue_amount": "87.96",
+         "referral_fee_amount": "-7.04",
+         "transaction_fee_amount": "0",
+         "affiliate_commission_amount": "-12.31",
+         "fbt_fulfillment_fee_amount": "-12.80"
+        }
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
