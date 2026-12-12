@@ -35,6 +35,8 @@ import { createSpendRuntime } from "./spend-runtime.js";
 import { createWinnersRuntime } from "./winners-runtime.js";
 import { createDirectorRuntime } from "./director-runtime.js";
 import { createOutreachRuntime } from "./outreach-runtime.js";
+import { createBrainRuntime } from "./brain-runtime.js";
+import { commandPlan, type BrainThought } from "@evolvix/ops";
 
 type Env = Record<string, string | undefined>;
 const SETTING_ID = "autopilot";
@@ -56,6 +58,8 @@ export interface ActionResult {
   evaluationId?: string;
   /** Director de Proyecto · a mission or review the Director ordered for its product. */
   director?: boolean;
+  /** El Cerebro · the key of the order that commanded this action. */
+  brain?: string;
   /** Mejora 3 · the product of a MINE_REVIEWS action (to avoid retrying it every cycle). */
   productId?: string;
   runId?: string;
@@ -102,6 +106,7 @@ export function createAutopilotRuntime(opts: {
   const director = createDirectorRuntime({ db, env, clock });
   const spend = createSpendRuntime({ db, env, clock });
   const reviewMining = createReviewMiningRuntime({ db, env, clock });
+  const brain = createBrainRuntime({ db, env, clock });
 
   async function setting() {
     const s = await db.autopilotSetting.findUnique({ where: { id: SETTING_ID } });
@@ -170,6 +175,11 @@ export function createAutopilotRuntime(opts: {
   }
 
   async function execute(a: AutopilotAction, cycleId: string, i: number, core: () => Promise<JarvisCore>): Promise<ActionResult> {
+    const r = await executeAction(a, cycleId, i, core);
+    return a.brain ? { ...r, brain: a.brain } : r;
+  }
+
+  async function executeAction(a: AutopilotAction, cycleId: string, i: number, core: () => Promise<JarvisCore>): Promise<ActionResult> {
     try {
       if (a.kind === "MISSION") {
         const { missionId, mode: m } = await swarm.launch(a.query);
@@ -215,8 +225,15 @@ export function createAutopilotRuntime(opts: {
   /** One cycle. A paused autopilot or an overlapping cycle records nothing (Configuración shows why). */
   async function cycle(trigger: string): Promise<AutopilotCycleResult> {
     const startedAt = clock();
-    const plan = planAutopilotCycle(await facts(startedAt), policy);
-    if (plan.skipped) return { cycleId: null, status: "SKIPPED", plan, results: [], report: null };
+    const autopilotPlan = planAutopilotCycle(await facts(startedAt), policy);
+    if (autopilotPlan.skipped) return { cycleId: null, status: "SKIPPED", plan: autopilotPlan, results: [], report: null };
+    // El Cerebro thinks first: it measures the objective, finds the bottleneck and commands the cycle (a failure never stops it)
+    let thought: BrainThought | null = null;
+    let plan = autopilotPlan;
+    try {
+      thought = await brain.think(startedAt);
+      plan = commandPlan(autopilotPlan, thought).plan;
+    } catch (e) { plan = { ...autopilotPlan, notes: [...autopilotPlan.notes, `Cerebro: no pudo pensar (${shortError(e)}).`] }; }
     const row = await db.autopilotCycle.create({ data: { trigger, mode, status: "RUNNING", policyVersion: policy.version, plan: plan as unknown as Prisma.InputJsonValue, startedAt } });
     try {
       let core: Promise<JarvisCore> | null = null;
@@ -242,6 +259,10 @@ export function createAutopilotRuntime(opts: {
           detail: `${shortlisted} fábrica(s) seleccionada(s) · ${o.sent} enviada(s) · ${o.followUps} recordatorio(s) · ${o.closed} cerrada(s)${o.ready ? ` · ${o.ready} preparada(s)` : ""}${o.delivery.configured ? "" : ` · ${o.delivery.detail}`}`,
         });
       } catch (e) { results.push({ kind: "OUTREACH", target: "Proveedores", status: "FAILED", detail: "Falló.", error: shortError(e) }); }
+      if (thought) {
+        try { await brain.record(thought, results, row.id); }
+        catch (e) { results.push({ kind: "OUTREACH", target: "Cerebro", status: "FAILED", detail: "No se pudo guardar el pensamiento.", error: shortError(e) }); }
+      }
       const failed = results.filter((r) => r.status === "FAILED").length;
       const status = failed === 0 ? "SUCCEEDED" : failed < results.length ? "PARTIAL" : "FAILED";
       await db.autopilotCycle.update({

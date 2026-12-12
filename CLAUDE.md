@@ -47,6 +47,9 @@ fábricas de Alibaba y 1688 del radar para el producto del Director y el Top 5, 
 el seguimiento y lee sus respuestas (una cifra solo cuenta con su unidad); las muestras rápidas salen de AliExpress. Nunca paga, pide ni firma, y un
 mensaje solo sale por el canal que conecta el CEO (Alibaba y AliExpress no tienen API de mensajes para compradores). El centro de mando se mueve:
 red de la empresa con datos fluyendo, contadores que cuentan, teletipo y lo que la empresa hizo sola en 24 h (`/proveedores`).
+**El Cerebro** (2026-12-12): una máquina que piensa sola con una meta, que la primera inversión sea rentable. Cada ciclo del piloto
+mide 8 resultados clave, encuentra el cuello de botella, recuerda qué órdenes funcionaron (aprendizaje medido), decide y **manda** al piloto
+(misiones, revisiones, reseñas, re-evaluaciones, replan, contacto con fábricas); lo que solo hace una persona lo pide (`/cerebro`).
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -110,6 +113,7 @@ caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planif
 | Control de riesgo e informe del nicho (2026-12-11 ✅) | `@evolvix/ops` `rigorReview` + `stressCandidate` + `dataQuality` (puros, política `evolvix-rigor-2026.12`: tornado de 7 imprevistos sobre el plan completo, caso pésimo, rejilla 2^7 = 128, calidad del dato MEDIDO/DECLARADO/REFERENCIA/FALTA, ACOS al CPC de mercado; bloquea o avisa) dentro de `directorPlan` (`evolvix-director-2026.12.3`, `ProjectPlan.rigor`, un bloqueo veta) · `nicheDossier` (puro, `evolvix-dossier-2026.12`: por qué este nicho con las 12 métricas, mercado y competencia del Xray, hueco de las reseñas, números y riesgo, marcas y sub-nichos, por qué no los otros) · `@evolvix/marketplaces` `gateway.catalogImages` (fotos de la competencia, solo catálogo) · `createDirectorRuntime().dossier()` · tarjeta «Control de riesgo» en `/director` y sala `/director/informe` (imprimible) |
 | Estudio y mando en vivo (2026-12-12 ✅) | `@evolvix/ops` `creativeStudio` (puro, `evolvix-studio-2026.12`: promesas de los defectos corregibles, listing en inglés con keywords por volumen y límites de Amazon, claims solo con certificado OBTAINED, canales y KPI del plan, paleta por sector, 7 imágenes con medidas reales, A+, packaging, vídeo, calendario con fechas) + `liveBoard`/`binCounts` (puros, `evolvix-live-2026.12`) · `@evolvix/db` `createDirectorRuntime().studio()` + `createLiveRuntime().snapshot()` · nodos `HEAD_MARKETING`/`HEAD_DESIGN` + 6 agentes (41 en el organigrama) · SSE `GET /api/live` · tema claro por defecto y oscuro opcional (`globals.css`, `.panel`, `NavLink`, `LiveClock`, `LiveBoard`) · salas `/` y `/director/estudio` |
 | Contacto con proveedores (2026-12-12 ✅) | `@evolvix/ops` `planOutreach` + `parseSupplierReply` + `matchShare` (puros, `evolvix-outreach-2026.12`: coincidencia por términos del nombre y de las keywords del nicho, filtros de confianza/años/MOQ/coste, ranking, RFQ en inglés, recordatorios a 3 días ×2, cierre, 10 envíos al día, muestras de AliExpress) · `@evolvix/db` `createOutreachRuntime` (run, recordReply, overview; la respuesta con precio pasa a `SUPPLIER_QUOTES`) · `SupplierThread` (migración `supplier_outreach`) · acción `OUTREACH` en cada ciclo del piloto · webhook de salida `EVOLVIX_OUTREACH_WEBHOOK_URL` (LIVE) y de entrada `POST /api/proveedores/respuesta` (`EVOLVIX_OUTREACH_INBOUND_TOKEN`) · nodo `SUPPLIER_OUTREACH` (42) · sala `/proveedores` · centro de mando con `SwarmNetwork`, `CountUp`, `Ticker` y `LiveBoard.autonomy` · sistema de movimiento en `globals.css` (respeta `prefers-reduced-motion`) |
+| El Cerebro (2026-12-12 ✅) | `@evolvix/ops` `brainThink` + `keyResults` + `learnSkills` + `commandPlan` (puros, `evolvix-brain-2026.12`: 8 resultados clave ponderados, cuello de botella = máx. peso × hueco, órdenes por regla con prioridad × tasa aprendida (contracción a 0,5 con peso 3), puertas de 6 h, 4 órdenes por ciclo, órdenes PERSONA) · `@evolvix/db` `createBrainRuntime` (facts, think, record, overview) · `BrainCycle` (migración `brain`) · el ciclo del piloto lo ejecuta el cerebro (`AutopilotAction.brain`) · sala `/cerebro` (`BrainViz`) · `pnpm ops:brain [--json]` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -212,6 +216,7 @@ evolvix/
 │   │   ├── src/dossier.ts        #   informe del nicho: nicheDossier (por qué este nicho, mercado, competencia con fotos, marcas y sub-nichos), puro
 │   │   ├── src/studio.ts         #   estudio creativo: creativeStudio (Director de Marketing + Director de Diseño), puro
 │   │   ├── src/live.ts           #   centro de mando en vivo: liveBoard + binCounts (recuentos exactos por ventanas fijas), puros
+│   │   ├── src/brain.ts          #   El Cerebro: brainThink (percibe, diagnostica, recuerda, decide, ordena) + commandPlan (manda al piloto), puros
 │   │   ├── src/outreach.ts       #   Agente de Contacto con Proveedores: planOutreach (fábricas, RFQ, seguimiento) + parseSupplierReply, puros
 │   │   ├── src/director-team.ts  #   el equipo 24/7 del Director: teamVerdict (veto), directorOrders (revisión y misión por ciclo), directorTeam (20 nodos), puros
 │   │   ├── src/heartbeat.ts      #   mejora 9: assessWorkerHealth (latido del worker), puro
@@ -283,7 +288,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -463,6 +468,7 @@ pnpm ops:demand           # mejora 4: BSR de SP-API con la curva del Xray del ni
 pnpm ops:spend            # mejora 8: uso LIVE de hoy de Claude y scrapers frente a los topes diarios (euros solo con precios)
 pnpm ops:heartbeat        # mejora 9: ¿late el worker? avisa por el webhook si cae o vuelve (cron del servidor cada 5 min); código 1 si está caído
 pnpm ops:winners [--json]  # F17: Top 5 de hoy (como mucho 5 que superan todos los filtros) y marcas por sector
+pnpm ops:brain [--json]   # El Cerebro: resultados clave, cuello de botella, razonamiento, órdenes y lo aprendido
 pnpm ops:director [--budget=6000] [--ppc=2500|none] [--sin-extras] [--json]   # Director de Proyecto: plan de la primera inversión (lote, costes, plazos, PPC aparte, beneficio, plan de acción)
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
 pnpm ops:connections [--probe] [OPENAI EMBEDDINGS …]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura (todas o las nombradas)
@@ -1185,12 +1191,31 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - El panel de evaluaciones de `/` muestra los 12 mejores (uno por nombre) y las 10 últimas: antes listaba cientos de filas de pruebas.
   - Tests: 4 del motor + 1 de integración; smoke: red del enjambre, ejecutar el agente, solicitud con precio FOB y respuesta leída como cotización.
 
+- **El Cerebro** (2026-12-12; el CEO: «queremos una máquina que piense sola… un cerebro que piense solo y mande y haga que actúen con el
+  objetivo de hacer rentable el proyecto»):
+  - **Motor puro** `brainThink` (`evolvix-brain-2026.12`): percibe 8 resultados clave del plan del Director, el Top 5, proveedores y misiones;
+    diagnostica el cuello de botella (máx. peso × (1 − progreso)); recuerda la tasa de acierto de cada tipo de orden (una orden «acierta» si su
+    resultado clave sube en el ciclo siguiente o se mantiene en el objetivo; contracción `(aciertos + 1,5) / (intentos + 3)`); decide por reglas
+    (MOQ → negociar con fábricas, dato débil → reseñas/cotizaciones/persona, reserva → misión, evaluación antigua → re-evaluar, plan
+    vetado/condicional → replan) con prioridad = tirón × tasa; ordena como mucho 4 por ciclo y espera lo que no toca (misión y replan cada 6 h,
+    gasto, pausa).
+  - **Manda**: `commandPlan` convierte las órdenes en acciones del ciclo del piloto (marcadas `brain`), quita las que chocan con el mismo
+    producto y deja una misión como mucho. Cada ciclo se guarda en `BrainCycle` con qué orden corrió de verdad.
+  - Sala `/cerebro` (primera del menú): cerebro animado (núcleo con el progreso, 8 resultados clave, sinapsis de percepción y de órdenes,
+    cuello de botella pulsando), razonamiento por etapas, órdenes en 3 columnas (ordenadas, en espera, persona), lo aprendido y la memoria;
+    «Pensar y actuar ahora». `pnpm ops:brain`.
+  - Datos de demostración: 75,1/100, cuello de botella «producto elegido y listo» (plan CONDICIONAL por el MOQ) → negociar el MOQ con fábricas;
+    5 cosas para una persona (canal de envío, HTS, SP-API, flete, datos que pide Jarvis).
+  - **Error corregido**: el plan del Director guardaba `createdAt` con la hora real en vez del reloj inyectado (los tests con reloj fijo veían
+    el plan como antiguo).
+  - 622 tests (… · 179 ops · 34 integración · 21 web) + smoke E2E (sala del cerebro, ciclo desde la sala).
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
   departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector), y el Director de Proyecto
-  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 615 tests, barrido de estrés
+  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 622 tests, barrido de estrés
   de 672 variantes sin problemas, smoke E2E de las 21 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
   registro de auditoría, la última).
 - **Lo único externo**: la clave de OpenAI en el servidor (`bash deploy/hostalia/ia.sh`), el resto de claves reales y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
@@ -1557,6 +1582,9 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   el Copywriter puede pulirlo con el Agente Listing); lo marcado «Persona» lo hace un diseñador o fotógrafo. Paletas, Vine y cupón son referencias.
 - **Centro de mando en vivo**: SSE por sondeo de la BD (como el enjambre); con muchas pestañas abiertas cada una hace una ronda de consultas
   cada 4 s (deuda: compartir la foto entre conexiones si pesa). Tema claro por defecto; el oscuro es opcional (`data-theme="dark"`).
+- **El Cerebro**: reglas deterministas y aprendizaje medido sobre sus propios ciclos, no el LLM (los agentes LLM actúan dentro de sus órdenes).
+  Manda solo sobre lo que el piloto ya sabe hacer y dentro de sus topes; nunca paga, compra, publica ni cambia la política. «Acierto» es
+  correlación ciclo a ciclo, no causalidad: por eso la contracción y la prioridad acotada.
 - **Informe del nicho**: solo ensambla lo medido o calculado. Fotos del producto = estudio de mercado de su ASIN; de la competencia = catálogo de
   SP-API, una llamada por ASIN al abrir el informe (en SANDBOX solo los ASIN grabados tienen foto, dibujos SVG). Ninguna foto de archivo.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.

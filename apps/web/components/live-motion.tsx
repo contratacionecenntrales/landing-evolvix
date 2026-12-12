@@ -6,7 +6,8 @@ const useIso = typeof window === "undefined" ? useEffect : useLayoutEffect;
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** A number that counts up to its value (on arrival and on every change). The value itself is always exact. */
-export function CountUp({ value, format = (n) => String(Math.round(n)), ms = 900 }: { value: number; format?: (n: number) => string; ms?: number }) {
+export function CountUp({ value, format, decimals, ms = 900 }: { value: number; format?: (n: number) => string; decimals?: number; ms?: number }) {
+  const fmt = format ?? (decimals ? (n: number) => n.toFixed(decimals).replace(".", ",") : (n: number) => String(Math.round(n)));
   const [shown, setShown] = useState(value);
   const from = useRef(0);
   useIso(() => {
@@ -24,7 +25,7 @@ export function CountUp({ value, format = (n) => String(Math.round(n)), ms = 900
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); from.current = value; };
   }, [value, ms]);
-  return <span className="tabular">{format(shown)}</span>;
+  return <span className="tabular">{fmt(shown)}</span>;
 }
 
 /** The company as a living network: sources → departments → JARVIS → results, with data flowing along each link. */

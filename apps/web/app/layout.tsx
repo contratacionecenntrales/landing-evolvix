@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Send, Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap, RefreshCw, Settings2, Trophy, Users, ScrollText, Compass } from "lucide-react";
+import { Send, Bell, Bot, Cable, LogOut, Rocket, Factory, FlaskConical, FolderSearch, Layers, LayoutDashboard, Network, Package, Radar, Sparkles, Workflow, GraduationCap, RefreshCw, Settings2, Trophy, Users, ScrollText, Compass, Brain } from "lucide-react";
 import { alertCounts } from "@/lib/ops";
 import { learningNotice } from "@/lib/learning";
 import { improvementNotice } from "@/lib/improvement";
@@ -19,7 +19,8 @@ export const metadata: Metadata = {
 };
 
 const NAV: Array<{ href: string; label: string; Icon: typeof Bell; group?: string }> = [
-  { href: "/", label: "Centro de mando en vivo", Icon: LayoutDashboard, group: "Mando" },
+  { href: "/cerebro", label: "El Cerebro", Icon: Brain, group: "Mando" },
+  { href: "/", label: "Centro de mando en vivo", Icon: LayoutDashboard },
   { href: "/jarvis", label: "Jarvis · Command Center", Icon: Sparkles },
   { href: "/sala-de-juntas", label: "Sala de Juntas · enjambre", Icon: Network, group: "War Room" },
   { href: "/radar", label: "Radar Viral & Ad Spy", Icon: Radar },

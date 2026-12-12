@@ -570,6 +570,17 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   console.log("proveedores:", factories, "fábrica(s) ·", (await page.getByTestId("reply-done").first().innerText()).slice(0, 90));
   await page.screenshot({ path: OUT + "37-proveedores.png", fullPage: true });
 
+  // El Cerebro: it thinks (key results, thoughts, orders) and a cycle it commands is recorded
+  await page.goto(BASE + "/cerebro");
+  await page.getByTestId("brain-viz").waitFor({ timeout: 30000 });
+  if ((await page.getByTestId("brain-kr").count()) !== 8) throw new Error("cerebro: no están los 8 resultados clave");
+  if ((await page.locator('[data-testid="brain-thoughts"] li').count()) < 4) throw new Error("cerebro: el razonamiento está incompleto");
+  const lastCycle = await page.evaluate(() => document.querySelector("[data-cycle]")?.getAttribute("data-cycle") ?? "");
+  await page.getByTestId("brain-think").click();
+  await page.waitForFunction((id) => { const c = document.querySelector("[data-cycle]")?.getAttribute("data-cycle"); return !!c && c !== id; }, lastCycle, { timeout: 120000 });
+  console.log("cerebro:", (await page.getByTestId("brain-progress").innerText()).replace(/\s+/g, " "), "·", await page.getByTestId("brain-order").count(), "órdenes ·", await page.locator('[data-testid="brain-history"] li').count(), "ciclos");
+  await page.screenshot({ path: OUT + "38-cerebro.png", fullPage: true });
+
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
   await page.screenshot({ path: OUT + "4-panel-dark.png", fullPage: true });

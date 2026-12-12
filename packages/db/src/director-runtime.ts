@@ -133,7 +133,7 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
       data: {
         planDate: date, trigger, mode, policyVersion: policy.version, gatekeeperPolicyVersion: gatekeeper.version, status: plan.status,
         productEur: b.productEur, ppcCapEur: b.ppcCapEur, includeLaunchExtras: b.includeLaunchExtras, productId: plan.chosen?.productId ?? null,
-        plan: plan as unknown as Prisma.InputJsonValue, createdBy: createdBy ?? null,
+        plan: plan as unknown as Prisma.InputJsonValue, createdBy: createdBy ?? null, createdAt: now,
       },
     });
     return { id: row.id, plan, lines: directorLines(plan) };

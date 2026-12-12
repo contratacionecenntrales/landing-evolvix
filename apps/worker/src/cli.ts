@@ -14,6 +14,7 @@
  * pnpm ops:demand                  — Mejora 4: SP-API BSR through the niche's Xray curve vs the Helium 10 demand (estimated, read-only).
  * pnpm ops:spend                   — Mejora 8: today's LIVE use of Claude and scrapers against the daily caps (euros only with prices).
  * pnpm ops:heartbeat               — Mejora 9: external check of the worker heartbeat (host cron every 5 min): deduplicated webhook notice when it goes down or recovers; exit 1 if down.
+ * pnpm ops:brain [--json] — El Cerebro: avance hacia el objetivo, cuello de botella, órdenes y lo aprendido (sin ejecutar: lo ejecuta cada ciclo).
  * pnpm ops:director [--budget=6000] [--ppc=1500|--ppc=none] [--sin-extras] [--json] — Director de Proyecto: plan de la primera inversión.
  * pnpm ops:winners [--json]           — F17: the day's Top 5 (at most 5 products that pass every gate) and the brand plans by sector.
  * pnpm ops:autopilot [--plan|--pause|--resume|--delegate|--no-delegate] — F15: run one autopilot cycle now (missions, re-evaluations, Jarvis reviews and, F16, the delegated CEO's decisions), only show the plan, or flip the switches.
@@ -22,7 +23,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, type ReadinessRunOptions } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
@@ -289,6 +290,20 @@ try {
       for (const m of team.members) console.log(`  ${m.status.padEnd(9)} ${m.name}${m.verdict ? ` · ${m.verdict}` : ""} — ${m.note}`);
       for (const o of [orders.review?.reason, orders.mission?.reason]) if (o) console.log(`  → ${o}`);
     }
+  } else if (cmd === "brain") {
+    const t = await createBrainRuntime({ db: rt.db }).think();
+    if (rest.includes("--json")) console.log(JSON.stringify(t, null, 2));
+    else {
+      console.log(`El Cerebro · ${t.policyVersion} · avance ${t.progress.toFixed(1)}/100${t.delta !== null ? ` (${t.delta >= 0 ? "+" : ""}${t.delta})` : ""}`);
+      console.log(`Objetivo: ${t.objective}\n`);
+      for (const k of t.krs) console.log(`  ${(k.progress * 100).toFixed(0).padStart(3)} %  ${k.label.padEnd(42)} ${k.value} (objetivo ${k.target})${t.constraint?.key === k.key ? "  ← cuello de botella" : ""}`);
+      console.log("\nPensamiento:");
+      for (const x of t.thoughts) console.log(`  ${x.stage.padEnd(11)} ${x.text}`);
+      console.log("\nÓrdenes:");
+      for (const o of t.orders) console.log(`  ${o.status.padEnd(8)} ${o.priority.toFixed(0).padStart(3)}  ${o.department} → ${o.title}${o.hold ? ` (${o.hold})` : ""}`);
+      console.log("\nLo aprendido:");
+      for (const l of t.learning) console.log(`  ${(l.rate * 100).toFixed(0).padStart(3)} %  ${l.label} (${l.improved}/${l.tried})`);
+    }
   } else if (cmd === "autopilot") {
     const ap = createAutopilotRuntime({ db: rt.db, runner: "cli" });
     if (rest.includes("--delegate") || rest.includes("--no-delegate")) {
@@ -317,7 +332,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|winners|director|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|winners|director|brain|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

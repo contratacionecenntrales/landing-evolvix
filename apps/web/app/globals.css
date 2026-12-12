@@ -177,6 +177,7 @@ h1, h2, h3 { letter-spacing: -0.012em; }
 @media (prefers-reduced-motion: reduce) {
   .live-dot, .radar-sweep, .feed-in, .panel, .rise, .bar-grow, .col-grow, .flow-dot, .draw, .breathe, .ring, .marquee, .glow-ring::before, .aurora, .shimmer-text { animation: none !important; }
   .draw { stroke-dasharray: none; }
+  .motion-safe-only { display: none; }
 }
 
 @media print {

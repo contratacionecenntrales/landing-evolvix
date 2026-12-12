@@ -485,6 +485,20 @@ explicación), el mercado en números (facturación de la primera página, banda
 competencia con **sus fotos** (catálogo de SP-API: una que no llega se queda vacía, nunca una foto de archivo), el hueco que dejan las reseñas, los
 números del plan y el control de riesgo, las **marcas y sub-nichos** del Arquitecto de marcas, por qué no los otros, riesgos y fuentes.
 
+## El Cerebro: piensa y manda (2026-12-12)
+
+`/cerebro` · `pnpm ops:brain [--json]`. Una sola meta: **que la primera inversión sea rentable** (ROI tras PPC ≥ 30 % en el
+escenario base, sin pérdidas en el conservador, caja de vuelta en ≤ 240 días, riesgo bajo control).
+
+- **Cada ciclo del piloto (30 min)** percibe la empresa en 8 resultados clave ponderados (producto listo 20, beneficio 18, caso malo 15,
+  riesgo 15, calidad del dato 10, cotizaciones 10, reserva de candidatos 7, reseñas 5), encuentra el **cuello de botella**
+  (peso × lo que falta), **recuerda** qué órdenes mejoraron después su objetivo, **decide** y **ordena** al piloto: misión de los scouts,
+  revisión del equipo, minería de reseñas, re-evaluación, recalcular el Top 5 y el plan, contacto con fábricas. Lo que ninguna API hace
+  (pagar, firmar, un dato con licencia) lo pide a una persona.
+- **Aprende**: tasa de acierto por tipo de orden con contracción (empieza en 50 %); ordena primero lo que funciona. Topes: 4 órdenes por
+  ciclo, una misión cada 6 h, un replan cada 6 h.
+- Reglas fijas y aprendizaje medido (`evolvix-brain-2026.12`), no el LLM; nunca paga, compra ni publica. Cada ciclo queda en `BrainCycle`.
+
 ## Contacto con proveedores y empresa en movimiento (2026-12-12)
 
 - **Agente de Contacto con Proveedores** (`/proveedores`): cada ciclo del piloto elige las fábricas de Alibaba y 1688 que el radar encontró para el

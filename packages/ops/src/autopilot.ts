@@ -100,12 +100,13 @@ export interface AutopilotFacts {
   director?: DirectorOrders;
 }
 
+/** `brain`: the key of the Cerebro's order that commanded (or prioritised) the action. */
 export type AutopilotAction =
-  | { kind: "MISSION"; query: string; theme: number; reason: string; director?: boolean }
-  | { kind: "REEVALUATE"; productId: string; evaluationId: string; name: string; reason: string }
-  | { kind: "MINE_REVIEWS"; productId: string; evaluationId: string; name: string; reason: string }
-  | { kind: "REVIEW"; productId: string; evaluationId: string; name: string; reason: string; director?: boolean }
-  | { kind: "WINNERS"; date: string; reason: string };
+  | { kind: "MISSION"; query: string; theme: number; reason: string; director?: boolean; brain?: string }
+  | { kind: "REEVALUATE"; productId: string; evaluationId: string; name: string; reason: string; brain?: string }
+  | { kind: "MINE_REVIEWS"; productId: string; evaluationId: string; name: string; reason: string; brain?: string }
+  | { kind: "REVIEW"; productId: string; evaluationId: string; name: string; reason: string; director?: boolean; brain?: string }
+  | { kind: "WINNERS"; date: string; reason: string; brain?: string };
 
 export interface AutopilotPlan {
   policyVersion: string;

@@ -1338,3 +1338,24 @@ model SupplierThread {
   @@index([status])
   @@index([lastSentAt])
 }
+
+/// El Cerebro · one thought per autopilot cycle: key results, the bottleneck, the orders given and what they did (its memory).
+model BrainCycle {
+  id                String   @id @default(cuid())
+  autopilotCycleId  String?
+  mode              String
+  policyVersion     String
+  /// Progress towards the objective, 0-100.
+  progress          Float
+  constraint        String?
+  /// Key results with their progress (the memory reads `progress` per key).
+  krs               Json
+  orders            Json
+  /// Orders that ran this cycle (their action succeeded): what the next thought measures.
+  executed          Json     @default("[]")
+  learning          Json
+  thoughts          Json
+  createdAt         DateTime @default(now())
+
+  @@index([createdAt])
+}
