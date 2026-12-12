@@ -487,9 +487,10 @@ números del plan y el control de riesgo, las **marcas y sub-nichos** del Arquit
 
 ## Centro de mando en vivo y estudio creativo (2026-12-12)
 
-- **Diseño War Room**: tema oscuro único con brillo turquesa, paneles de vidrio, barra lateral por secciones con la sala activa
-  resaltada y barra superior con el estado y el reloj de Madrid. Paleta de gráficos validada para el fondo oscuro (turquesa,
-  ámbar y violeta; contraste y daltonismo comprobados).
+- **Diseño claro de Evolvix** (por defecto): paneles blancos con sombra suave, acento turquesa con contraste AA para el texto, marca propia,
+  barra lateral por secciones con la sala activa resaltada, barra superior con el estado y el reloj de Madrid y saludo personal. Paleta de
+  gráficos validada para el fondo blanco (turquesa, ámbar y violeta; contraste y daltonismo comprobados). El War Room oscuro sigue disponible
+  con `data-theme="dark"` (su paleta validada para `#0f1d2e`).
 - **Centro de mando en vivo** (`/`): `GET /api/live` (SSE) empuja cada 4 s una foto exacta de las tablas (`liveBoard`, puro, política
   `evolvix-live-2026.12`):
   - KPI con curvas: productos y evaluaciones por día, ejecuciones de agentes por hora y su tasa de éxito, tokens, alertas y la primera inversión;

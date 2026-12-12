@@ -46,5 +46,9 @@ describe("live board", () => {
     expect(b.feed[0]!.text).toBe("e19");
     expect(b.kpis.runSuccess24h).toBeNull();
     expect(liveBoard({ ...base, feed })).toEqual(b);
+    // the same line back to back collapses with its count
+    const same = Array.from({ length: 5 }, () => ({ at: "2026-12-12T09:00:00.000Z", kind: "ENJAMBRE" as const, text: "JARVIS: propuesta" }));
+    const c = liveBoard({ ...base, feed: [...same, { at: "2026-12-12T09:01:00.000Z", kind: "ALERTA" as const, text: "x" }] });
+    expect(c.feed.map((x) => [x.text, x.count ?? 1])).toEqual([["x", 1], ["JARVIS: propuesta", 5]]);
   });
 });

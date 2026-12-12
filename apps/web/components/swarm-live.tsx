@@ -59,7 +59,7 @@ export function SwarmLive({ missionId, query, status, events, follow = false }: 
     <div className="flex flex-col gap-2 text-xs" data-testid="swarm-live" data-status={state.status}>
       <div className="flex items-start justify-between gap-2">
         <span className="line-clamp-2 font-medium">«{title}»</span>
-        <span className={cn("shrink-0 rounded-full border px-2 py-0.5", FINISHED.includes(state.status) ? "border-line text-ink-2" : "border-accent text-accent")}>
+        <span className={cn("shrink-0 rounded-full border px-2 py-0.5", FINISHED.includes(state.status) ? "border-line text-ink-2" : "border-accent text-accent-strong")}>
           {MISSION_LABEL[state.status]}{live && !FINISHED.includes(state.status) ? " · en directo" : ""}
         </span>
       </div>

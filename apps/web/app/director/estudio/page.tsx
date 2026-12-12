@@ -47,13 +47,13 @@ export default async function StudioPage() {
         {s.departments.map((dep) => (
           <Card key={dep.key} className={dep.key === "MARKETING" ? "panel-glow" : ""} data-testid="studio-department">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">{dep.key === "MARKETING" ? <Megaphone aria-hidden className="size-4 text-accent" /> : <Palette aria-hidden className="size-4 text-accent" />}{dep.headName}<Badge className={`ml-auto ${STATUS[dep.status].cls}`}>{STATUS[dep.status].label}</Badge></CardTitle>
+              <CardTitle className="flex items-center gap-2">{dep.key === "MARKETING" ? <Megaphone aria-hidden className="size-4 text-accent-strong" /> : <Palette aria-hidden className="size-4 text-accent-strong" />}{dep.headName}<Badge className={`ml-auto ${STATUS[dep.status].cls}`}>{STATUS[dep.status].label}</Badge></CardTitle>
               <CardDescription>Departamento de {dep.name} · reporta al Director de Proyecto</CardDescription>
             </CardHeader>
             <CardContent>
               <ul className="flex flex-col gap-2 text-sm">
                 {dep.agents.map((a) => (
-                  <li key={a.key} className="rounded-xl border border-line bg-surface-2/60 p-3" data-testid="studio-agent">
+                  <li key={a.key} className="rounded-xl border border-line bg-surface-2 p-3" data-testid="studio-agent">
                     <div className="flex items-center gap-2 font-semibold">{a.name}<Badge className={`ml-auto ${STATUS[a.status].cls}`}>{STATUS[a.status].label}</Badge></div>
                     <p className="mt-1 text-xs text-ink-2">{a.summary}</p>
                   </li>
@@ -71,8 +71,8 @@ export default async function StudioPage() {
           <p className="text-ink-2">{m.buyer}</p>
           <div className="grid gap-3 md:grid-cols-2">
             {m.promises.map((p) => (
-              <div key={p.promise} className="rounded-xl border border-accent/30 bg-accent/5 p-3" data-testid="studio-promise">
-                <div className="font-semibold text-accent">{p.promise}</div>
+              <div key={p.promise} className="rounded-xl border border-accent/30 bg-accent-soft p-3" data-testid="studio-promise">
+                <div className="font-semibold text-accent-strong">{p.promise}</div>
                 <div className="mt-1 text-xs">Prueba: {p.proof}</div>
                 <div className="mt-1 text-xs text-ink-2">{p.source}</div>
               </div>
@@ -85,7 +85,7 @@ export default async function StudioPage() {
       <Card data-testid="studio-listing">
         <CardHeader><CardTitle>Listing de Amazon US (borrador en inglés)</CardTitle><CardDescription>Título ≤ 200 caracteres, 5 bullets ≤ 250, backend ≤ 249 bytes · keywords por volumen de búsqueda ({m.keywords.totalVolume.toLocaleString("es-ES")} búsquedas/mes en el nicho)</CardDescription></CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <div className="rounded-xl border border-line bg-[#0b1726] p-4 font-mono text-[13px] leading-relaxed">
+          <div className="rounded-xl border border-line bg-surface-2 p-4 font-mono text-[13px] leading-relaxed">
             <div className="text-[11px] text-ink-2">TITLE · {m.listing.title.length} caracteres</div>
             <div className="mt-1 font-semibold" data-testid="studio-listing-title">{m.listing.title}</div>
             <div className="mt-3 text-[11px] text-ink-2">BULLETS</div>
@@ -96,9 +96,9 @@ export default async function StudioPage() {
             <p className="mt-1">{m.keywords.backend || "—"}</p>
           </div>
           <div className="flex flex-wrap gap-1.5 text-xs">
-            {m.keywords.title.map((k) => <Badge key={k} className="border-accent/50 text-accent">título · {k}</Badge>)}
+            {m.keywords.title.map((k) => <Badge key={k} className="border-accent/50 text-accent-strong">título · {k}</Badge>)}
             {m.keywords.bullets.map((k) => <Badge key={k}>bullets · {k}</Badge>)}
-            {m.keywords.exact.map((k) => <Badge key={`e${k}`} className="border-[#8b7cf6]/50 text-[#c4b5fd]">exact · {k}</Badge>)}
+            {m.keywords.exact.map((k) => <Badge key={`e${k}`} className="border-series-3/50 text-ink">exact · {k}</Badge>)}
           </div>
           {m.listing.pending.length ? (
             <div className="rounded-xl border border-warning/40 bg-warning/5 p-3 text-xs" data-testid="studio-pending">
@@ -114,7 +114,7 @@ export default async function StudioPage() {
           <CardHeader><CardTitle>Canales del lanzamiento</CardTitle><CardDescription>Presupuestos del plan del Director; Vine y cupón son referencias</CardDescription></CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm">
             {m.channels.map((c) => (
-              <div key={c.channel} className="rounded-xl border border-line bg-surface-2/60 p-3">
+              <div key={c.channel} className="rounded-xl border border-line bg-surface-2 p-3">
                 <div className="flex items-baseline justify-between gap-2"><span className="font-semibold">{c.channel}</span><span className="text-[11px] text-ink-2">{c.budget}</span></div>
                 <p className="mt-1 text-xs text-ink-2">{c.plan}</p>
               </div>
@@ -158,14 +158,14 @@ export default async function StudioPage() {
         <CardHeader><CardTitle>Galería de Amazon · 7 imágenes</CardTitle><CardDescription>Brief para el fotógrafo con las medidas reales y las normas de la imagen principal</CardDescription></CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {d.gallery.map((g) => (
-            <div key={g.slot} className="flex flex-col rounded-xl border border-line bg-surface-2/60 p-3" data-testid="studio-shot">
+            <div key={g.slot} className="flex flex-col rounded-xl border border-line bg-surface-2 p-3" data-testid="studio-shot">
               <div className="mb-2 grid aspect-square place-items-center rounded-lg border border-dashed border-line text-3xl font-black text-ink-2/40" style={g.slot === 1 ? { background: "#ffffff", color: "#c7cdd3" } : { background: `linear-gradient(135deg, ${d.identity.palette.primary}55, ${d.identity.palette.accent}33)` }}>{g.slot}</div>
               <div className="text-sm font-semibold">{g.title}</div>
               <p className="mt-1 text-xs">{g.brief}</p>
               <p className="mt-1 text-[11px] text-ink-2">{g.specs}</p>
             </div>
           ))}
-          <div className="flex flex-col rounded-xl border border-accent/30 bg-accent/5 p-3">
+          <div className="flex flex-col rounded-xl border border-accent/30 bg-accent-soft p-3">
             <div className="text-sm font-semibold">Vídeo · {d.video.lengthSec} s</div>
             <p className="mt-1 text-xs">{d.video.hook}</p>
             <ol className="mt-2 list-decimal pl-4 text-[11px] text-ink-2">{d.video.shots.map((x) => <li key={x}>{x}</li>)}</ol>
@@ -176,7 +176,7 @@ export default async function StudioPage() {
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card data-testid="studio-aplus">
           <CardHeader><CardTitle>Contenido A+ (con Brand Registry)</CardTitle></CardHeader>
-          <CardContent><ol className="flex flex-col gap-2 text-sm">{d.aPlus.map((a, i) => <li key={a.module} className="flex gap-3"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-3 text-xs font-bold text-accent">{i + 1}</span><div><div className="font-semibold">{a.module}</div><div className="text-xs text-ink-2">{a.brief}</div></div></li>)}</ol></CardContent>
+          <CardContent><ol className="flex flex-col gap-2 text-sm">{d.aPlus.map((a, i) => <li key={a.module} className="flex gap-3"><span className="grid size-6 shrink-0 place-items-center rounded-full bg-surface-3 text-xs font-bold text-accent-strong">{i + 1}</span><div><div className="font-semibold">{a.module}</div><div className="text-xs text-ink-2">{a.brief}</div></div></li>)}</ol></CardContent>
         </Card>
         <Card data-testid="studio-packaging">
           <CardHeader><CardTitle>Packaging · caja {d.packaging.boxCm.l}×{d.packaging.boxCm.w}×{d.packaging.boxCm.h} cm</CardTitle><CardDescription>{d.packaging.boxIn.l}×{d.packaging.boxIn.w}×{d.packaging.boxIn.h} in · la imprime la fábrica con el lote</CardDescription></CardHeader>
@@ -191,7 +191,7 @@ export default async function StudioPage() {
             <thead><tr><Th>Fecha</Th><Th>Paso</Th><Th>Quién</Th><Th>Lo prepara</Th></tr></thead>
             <tbody>{s.steps.map((x) => (
               <tr key={x.step} data-testid="studio-step"><Td className="whitespace-nowrap tabular">{x.date}</Td><Td><div className="font-medium">{x.step}</div><div className="text-[11px] text-ink-2">{x.detail}</div></Td>
-                <Td><Badge className={x.owner === "SISTEMA" ? "" : "border-accent/50 text-accent"}>{OWNER[x.owner]}</Badge></Td><Td className="text-xs text-ink-2">{x.agent}</Td></tr>
+                <Td><Badge className={x.owner === "SISTEMA" ? "" : "border-accent/50 text-accent-strong"}>{OWNER[x.owner]}</Badge></Td><Td className="text-xs text-ink-2">{x.agent}</Td></tr>
             ))}</tbody>
           </Table>
           <p className="mt-3 text-xs text-ink-2">{s.honesty} · {s.policyVersion}</p>

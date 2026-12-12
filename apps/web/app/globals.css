@@ -4,7 +4,48 @@
    in the dark). Chart slots validated for the dark surface (dataviz validator, surface #0f1d2e): teal #12b0a4, amber
    #d9840a, violet #8b7cf6 — lightness band, chroma, CVD ΔE ≥ 15 and ≥ 3:1 contrast all pass. Text inks ≥ 7:1 / ≥ 4.5:1.
    The glow (#2ee6d6) is chrome only, never a data mark. Status colors stay reserved and always ship with a label. */
+/* Evolvix design system (2026-12-12): light by default, tuned to the pixel.
+   Brand: Evolvix teal (#0d9488 accent, #0f766e strong) on a cool paper page, navy ink. Chart slots validated on #ffffff with the
+   dataviz validator (teal #0f8f84, amber #c26a00, violet #6d5ae6: lightness band, chroma, CVD ΔE ≥ 12, ≥ 3:1). Text inks: #0f1d2b
+   (16:1) and #586a7a (5.6:1) on white. Status colors are reserved and always carry a label. Spacing on a 4 px grid; radii 8/12/16.
+   The dark War Room theme stays available with data-theme="dark". */
 :root {
+  color-scheme: light;
+  --page: #f4f7fa;
+  --surface: #ffffff;
+  --surface-2: #f5f8fa;
+  --surface-3: #eaf0f4;
+  --text: #0f1d2b;
+  --text-2: #586a7a;
+  --border: #e2e8ee;
+  --border-strong: #cfd9e1;
+  --grid: #edf1f5;
+  --axis: #c3ced8;
+  --series-1: #0f8f84;
+  --series-1-track: #d5efec;
+  --series-2: #c26a00;
+  --series-3: #6d5ae6;
+  --good: #16a34a;
+  --good-text: #15803d;
+  --warning: #d97706;
+  --critical: #dc2626;
+  --accent: #0d9488;
+  --accent-strong: #0f766e;
+  --accent-soft: #e7f6f4;
+  --accent-ink: #ffffff;
+  --glow: rgba(13, 148, 136, 0.18);
+  --sidebar: #ffffff;
+  --topbar: rgba(244, 247, 250, 0.86);
+  --panel-from: #ffffff;
+  --panel-to: #ffffff;
+  --bg-glow-1: rgba(13, 148, 136, 0.05);
+  --bg-glow-2: rgba(109, 90, 230, 0.035);
+  --shadow: 0 1px 2px rgba(15, 29, 43, 0.04), 0 4px 16px -8px rgba(15, 29, 43, 0.1);
+  --shadow-hover: 0 2px 4px rgba(15, 29, 43, 0.05), 0 12px 28px -12px rgba(15, 29, 43, 0.16);
+  --tip-bg: #0f1d2b;
+  --tip-text: #ffffff;
+}
+:root[data-theme="dark"] {
   color-scheme: dark;
   --page: #07111d;
   --surface: #0f1d2e;
@@ -13,6 +54,7 @@
   --text: #e8f2f7;
   --text-2: #93a9bb;
   --border: rgba(126, 220, 230, 0.12);
+  --border-strong: rgba(126, 220, 230, 0.2);
   --grid: #1f3348;
   --axis: #35506b;
   --series-1: #12b0a4;
@@ -24,6 +66,9 @@
   --warning: #fbb315;
   --critical: #ef4444;
   --accent: #2ee6d6;
+  --accent-strong: #19c9bb;
+  --accent-soft: rgba(46, 230, 214, 0.12);
+  --accent-ink: #04201e;
   --glow: rgba(46, 230, 214, 0.35);
   --sidebar: rgba(10, 22, 36, 0.9);
   --topbar: rgba(7, 17, 29, 0.8);
@@ -31,35 +76,10 @@
   --panel-to: rgba(15, 29, 46, 0.96);
   --bg-glow-1: rgba(46, 230, 214, 0.08);
   --bg-glow-2: rgba(139, 124, 246, 0.06);
-}
-/* Light theme (selected steps, not a flip): validated on #ffffff — teal #0f8f84, amber #c26a00, violet #6d5ae6. */
-:root[data-theme="light"] {
-  color-scheme: light;
-  --page: #f3f6f9;
-  --surface: #ffffff;
-  --surface-2: #f1f5f8;
-  --surface-3: #e6edf2;
-  --text: #0f1d2b;
-  --text-2: #5a6b7b;
-  --border: rgba(15, 40, 60, 0.1);
-  --grid: #e3e9ee;
-  --axis: #b9c5cf;
-  --series-1: #0f8f84;
-  --series-1-track: #cdeeea;
-  --series-2: #c26a00;
-  --series-3: #6d5ae6;
-  --good: #16a34a;
-  --good-text: #15803d;
-  --warning: #d97706;
-  --critical: #dc2626;
-  --accent: #0d9488;
-  --glow: rgba(13, 148, 136, 0.25);
-  --sidebar: rgba(255, 255, 255, 0.92);
-  --topbar: rgba(243, 246, 249, 0.85);
-  --panel-from: #ffffff;
-  --panel-to: #fbfcfd;
-  --bg-glow-1: rgba(13, 148, 136, 0.07);
-  --bg-glow-2: rgba(109, 90, 230, 0.05);
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.45);
+  --shadow-hover: var(--shadow);
+  --tip-bg: #1c3249;
+  --tip-text: #e8f2f7;
 }
 
 @theme inline {
@@ -71,6 +91,7 @@
   --color-ink-2: var(--text-2);
   --color-line: var(--border);
   --color-grid: var(--grid);
+  --color-axis: var(--axis);
   --color-series-1: var(--series-1);
   --color-series-1-track: var(--series-1-track);
   --color-series-2: var(--series-2);
@@ -80,6 +101,9 @@
   --color-warning: var(--warning);
   --color-critical: var(--critical);
   --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-line-strong: var(--border-strong);
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -98,12 +122,18 @@ body {
 .panel {
   background: linear-gradient(160deg, var(--panel-from), var(--panel-to));
   border: 1px solid var(--border);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow);
 }
-.panel-glow { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 0 0 1px rgba(46, 230, 214, 0.18), 0 18px 40px -20px var(--glow); }
+.panel-glow { border-color: color-mix(in srgb, var(--accent) 35%, var(--border)); box-shadow: 0 0 0 3px var(--accent-soft), var(--shadow); }
+.lift { transition: box-shadow 0.2s ease, transform 0.2s ease; }
+.lift:hover { box-shadow: var(--shadow-hover); transform: translateY(-1px); }
+.tip { background: var(--tip-bg); color: var(--tip-text); border: 0; box-shadow: 0 8px 24px -8px rgba(15, 29, 43, 0.35); }
+.tip .text-ink-2 { color: color-mix(in srgb, var(--tip-text) 70%, transparent); }
+h1, h2, h3 { letter-spacing: -0.012em; }
+::selection { background: var(--accent-soft); }
 
 /* Live dot and radar sweep (motion off when the reader asks for it). */
-@keyframes pulse-dot { 0%, 100% { box-shadow: 0 0 0 0 rgba(46, 230, 214, 0.55); } 50% { box-shadow: 0 0 0 6px rgba(46, 230, 214, 0); } }
+@keyframes pulse-dot { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; } }
 .live-dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--accent); animation: pulse-dot 2s ease-in-out infinite; }
 @keyframes sweep { to { transform: rotate(360deg); } }
 .radar-sweep { transform-origin: 50% 50%; animation: sweep 4s linear infinite; }

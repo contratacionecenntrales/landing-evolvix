@@ -42,7 +42,7 @@ function Spark({ series, color, unit, testId }: { series: LiveSeries; color: str
         {hover !== null ? <><line x1={x(hover)} x2={x(hover)} y1={pad} y2={H - pad} stroke="var(--text-2)" strokeDasharray="2 3" strokeWidth="1" /><circle cx={x(hover)} cy={y(v[hover]!)} r="4" fill={color} stroke="var(--surface)" strokeWidth="2" /></> : null}
       </svg>
       {hover !== null ? (
-        <div className="pointer-events-none absolute -top-9 z-10 rounded-lg border border-line bg-surface-3 px-2 py-1 text-[11px] whitespace-nowrap shadow-lg" style={{ left: `clamp(0px, calc(${(x(hover) / W) * 100}% - 60px), calc(100% - 120px))` }}>
+        <div className="pointer-events-none absolute -top-9 z-10 tip rounded-lg px-2 py-1 text-[11px] whitespace-nowrap" style={{ left: `clamp(0px, calc(${(x(hover) / W) * 100}% - 60px), calc(100% - 120px))` }}>
           <span className="text-ink-2">{binLabel(series, hover)} · </span><span className="tabular font-semibold">{int(v[hover]!)} {unit}</span>
         </div>
       ) : null}
@@ -52,10 +52,10 @@ function Spark({ series, color, unit, testId }: { series: LiveSeries; color: str
 
 function Kpi({ label, value, hint, children, testId, accent }: { label: string; value: string; hint: string; children?: React.ReactNode; testId: string; accent?: boolean }) {
   return (
-    <div className={`panel rounded-2xl p-5 ${accent ? "panel-glow" : ""}`} data-testid={testId}>
+    <div className={`panel lift rounded-2xl p-5 ${accent ? "panel-glow" : ""}`} data-testid={testId}>
       <div className="text-xs font-medium text-ink-2">{label}</div>
       <div className="mt-1 text-3xl font-bold tracking-tight tabular">{value}</div>
-      <div className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-2"><span className="size-1.5 rounded-full bg-accent" aria-hidden />{hint}</div>
+      <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ink-2"><span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden /><span className="truncate" title={hint}>{hint}</span></div>
       {children ? <div className="mt-3">{children}</div> : null}
     </div>
   );
@@ -69,14 +69,15 @@ function ActivityBars({ series }: { series: LiveSeries }) {
   const ticks = [...new Set([0, Math.round(max / 2), max])];
   return (
     <div className="relative" data-testid="live-activity">
-      <div className="flex h-56 gap-[2px] border-b border-grid pl-8" role="img" aria-label={`${series.label}: ${v.join(", ")}`}>
-        <div className="pointer-events-none absolute top-0 left-0 flex h-56 flex-col justify-between text-[10px] text-ink-2 tabular">{[...ticks].reverse().map((t, i) => <span key={i}>{t}</span>)}</div>
+      <div className="relative flex h-56 gap-[2px] border-b border-axis pl-8" role="img" aria-label={`${series.label}: ${v.join(", ")}`}>
+        <div className="pointer-events-none absolute inset-0 left-8 flex flex-col justify-between" aria-hidden>{[...ticks].reverse().map((t, i) => <div key={i} className={`border-t ${i === ticks.length - 1 ? "border-transparent" : "border-dashed border-line"}`} />)}</div>
+        <div className="pointer-events-none absolute top-0 left-0 flex h-56 -translate-y-1.5 flex-col justify-between text-[10px] text-ink-2 tabular">{[...ticks].reverse().map((t, i) => <span key={i} className={i === ticks.length - 1 ? "translate-y-3" : ""}>{t}</span>)}</div>
         {v.map((n, i) => (
           <div key={i} className="group relative flex h-full flex-1 items-end" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
             <div className="w-full rounded-t-[4px] transition-all duration-500"
-              style={{ height: `${Math.max(n ? 3 : 0, (n / max) * 100)}%`, background: i === v.length - 1 ? "linear-gradient(180deg,#2ee6d6,#12b0a4)" : "linear-gradient(180deg,#19c9bb,#0d7f77)", opacity: hover === null || hover === i ? 1 : 0.55 }} />
+              style={{ height: `${Math.max(n ? 3 : 0, (n / max) * 100)}%`, background: i === v.length - 1 ? "var(--accent-strong)" : "var(--series-1)", opacity: hover === null || hover === i ? 1 : 0.55 }} />
             {hover === i ? (
-              <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 rounded-lg border border-line bg-surface-3 px-2 py-1 text-[11px] whitespace-nowrap shadow-lg">
+              <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 tip rounded-lg px-2 py-1 text-[11px] whitespace-nowrap">
                 <span className="text-ink-2">{binLabel(series, i)} · </span><span className="font-semibold tabular">{n} evento(s)</span>
               </div>
             ) : null}
@@ -101,31 +102,31 @@ function Radar({ running }: { running: Board["running"] }) {
   return (
     <svg viewBox="0 0 100 100" className="size-44 shrink-0" role="img" aria-label={`${running.length} agente(s) trabajando ahora`}>
       <defs>
-        <radialGradient id="rg"><stop offset="0%" stopColor="#12b0a4" stopOpacity="0.25" /><stop offset="100%" stopColor="#12b0a4" stopOpacity="0.02" /></radialGradient>
-        <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#2ee6d6" stopOpacity="0" /><stop offset="100%" stopColor="#2ee6d6" stopOpacity="0.5" /></linearGradient>
+        <radialGradient id="rg"><stop offset="0%" stopColor="var(--series-1)" stopOpacity="0.25" /><stop offset="100%" stopColor="var(--series-1)" stopOpacity="0.02" /></radialGradient>
+        <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="var(--accent)" stopOpacity="0" /><stop offset="100%" stopColor="var(--accent)" stopOpacity="0.5" /></linearGradient>
       </defs>
       <circle cx="50" cy="50" r="46" fill="url(#rg)" stroke="var(--grid)" />
       {[34, 22, 10].map((r) => <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="var(--grid)" />)}
       <line x1="4" y1="50" x2="96" y2="50" stroke="var(--grid)" /><line x1="50" y1="4" x2="50" y2="96" stroke="var(--grid)" />
       <g className="radar-sweep"><path d="M50 50 L96 50 A46 46 0 0 0 82.5 17.5 Z" fill="url(#sw)" /></g>
-      {blips.map((b) => <circle key={b.i} cx={b.cx} cy={b.cy} r="2.6" fill="#2ee6d6" stroke="var(--surface)" strokeWidth="1"><title>{b.agent}</title></circle>)}
-      <circle cx="50" cy="50" r="3" fill="#2ee6d6" />
+      {blips.map((b) => <circle key={b.i} cx={b.cx} cy={b.cy} r="2.6" fill="var(--accent)" stroke="var(--surface)" strokeWidth="1"><title>{b.agent}</title></circle>)}
+      <circle cx="50" cy="50" r="3" fill="var(--accent)" />
     </svg>
   );
 }
 
 const KIND_STYLE: Record<string, string> = {
-  ENJAMBRE: "bg-[#12b0a4]/15 text-ink border-[#12b0a4]/40",
-  AGENTE: "bg-[#8b7cf6]/15 text-ink border-[#8b7cf6]/40",
-  ALERTA: "bg-[#ef4444]/15 text-ink border-[#ef4444]/40",
-  PILOTO: "bg-[#d9840a]/15 text-ink border-[#d9840a]/40",
-  DECISION: "bg-[#22c55e]/15 text-ink border-[#22c55e]/40",
+  ENJAMBRE: "bg-series-1/10 text-ink border-series-1/40",
+  AGENTE: "bg-series-3/10 text-ink border-series-3/40",
+  ALERTA: "bg-critical/10 text-ink border-critical/40",
+  PILOTO: "bg-series-2/10 text-ink border-series-2/40",
+  DECISION: "bg-good/10 text-ink border-good/40",
   SISTEMA: "bg-surface-3 text-ink-2 border-line",
 };
 
 const WORKER_TEXT: Record<string, string> = { OK: "latiendo", LATE: "con retraso", DOWN: "caído", NEVER: "sin latido aún", NOT_EXPECTED: "en línea (sin Redis)" };
 
-export function LiveBoard({ initial }: { initial: Board }) {
+export function LiveBoard({ initial, greeting }: { initial: Board; greeting?: string }) {
   const [board, setBoard] = useState<Board>(initial);
   const [connected, setConnected] = useState(false);
   const [age, setAge] = useState<number | null>(null);
@@ -151,11 +152,12 @@ export function LiveBoard({ initial }: { initial: Board }) {
     <div className="flex flex-col gap-5" data-testid="live-board" data-now={board.now}>
       <section className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Centro de mando <span className="bg-gradient-to-r from-[#2ee6d6] to-[#8b7cf6] bg-clip-text text-transparent">en vivo</span></h1>
+          {greeting ? <div className="text-sm font-medium text-accent-strong" data-testid="greeting">{greeting} · Evolvix Global</div> : null}
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight">Centro de mando <span className="bg-gradient-to-r from-accent to-series-3 bg-clip-text text-transparent">en vivo</span></h1>
           <p className="text-sm text-ink-2">Toda la empresa en una pantalla: cada cifra es un recuento exacto de sus propias tablas, actualizado en directo cada pocos segundos.</p>
         </div>
         <div className="flex items-center gap-2 text-xs" data-testid="live-status">
-          <span className={`flex items-center gap-2 rounded-full border px-3 py-1 font-semibold ${connected ? "border-accent/40 bg-accent/10 text-accent" : "border-line text-ink-2"}`}>
+          <span className={`flex items-center gap-2 rounded-full border px-3 py-1 font-semibold ${connected ? "border-accent/40 bg-accent-soft text-accent-strong" : "border-line text-ink-2"}`}>
             {connected ? <span className="live-dot" aria-hidden /> : null}{connected ? "En directo" : "Conectando…"}
           </span>
           <span className="text-ink-2 tabular">datos de las {time(board.now)}{age !== null ? ` · hace ${age} s` : ""}</span>
@@ -164,25 +166,25 @@ export function LiveBoard({ initial }: { initial: Board }) {
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi testId="live-kpi-products" label="Productos en el pipeline" value={int(k.active)} hint={`${int(k.products)} en total · ${int(k.approved)} aprobados`} accent>
-          <Spark series={board.series.evaluations} color="#12b0a4" unit="evaluaciones" testId="live-spark-evaluations" />
+          <Spark series={board.series.evaluations} color="var(--series-1)" unit="evaluaciones" testId="live-spark-evaluations" />
           <div className="mt-1 text-[11px] text-ink-2">{int(k.evaluations14d)} evaluaciones en 14 días · {int(k.pass14d)} PASS</div>
         </Kpi>
         <Kpi testId="live-kpi-runs" label="Agentes de IA · 24 h" value={int(k.runs24h)} hint={`ejecuciones · ${k.runSuccess24h === null ? "sin terminadas" : `${pct(k.runSuccess24h)} con éxito`}`}>
-          <Spark series={board.series.runs} color="#8b7cf6" unit="ejecuciones" testId="live-spark-runs" />
+          <Spark series={board.series.runs} color="var(--series-3)" unit="ejecuciones" testId="live-spark-runs" />
           <div className="mt-1 text-[11px] text-ink-2">{compact(k.tokens24h)} tokens de IA registrados en 24 h{board.mode === "SANDBOX" ? " (SANDBOX no llama a la IA)" : ""}</div>
         </Kpi>
-        <Kpi testId="live-kpi-alerts" label="Alertas abiertas" value={int(k.alertsOpen)} hint={k.alertsCritical ? `${int(k.alertsCritical)} críticas · revisar` : "ninguna crítica"}>
+        <Kpi testId="live-kpi-alerts" label="Alertas abiertas" value={int(k.alertsOpen)} hint={k.alertsCritical ? `${int(k.alertsCritical)} ${k.alertsCritical === 1 ? "crítica" : "críticas"} · revisar` : "ninguna crítica"}>
           <div className="flex items-center gap-2 text-xs">
             <span className={`rounded-full border px-2 py-0.5 font-semibold ${k.alertsCritical ? "border-critical/50 bg-critical/15 text-ink" : "border-good/40 bg-good/10 text-good-text"}`}>{k.alertsCritical ? "▲ Crítico" : "✓ Bajo control"}</span>
             <Link href="/alertas" className="text-ink-2 underline-offset-2 hover:text-ink hover:underline">Ver alertas</Link>
           </div>
-          <div className="mt-3 text-[11px] text-ink-2">{int(k.events2h)} eventos del enjambre en las últimas 2 h · {int(k.org)} puestos en el organigrama</div>
+          <div className="mt-3 text-[11px] text-ink-2">{int(k.events2h)} eventos del enjambre en 2 h · {int(k.org)} puestos en el organigrama</div>
         </Kpi>
-        <Kpi testId="live-kpi-director" label="Primera inversión · escenario base" value={eur(d?.baseProfitEur ?? null)} hint={d?.product ? `«${d.product}» · ROI ${pct(d.baseRoi)}` : "sin plan del Director todavía"}>
+        <Kpi testId="live-kpi-director" label="Primera inversión · escenario base" value={eur(d?.baseProfitEur ?? null)} hint={d?.product ? `ROI ${pct(d.baseRoi)} · ${d.product}` : "sin plan del Director todavía"}>
           <dl className="grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-lg bg-surface-2/70 px-2.5 py-2"><dt className="text-ink-2">Inversión</dt><dd className="font-semibold tabular">{eur(d?.totalEur ?? null)}</dd></div>
-            <div className="rounded-lg bg-surface-2/70 px-2.5 py-2"><dt className="text-ink-2">Conservador</dt><dd className="font-semibold tabular">{eur(d?.conservativeProfitEur ?? null)}</dd></div>
-            <div className="col-span-2 rounded-lg bg-surface-2/70 px-2.5 py-2"><dt className="text-ink-2">Caja recuperada (base)</dt><dd className="font-semibold tabular">{d?.paybackDate ?? "—"} · plan {d?.status ?? "—"}</dd></div>
+            <div className="rounded-lg border border-line bg-surface-2 px-2.5 py-2"><dt className="text-ink-2">Inversión</dt><dd className="font-semibold tabular">{eur(d?.totalEur ?? null)}</dd></div>
+            <div className="rounded-lg border border-line bg-surface-2 px-2.5 py-2"><dt className="text-ink-2">Conservador</dt><dd className="font-semibold tabular">{eur(d?.conservativeProfitEur ?? null)}</dd></div>
+            <div className="col-span-2 rounded-lg border border-line bg-surface-2 px-2.5 py-2"><dt className="text-ink-2">Caja recuperada (base)</dt><dd className="font-semibold tabular">{d?.paybackDate ?? "—"} · plan {d?.status ?? "—"}</dd></div>
           </dl>
         </Kpi>
       </section>
@@ -196,14 +198,15 @@ export function LiveBoard({ initial }: { initial: Board }) {
           <ActivityBars series={board.series.activity} />
         </div>
         <div className="panel rounded-2xl p-5" data-testid="live-feed">
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Flujo de actividad en directo</h2><span className="flex items-center gap-1.5 text-[11px] text-accent"><span className="live-dot" aria-hidden />streaming</span></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Flujo de actividad en directo</h2><span className="flex items-center gap-1.5 text-[11px] font-medium text-accent-strong"><span className="live-dot" aria-hidden />streaming</span></div>
           {board.feed.length === 0 ? <p className="text-xs text-ink-2">Aún no hay actividad registrada.</p> : (
-            <ol className="flex flex-col gap-2.5">
+            <ol className="-mr-2 flex max-h-[268px] flex-col gap-2.5 overflow-y-auto pr-2">
               {board.feed.map((f) => (
                 <li key={f.at + f.text} className={`flex gap-2.5 text-xs ${seenFeed.has(f.at + f.text) ? "" : "feed-in"}`} data-testid="live-feed-item">
                   <span className="w-14 shrink-0 pt-0.5 font-mono text-[11px] text-ink-2 tabular">{time(f.at)}</span>
                   <span className={`h-fit shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide ${KIND_STYLE[f.kind] ?? KIND_STYLE.SISTEMA}`}>{f.kind}</span>
                   {f.href ? <Link href={f.href} className="min-w-0 leading-snug hover:underline">{f.text}</Link> : <span className="min-w-0 leading-snug">{f.text}</span>}
+                  {f.count ? <span className="ml-auto h-fit shrink-0 rounded-full bg-surface-3 px-1.5 text-[10px] font-semibold text-ink-2 tabular">×{f.count}</span> : null}
                 </li>
               ))}
             </ol>
@@ -221,7 +224,7 @@ export function LiveBoard({ initial }: { initial: Board }) {
               <div className="text-4xl font-bold tabular">{board.running.length}</div>
               <div className="text-xs text-ink-2">en curso de {int(k.org)} puestos</div>
               <ul className="mt-3 flex flex-col gap-1.5 text-xs">
-                {board.running.slice(0, 6).map((r, i) => <li key={i} className="truncate border-l-2 border-accent/60 pl-2"><span className="font-semibold">{r.agent}</span>{r.message ? <span className="text-ink-2"> · {r.message}</span> : null}</li>)}
+                {board.running.slice(0, 6).map((r, i) => <li key={i} className="truncate border-l-2 border-accent pl-2"><span className="font-semibold">{r.agent}</span>{r.message ? <span className="text-ink-2"> · {r.message}</span> : null}</li>)}
                 {board.running.length === 0 ? <li className="text-ink-2">Nadie en curso: el piloto lanza el siguiente ciclo cada 30 min.</li> : null}
               </ul>
             </div>
@@ -237,7 +240,7 @@ export function LiveBoard({ initial }: { initial: Board }) {
               { k: "CEO delegado", v: board.autopilot?.delegated ? "decide por ti" : "decides tú", ok: true, sub: `${board.autopilot?.decisionsToday ?? 0} decisión(es) hoy` },
               { k: "Top 5 de hoy", v: board.top5 ? `${board.top5.picks} de 5` : "sin calcular", ok: Boolean(board.top5), sub: board.top5 ? `informe del ${board.top5.date} · nunca se rellena` : "primer ciclo desde las 06:00" },
             ].map((x) => (
-              <div key={x.k} className="rounded-xl border border-line bg-surface-2/60 p-3">
+              <div key={x.k} className="rounded-xl border border-line bg-surface-2 p-3">
                 <dt className="text-ink-2">{x.k}</dt>
                 <dd className="mt-1 flex items-center gap-1.5 text-sm font-semibold"><span aria-hidden className={`size-2 rounded-full ${x.ok ? "bg-good" : "bg-warning"}`} />{x.v}</dd>
                 <dd className="mt-0.5 text-[11px] text-ink-2 tabular">{x.sub}</dd>

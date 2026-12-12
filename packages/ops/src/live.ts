@@ -16,6 +16,7 @@ export const LIVE_POLICY = {
   pushMs: 4000,
 } as const;
 
+export type FeedItem = { at: string; kind: FeedKind; text: string; href?: string | null; count?: number };
 export type FeedKind = "ENJAMBRE" | "AGENTE" | "ALERTA" | "PILOTO" | "DECISION" | "SISTEMA";
 
 export interface LiveFacts {
@@ -62,7 +63,7 @@ export interface LiveBoard {
   autopilot: LiveFacts["autopilot"];
   director: LiveFacts["director"];
   top5: LiveFacts["top5"];
-  feed: LiveFacts["feed"];
+  feed: FeedItem[];
 }
 
 /** Counts per fixed bin ending at `now` (the last bin closes at now; older timestamps and future ones are left out). */
@@ -97,7 +98,14 @@ export function liveBoard(f: LiveFacts, policy = LIVE_POLICY): LiveBoard {
     ...f.running.swarmTasks.map((t) => ({ agent: t.agentKey, message: t.message })),
     ...f.running.agentRuns.map((r) => ({ agent: r.agent, message: null })),
   ];
-  const feed = [...f.feed].sort((a, b) => b.at.localeCompare(a.at) || a.text.localeCompare(b.text)).slice(0, policy.feed.size);
+  // newest first; the same line repeated back to back (e.g. one proposal per opportunity) collapses into one with its count
+  const feed: FeedItem[] = [];
+  for (const x of [...f.feed].sort((a, b) => b.at.localeCompare(a.at) || a.text.localeCompare(b.text))) {
+    const prev = feed[feed.length - 1];
+    if (prev && prev.kind === x.kind && prev.text === x.text) { prev.count = (prev.count ?? 1) + 1; continue; }
+    if (feed.length === policy.feed.size) break;
+    feed.push({ ...x });
+  }
   return {
     policyVersion: policy.version, now: f.now, mode: f.mode,
     kpis: {

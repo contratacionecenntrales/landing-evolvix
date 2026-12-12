@@ -40,8 +40,8 @@ mercado; Plataforma lo filtra y lo vigila) y un veto del equipo le hace planific
 Lo que exige una persona con licencia (agente de aduanas, abogado de marcas en EE. UU., asesor fiscal) lo confirma esa persona.
 Jarvis responde sobre el plan («¿cómo va el proyecto?») con la herramienta `project_plan`.
 **Estudio creativo y War Room en vivo** (2026-12-12): **Director de Marketing** (Estratega de marca, Copywriter, creadores/UGC) y **Director de
-Diseño** (marca, galería/A+/vídeo, packaging) preparan el lanzamiento del producto del Director (`/director/estudio`). La interfaz es oscura
-con brillo turquesa y el **centro de mando en vivo** (`/`) recibe por SSE (`/api/live`) cifras exactas de las tablas cada 4 s.
+Diseño** (marca, galería/A+/vídeo, packaging) preparan el lanzamiento del producto del Director (`/director/estudio`). La interfaz es clara
+(diseño profesional de Evolvix, decidido por el CEO el 2026-12-12; oscuro opcional) y el **centro de mando en vivo** (`/`) recibe por SSE (`/api/live`) cifras exactas de las tablas cada 4 s.
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -103,7 +103,7 @@ caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planif
 | Director de Proyecto (2026-12-10 ✅) | `@evolvix/ops` `planProject` + `directorPlan` + `lotForBudget` + `directorLines` + `teamVerdict` / `directorOrders` / `directorTeam` (puros, política `evolvix-director-2026.12.2`: equipo 24/7, veto, encargos, venta en Amazon US con marca en la USPTO; reserva, muestras, inspección, plazos, ritmo de ventas por escenario, PPC de lanzamiento + TACoS, criterio de éxito) · `@evolvix/db` `createDirectorRuntime` (pipeline → `evaluatePortfolio` → filtros del Top 5 → plan) · `DirectorPlan` · acción `WINNERS` del piloto recalcula el plan · nodo `PROJECT_DIRECTOR` (nivel 2, reporta a Jarvis) · sala `/director` (presupuesto, lote, PPC, curva de caja, calendario, plan de acción) · `pnpm ops:director` |
 | Mesa de lanzamiento (2026-12-10 ✅) | `@evolvix/ops` `launchDesk` (puro, política `evolvix-launchdesk-2026.12`: estrés arancelario sobre el lote real y colchón por bisección, ISF/IOR/agente/fianza/documentos con fecha, negociación del MOQ con borrador al proveedor, marca USPTO con abogado de EE. UU. y Brand Registry, impuestos (sales tax por Amazon, W-8BEN-E, convenio, beneficio tras IS de referencia), especialistas por sector con su playbook y los requisitos de compliance; logística: m³, peso facturable, flete, FCL, mercancía peligrosa; calidad: muestra AQL y defectos de las reseñas a corregir) · `ProjectPlan.desk`, pasos con `agent` · organigrama de 33 nodos (6 Heads que reportan al Director y 7 agentes) · Jarvis `project_plan` (`JarvisData.projectPlan`) + especialistas dinámicos en el equipo · tarjeta «Mesa de lanzamiento» en `/director` |
 | Control de riesgo e informe del nicho (2026-12-11 ✅) | `@evolvix/ops` `rigorReview` + `stressCandidate` + `dataQuality` (puros, política `evolvix-rigor-2026.12`: tornado de 7 imprevistos sobre el plan completo, caso pésimo, rejilla 2^7 = 128, calidad del dato MEDIDO/DECLARADO/REFERENCIA/FALTA, ACOS al CPC de mercado; bloquea o avisa) dentro de `directorPlan` (`evolvix-director-2026.12.3`, `ProjectPlan.rigor`, un bloqueo veta) · `nicheDossier` (puro, `evolvix-dossier-2026.12`: por qué este nicho con las 12 métricas, mercado y competencia del Xray, hueco de las reseñas, números y riesgo, marcas y sub-nichos, por qué no los otros) · `@evolvix/marketplaces` `gateway.catalogImages` (fotos de la competencia, solo catálogo) · `createDirectorRuntime().dossier()` · tarjeta «Control de riesgo» en `/director` y sala `/director/informe` (imprimible) |
-| Estudio y mando en vivo (2026-12-12 ✅) | `@evolvix/ops` `creativeStudio` (puro, `evolvix-studio-2026.12`: promesas de los defectos corregibles, listing en inglés con keywords por volumen y límites de Amazon, claims solo con certificado OBTAINED, canales y KPI del plan, paleta por sector, 7 imágenes con medidas reales, A+, packaging, vídeo, calendario con fechas) + `liveBoard`/`binCounts` (puros, `evolvix-live-2026.12`) · `@evolvix/db` `createDirectorRuntime().studio()` + `createLiveRuntime().snapshot()` · nodos `HEAD_MARKETING`/`HEAD_DESIGN` + 6 agentes (41 en el organigrama) · SSE `GET /api/live` · tema War Room (`globals.css`, `.panel`, `NavLink`, `LiveClock`, `LiveBoard`) · salas `/` y `/director/estudio` |
+| Estudio y mando en vivo (2026-12-12 ✅) | `@evolvix/ops` `creativeStudio` (puro, `evolvix-studio-2026.12`: promesas de los defectos corregibles, listing en inglés con keywords por volumen y límites de Amazon, claims solo con certificado OBTAINED, canales y KPI del plan, paleta por sector, 7 imágenes con medidas reales, A+, packaging, vídeo, calendario con fechas) + `liveBoard`/`binCounts` (puros, `evolvix-live-2026.12`) · `@evolvix/db` `createDirectorRuntime().studio()` + `createLiveRuntime().snapshot()` · nodos `HEAD_MARKETING`/`HEAD_DESIGN` + 6 agentes (41 en el organigrama) · SSE `GET /api/live` · tema claro por defecto y oscuro opcional (`globals.css`, `.panel`, `NavLink`, `LiveClock`, `LiveBoard`) · salas `/` y `/director/estudio` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -1135,9 +1135,13 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 
 - **Centro de mando en vivo y estudio creativo** (2026-12-12; el CEO: «quiero algo espectacular… paneles en tiempo real y datos exactos» con una
   captura de ejemplo, y «quiero directores de marketing y diseño, los mejores, creándolo todo»):
-  - **Diseño War Room**: tema oscuro único (azul marino + brillo turquesa `#2ee6d6`, solo decoración), paneles de vidrio, barra lateral por grupos
-    (Mando, War Room, Operación, Sistema) con la sala activa, barra superior con estado y reloj de Madrid (arranca solo en el navegador).
-    Series de gráficos validadas con el validador de paleta sobre `#0f1d2e`: `#12b0a4`, `#d9840a`, `#8b7cf6`. Impresión en claro.
+  - **Diseño claro de Evolvix** (el CEO eligió claro entre los dos ejemplos: «lo quiero todo en claro y diseñado al milímetro»): fondo `#f4f7fa`,
+    paneles blancos con sombra suave, texto `#0f1d2b`, acento turquesa (`#0f766e` para texto, 5,5:1 sobre blanco; `#0d9488` solo decoración),
+    marca «E» propia en SVG, barra lateral por grupos (Mando, War Room, Operación, Sistema) con la sala activa, barra superior con estado y reloj
+    de Madrid (arranca solo en el navegador), saludo con el nombre de quien entra. Series validadas sobre `#ffffff`: `#0f8f84`, `#c26a00`, `#6d5ae6`.
+    Todo color sale de variables CSS: `data-theme="dark"` en `<html>` activa el War Room oscuro (series validadas sobre `#0f1d2e`: `#12b0a4`,
+    `#d9840a`, `#8b7cf6`). Las terminales de la Sala de Juntas siguen oscuras a propósito. Organigrama en rejilla adaptable (≥ 250 px por departamento),
+    en el orden del código; Marketing y Diseño marcados 24/7. El flujo de actividad agrupa líneas idénticas seguidas (×n).
   - **Centro de mando en vivo** (`/`): `liveBoard` (puro) sobre `createLiveRuntime().snapshot()` (ventanas acotadas: 2 h de eventos, 24 h de
     ejecuciones, 14 días de evaluaciones); SSE `/api/live` cada 4 s (solo si cambia, con latido). KPI con curvas y tooltip, barras cada 5 min,
     flujo de actividad (enjambre, agentes, alertas, piloto, decisiones), radar de los agentes en curso (posición derivada del nombre, sin azar) y
@@ -1522,7 +1526,7 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **Estudio creativo**: prepara y fecha; nunca publica, encarga ni registra. El copy es una plantilla determinista sobre datos medidos (en LIVE
   el Copywriter puede pulirlo con el Agente Listing); lo marcado «Persona» lo hace un diseñador o fotógrafo. Paletas, Vine y cupón son referencias.
 - **Centro de mando en vivo**: SSE por sondeo de la BD (como el enjambre); con muchas pestañas abiertas cada una hace una ronda de consultas
-  cada 4 s (deuda: compartir la foto entre conexiones si pesa). Un solo tema oscuro a propósito; la impresión vuelve a claro.
+  cada 4 s (deuda: compartir la foto entre conexiones si pesa). Tema claro por defecto; el oscuro es opcional (`data-theme="dark"`).
 - **Informe del nicho**: solo ensambla lo medido o calculado. Fotos del producto = estudio de mercado de su ASIN; de la competencia = catálogo de
   SP-API, una llamada por ASIN al abrir el informe (en SANDBOX solo los ASIN grabados tienen foto, dibujos SVG). Ninguna foto de archivo.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.

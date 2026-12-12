@@ -7,8 +7,8 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-gradient-to-r from-[#19c9bb] to-[#2ee6d6] text-[#04201e] shadow-[0_0_18px_-4px_var(--glow)] hover:brightness-110",
-        outline: "border border-line bg-surface-2/60 hover:bg-surface-3 hover:border-accent/40",
+        default: "bg-accent-strong text-[var(--accent-ink)] shadow-[0_1px_2px_rgba(15,29,43,0.12)] hover:bg-accent active:translate-y-px",
+        outline: "border border-line-strong bg-surface text-ink shadow-[0_1px_2px_rgba(15,29,43,0.05)] hover:bg-surface-2 hover:border-accent/50",
         ghost: "hover:bg-surface-2",
       },
       size: { default: "h-9 px-4", sm: "h-8 px-3 text-xs" },

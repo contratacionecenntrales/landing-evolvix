@@ -220,7 +220,7 @@ function AdCard({ ad, ins, score }: { ad: MetaAd; ins: AdInsight; score: number 
         </div>
         <div className="flex flex-wrap gap-1">
           {ins.angles.map((a) => <Badge key={a} className="text-[10px]">{ANGLE_LABEL[a] ?? a}</Badge>)}
-          {ins.offers.filter((o) => !ins.angles.some((a) => (ANGLE_LABEL[a] ?? a).toLowerCase() === o.toLowerCase())).map((o) => <Badge key={o} className="border-accent text-[10px] text-accent">{o}</Badge>)}
+          {ins.offers.filter((o) => !ins.angles.some((a) => (ANGLE_LABEL[a] ?? a).toLowerCase() === o.toLowerCase())).map((o) => <Badge key={o} className="border-accent text-[10px] text-accent-strong">{o}</Badge>)}
         </div>
         <div className="mt-auto flex items-center gap-2 pt-1 text-ink-2">
           <span>{ad.source === "META_GRAPH" ? "Graph ads_archive" : "scraper Ad Library"}</span>

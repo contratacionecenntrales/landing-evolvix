@@ -19,7 +19,7 @@ export function LiveRefresh({ missionId, after }: { missionId: string; after: nu
     return () => es.close();
   }, [missionId, after, router]);
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-accent px-2 py-0.5 text-xs text-accent">
+    <span className="inline-flex items-center gap-2 rounded-full border border-accent px-2 py-0.5 text-xs text-accent-strong">
       <span className="size-2 animate-pulse rounded-full bg-accent" /> enjambre trabajando{last ? ` · ${last.slice(0, 60)}` : ""}
     </span>
   );

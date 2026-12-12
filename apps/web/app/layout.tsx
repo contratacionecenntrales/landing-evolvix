@@ -60,18 +60,23 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="es">
       <body className="min-h-screen">
         <div className="flex min-h-screen">
-          <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-[var(--sidebar)] p-4 backdrop-blur md:flex">
+          <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-[var(--sidebar)] px-4 py-5 backdrop-blur md:flex">
             <div className="mb-6 flex items-center gap-3 px-1">
-              <div aria-hidden className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#2ee6d6] to-[#12b0a4] text-lg font-black text-[#04201e] shadow-[0_0_24px_-4px_var(--glow)]">E</div>
+              <svg aria-hidden viewBox="0 0 40 40" className="size-10 shrink-0" data-testid="brand-mark">
+                <defs><linearGradient id="evx" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#14b8a6" /><stop offset="1" stopColor="#0f4c5c" /></linearGradient></defs>
+                <rect width="40" height="40" rx="11" fill="url(#evx)" />
+                <path d="M13 12h14M13 20h10M13 28h14M13 12v16" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" />
+                <circle cx="29" cy="20" r="2.4" fill="#99f6e4" />
+              </svg>
               <div>
-                <div className="text-sm font-bold tracking-tight">Evolvix Commerce OS</div>
-                <div className="text-[11px] text-ink-2">Evolvix Global · modo {mode}</div>
+                <div className="text-[15px] leading-tight font-bold tracking-tight">Evolvix <span className="font-medium text-ink-2">Commerce OS</span></div>
+                <div className="mt-0.5 text-[11px] text-ink-2">Evolvix Global · <span className={`font-semibold ${mode === "LIVE" ? "text-good-text" : "text-warning"}`}>{mode}</span></div>
               </div>
             </div>
             <nav className="flex flex-col gap-0.5">
               {NAV.map(({ href, label, Icon, group }) => (
                 <div key={href}>
-                  {group ? <div className="mt-4 mb-1.5 px-3 text-[10px] font-semibold tracking-[0.14em] text-ink-2/70 uppercase">{group}</div> : null}
+                  {group ? <div className="mt-4 mb-1.5 px-3 text-[10px] font-semibold tracking-[0.12em] text-ink-2/80 uppercase">{group}</div> : null}
                 <NavLink href={href}>
                   <Icon aria-hidden className="size-4 shrink-0 text-ink-2" />
                   <span className="truncate">{label}</span>
@@ -87,7 +92,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   {href === "/aprendizaje" && learningPending > 0 ? (
                     <span
                       data-testid="learning-badge"
-                      className={`ml-auto rounded-full px-1.5 text-xs font-semibold ${learning?.pendingCalibration ? "bg-warning text-[#1a1200]" : "bg-surface-3 text-ink"}`}
+                      className={`ml-auto rounded-full px-1.5 text-xs font-semibold ${learning?.pendingCalibration ? "bg-warning text-white" : "bg-surface-3 text-ink"}`}
                       title={[learning?.pendingCalibration ? `calibración ${learning.pendingCalibration.version} pendiente de tu decisión` : "", learning?.awaitingTacos.length ? `${learning.awaitingTacos.length} lanzamiento(s) esperan tu TACoS` : ""].filter(Boolean).join(" · ")}
                     >
                       {learningPending}
@@ -117,7 +122,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </nav>
             <div className="mt-auto pt-6">
               <div className="panel flex items-center gap-3 rounded-xl px-3 py-2.5">
-                <div aria-hidden className="grid size-8 place-items-center rounded-full bg-surface-3 text-xs font-bold text-accent">{who.name.slice(0, 1).toUpperCase()}</div>
+                <div aria-hidden className="grid size-8 place-items-center rounded-full bg-accent-soft text-xs font-bold text-accent-strong">{who.name.slice(0, 1).toUpperCase()}</div>
                 <div className="min-w-0 text-xs" data-testid="who" data-role={who.role}><div className="truncate font-semibold">{who.name}</div><div className="text-ink-2">{ROLE_NAME[who.role]}</div></div>
                 {access.enabled ? (
                   <form action="/salir" method="post" className="ml-auto">
@@ -131,7 +136,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </aside>
           <div className="min-w-0 flex-1">
             <div data-testid="topbar" className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b border-line bg-[var(--topbar)] px-6 text-xs backdrop-blur md:px-8">
-              <span className="flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 font-semibold text-accent"><span className="live-dot" aria-hidden />Operativo · {mode}</span>
+              <span className="flex items-center gap-2 rounded-full border border-accent/30 bg-accent-soft px-3 py-1 font-semibold text-accent-strong"><span className="live-dot" aria-hidden />Operativo · {mode}</span>
               <LiveClock />
               <span className="ml-auto hidden text-ink-2 sm:inline">Europe/Madrid</span>
             </div>
