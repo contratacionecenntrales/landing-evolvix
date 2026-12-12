@@ -36,7 +36,7 @@ export default async function ScannerPage({ searchParams }: { searchParams: Prom
   const filtered = Boolean(sp.verdict || sp.mp || sp.q);
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-6" data-testid="scanner">
+    <div className="mx-auto flex max-w-7xl flex-col gap-6" data-testid="scanner" data-scan={scan?.id ?? ""} data-scan-status={scan?.status ?? "NONE"}>
       <AutoRefresh active={running} everyMs={1500} />
       <PageHeader
         title="Escáner de catálogo"

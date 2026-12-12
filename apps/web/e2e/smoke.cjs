@@ -597,8 +597,12 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   // Escáner de catálogo: sweep every marketplace, analyse every product one by one, open one
   await page.goto(BASE + "/escaner");
   await page.locator("#keywords").fill("pet accessories, kitchen gadgets");
+  const prevScan = (await page.getByTestId("scanner").getAttribute("data-scan")) ?? "";
   await page.getByTestId("scan-start").click();
-  await page.getByTestId("scan-products").waitFor({ timeout: 180000 });
+  await page.waitForFunction((prev) => { const el = document.querySelector('[data-testid="scanner"]'); const id = el?.getAttribute("data-scan"); const st = el?.getAttribute("data-scan-status");
+    return !!id && id !== prev && st !== "RUNNING"; }, prevScan, { timeout: 240000 });
+  if ((await page.getByTestId("scanner").getAttribute("data-scan-status")) === "FAILED") throw new Error("escáner: el barrido falló");
+  await page.getByTestId("scan-products").waitFor({ timeout: 30000 });
   const scanned = await page.getByTestId("scan-product").count();
   const coverage = await page.locator('[data-testid="scan-coverage"] tbody tr').count();
   if (scanned < 20 || coverage !== 12) throw new Error(`escáner: ${scanned} productos · ${coverage} marketplaces`);

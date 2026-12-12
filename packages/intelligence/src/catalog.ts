@@ -233,6 +233,7 @@ export interface CatalogAnalysis {
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const r4 = (x: number) => Math.round(x * 10_000) / 10_000;
 const pct = (x: number) => `${(x * 100).toFixed(1).replace(".", ",")} %`;
+const num1 = (x: number) => x.toFixed(1).replace(".", ",");
 const usd = (x: number) => `${x.toFixed(2).replace(".", ",")} $`;
 const median = (xs: number[]) => {
   if (!xs.length) return null;
@@ -434,14 +435,14 @@ function analyzeProduct(members: CatalogListing[], searched: Set<CatalogMarketpl
     + Wt.arbitrage * (arbitrage.score ?? 0) + Wt.breadth * (breadth.score ?? 0)) * 10) / 10;
   let verdict: CatalogVerdict = "VIGILAR";
   const V = policy.verdict;
-  if (score < V.discard) { verdict = "DESCARTAR"; reasons.push(`puntuación ${score} < ${V.discard}`); }
+  if (score < V.discard) { verdict = "DESCARTAR"; reasons.push(`puntuación ${num1(score)} < ${V.discard}`); }
   if (margin !== null && margin < V.killMargin) { verdict = "DESCARTAR"; reasons.push(`margen de cribado ${pct(margin)} < ${pct(V.killMargin)}`); }
   if (verdict !== "DESCARTAR") {
     if (score >= V.candidate && margin !== null && margin >= V.minMargin && !flags.includes("AMAZON_RETAIL") && demand.score !== null) {
       verdict = "CANDIDATO";
-      reasons.push(`puntuación ${score} ≥ ${V.candidate}, margen de cribado ${pct(margin)} ≥ ${pct(V.minMargin)}, sin Amazon Retail`);
+      reasons.push(`puntuación ${num1(score)} ≥ ${V.candidate}, margen de cribado ${pct(margin)} ≥ ${pct(V.minMargin)}, sin Amazon Retail`);
     } else {
-      if (score < V.candidate) reasons.push(`puntuación ${score} < ${V.candidate}`);
+      if (score < V.candidate) reasons.push(`puntuación ${num1(score)} < ${V.candidate}`);
       if (margin === null) reasons.push("sin margen de cribado");
       else if (margin < V.minMargin) reasons.push(`margen de cribado ${pct(margin)} < ${pct(V.minMargin)}`);
       if (flags.includes("AMAZON_RETAIL")) reasons.push("Amazon Retail en la ficha");
