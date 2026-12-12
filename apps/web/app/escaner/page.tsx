@@ -158,8 +158,8 @@ export default async function ScannerPage({ searchParams }: { searchParams: Prom
                           <span className="ml-2 text-[11.5px] text-ink-2">{p.marketplaces.slice(0, 4).map((m) => SHORT[m as CatalogMarketplace]).join(" · ")}{p.marketplaces.length > 4 ? " …" : ""}</span></td>
                         <td className="px-3 py-2.5"><Meter value={p.components.demand.score} label={p.components.demand.detail} /></td>
                         <td className="px-3 py-2.5"><Meter value={p.components.competition.score} label={p.components.competition.detail} /></td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{pct(p.economics.margin)}</td>
-                        <td className="px-3 py-2.5 text-right font-mono tabular-nums">{p.economics.arbitrageRatio === null ? "—" : `×${p.economics.arbitrageRatio.toFixed(1).replace(".", ",")}`}</td>
+                        <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap tabular-nums">{pct(p.economics.margin)}</td>
+                        <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap tabular-nums">{p.economics.arbitrageRatio === null ? "—" : `×${p.economics.arbitrageRatio.toFixed(1).replace(".", ",")}`}</td>
                         <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">{p.score.toFixed(1).replace(".", ",")}</td>
                         <td className="px-5 py-2.5"><VerdictBadge verdict={p.verdict} /></td>
                       </tr>
