@@ -134,7 +134,8 @@ export function createAutopilotRuntime(opts: {
       agentRuns.latestProposals(),
       db.winnersReport.findFirst({ orderBy: { reportDate: "desc" }, select: { reportDate: true } }),
       // F17 · in LIVE the brand plans' sub-niches join the rotation (in SANDBOX only the recorded niches answer)
-      mode === "LIVE" ? winners.brandThemes() : Promise.resolve([] as string[]),
+      // the store's missing sub-niches go first: the CEO wants several sub-niches in one store (2026-12-12)
+      mode === "LIVE" ? Promise.all([director.storeThemes(), winners.brandThemes()]).then(([a, b]) => [...a, ...b]) : Promise.resolve([] as string[]),
     ]);
     const evalIds = products.flatMap((p) => p.evaluations.map((e) => e.id));
     const spent = await spend.today();

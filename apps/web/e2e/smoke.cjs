@@ -490,6 +490,19 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
     if (listingTitle.length > 200) throw new Error(`estudio creativo: título de ${listingTitle.length} caracteres`);
     await page.screenshot({ path: OUT + "36-estudio.png", fullPage: true });
     console.log("estudio creativo:", studioAgents, "agentes ·", shots, "imágenes ·", listingTitle.slice(0, 80));
+    // the store: one niche, several sub-niches, one brand; the CEO picks the marketplaces (Walmart US shares the US import)
+    await page.goto(BASE + "/director");
+    await page.click('[data-testid="director-store-link"]');
+    await page.locator('[data-testid="store"]').waitFor({ timeout: 60000 });
+    if ((await page.locator('[data-testid="store-subniche"]').count()) < 1) throw new Error("tienda: ningún sub-nicho con stock");
+    await page.locator('[data-testid="store-form"] input[value="WALMART_US"]').check();
+    await page.click('[data-testid="store-submit"]');
+    await page.locator('[data-testid="store-market"]', { hasText: "WALMART_US" }).first().waitFor({ timeout: 120000 });
+    console.log("tienda:", (await page.getByTestId("store-status").innerText()), "·", await page.locator('[data-testid="store-subniche"]').count(), "sub-nichos ·", (await page.locator('[data-testid="store-market"]', { hasText: "WALMART_US" }).first().innerText()).replace(/\s+/g, " "));
+    await page.screenshot({ path: OUT + "39-tienda.png", fullPage: true });
+    await page.locator('[data-testid="store-form"] input[value="WALMART_US"]').uncheck();
+    await page.click('[data-testid="store-submit"]');
+    await page.waitForLoadState("networkidle");
     await page.goto(BASE + "/director");
   }
   // the whole team works for the project: 33 nodes (+ the sector specialists) with their status; «put the team to work now» runs a cycle with the Director's orders

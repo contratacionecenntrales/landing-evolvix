@@ -30,6 +30,7 @@ import {
   computeUnitEconomics, convert, MARKETPLACE_PROFILES,
   type CandidateInput, type Channel, type Currency, type MarketEconomicsInput, type MarketplaceId, type UnitEconomics,
 } from "@evolvix/gatekeeper";
+import type { StorePlan } from "./shop.js";
 import { RIGOR_POLICY, rigorReview, type PlanMoney, type RigorReport } from "./rigor.js";
 
 export const DIRECTOR_POLICY = {
@@ -142,6 +143,9 @@ export interface DirectorCandidate {
 
 export interface DirectorBudget {
   productEur: number;
+  /** The store (`storePlan`): marketplaces chosen by the CEO (the first receives the stock) and the niche; absent = defaults. */
+  marketplaces?: string[];
+  niche?: string | null;
   /** Optional ceiling for the PPC (EUR); null = the Director recommends it. */
   ppcCapEur: number | null;
   includeLaunchExtras: boolean;
@@ -269,6 +273,8 @@ export interface DirectorPlan {
   alternatives: Array<{ productId: string; name: string; qualifiedTop5: boolean; units: number; moqOk: boolean; conservativeRoi: number; baseRoi: number; paybackDate: string | null; reason: string }>;
   skipped: Array<{ productId: string; name: string; reason: string }>;
   considered: number;
+  /** The store: the budget spread over several sub-niches of one niche (`storePlan`), set by the runtime. */
+  store?: StorePlan;
 }
 
 export class DirectorPlanError extends Error {}
@@ -312,6 +318,18 @@ export function lotForBudget(c: CandidateInput, budgetLocal: number): { units: n
     if (total(mid) <= budgetLocal) lo = mid; else hi = mid;
   }
   return { units: lo, ue: economics(c, lo) };
+}
+
+/**
+ * Product budget (EUR) a lot of `units` needs in `marketplace`: its full cash cost (as `lotForBudget`) plus the one-off samples and
+ * inspection, grossed up by the contingency reserve. The inverse of what `planProject` spends: planning with this budget buys ≥ `units`.
+ */
+export function budgetForUnits(c: CandidateInput, units: number, marketplace: MarketplaceId, policy: DirectorPolicy = DIRECTOR_POLICY): number {
+  const cc: CandidateInput = { ...c, primaryMarketplace: marketplace };
+  const currency = MARKETPLACE_PROFILES[marketplace].currency;
+  const goodsEur = convert(cashPerUnit(economics(cc, Math.max(1, Math.ceil(units)))) * Math.max(1, Math.ceil(units)), currency, "EUR", c.fx);
+  const oneOffsEur = policy.productOneOffs.reduce((s, o) => s + o.eur, 0);
+  return (goodsEur + oneOffsEur) / (1 - policy.budget.reserveShare) + 0.01;
 }
 
 function median(xs: number[]): number {

@@ -479,6 +479,12 @@ lo que vigila la mesa y los próximos pagos o trámites del CEO con fecha. No de
 - En los datos de demostración: «con avisos», beneficio entre 376 € (caso pésimo) y 4.534 € (optimista), 128 de 128 combinaciones con beneficio,
   calidad del dato 74 %; el ventilador de cuello queda bloqueado (con el precio −10 % pierde dinero).
 
+**Tienda multi-sub-nicho** (`/director/tienda`, botón «Tienda y sub-nichos»; `storePlan`, `evolvix-store-2026.12`): el presupuesto de stock
+(6.000 € por defecto) se reparte entre varios sub-nichos de un mismo nicho, bajo una sola marca y en los marketplaces que marque el propietario.
+El primero recibe la importación (un envío consolidado: los fijos se reparten entre los sub-nichos); los demás se comprueban con la economía de la
+evaluación. Solo entran productos con PASS, uno por sub-nicho, y solo tantos sub-nichos como aguanten todos el caso conservador sin perder dinero;
+la tabla «¿Cuántos sub-nichos?» muestra lo que cuesta diversificar. Lo que no cabe espera al segundo lote y los sub-nichos que faltan van a los scouts.
+
 **Informe del nicho con fotos** (`/director/informe`, botón «Informe del nicho»; `nicheDossier`, `evolvix-dossier-2026.12`), imprimible o en PDF:
 el producto y sus fotos (estudio de mercado de su ASIN), **por qué este nicho** (las 12 métricas a favor, a vigilar o en contra, con su
 explicación), el mercado en números (facturación de la primera página, banda de precio, cuota del top 3, recién llegados, búsquedas y CPC), la

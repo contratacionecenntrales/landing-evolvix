@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, FileText, CheckCircle2, CircleAlert, Compass, Megaphone, Package, RefreshCw, Target, Users, XCircle , Palette} from "lucide-react";
+import { CalendarDays, FileText, CheckCircle2, CircleAlert, Compass, Megaphone, Package, RefreshCw, Target, Users, XCircle , Palette, Store} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -69,6 +69,7 @@ export default async function DirectorPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {c ? <Link href="/director/informe" data-testid="director-dossier-link" className="inline-flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium hover:bg-surface-2"><FileText aria-hidden className="size-4" />Informe del nicho</Link> : null}
+          <Link href="/director/tienda" data-testid="director-store-link" className="inline-flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium hover:bg-surface-2"><Store aria-hidden className="size-4" />Tienda y sub-nichos</Link>
           {c ? <Link href="/director/estudio" data-testid="director-studio-link" className="inline-flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium hover:bg-surface-2"><Palette aria-hidden className="size-4" />Estudio creativo</Link> : null}
           <form action={teamNowAction}>
             <Button type="submit" data-testid="director-team-now"><Users aria-hidden className="size-4" />Poner al equipo a trabajar ahora</Button>

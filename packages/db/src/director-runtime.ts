@@ -8,9 +8,9 @@
  * (DirectorPlan) with the budget used; the next run without a budget reuses the last one (default: the policy's 6.000 €).
  * It reads and plans: no evaluation is stored, no stage moves, nothing is bought or paid.
  */
-import { evaluatePortfolio, type CandidateInput } from "@evolvix/gatekeeper";
+import { evaluatePortfolio, MARKETPLACES, type CandidateInput } from "@evolvix/gatekeeper";
 import {
-  AUTOPILOT_POLICY, DIRECTOR_POLICY, creativeStudio, type CreativeStudio, directorLines, nicheDossier, type Dossier, type XrayRow, directorOrders, directorPlan, directorTeam, localClock, teamVerdict,
+  AUTOPILOT_POLICY, DIRECTOR_POLICY, STORE_POLICY, storePlan, storeLines, creativeStudio, type CreativeStudio, directorLines, nicheDossier, type Dossier, type XrayRow, directorOrders, directorPlan, directorTeam, localClock, teamVerdict,
   type DirectorBudget, type DirectorCandidate, type DirectorOrders, type DirectorPlan, type DirectorPolicy, type TeamFacts, type TeamProposal, type TeamVerdict,
 } from "@evolvix/ops";
 import { ORG } from "@evolvix/intelligence";
@@ -80,10 +80,12 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
 
   /** The budget of the last plan (the CEO's choice), or the policy's default. */
   async function currentBudget(): Promise<DirectorBudget> {
-    const last = await db.directorPlan.findFirst({ orderBy: { createdAt: "desc" }, select: { productEur: true, ppcCapEur: true, includeLaunchExtras: true } });
+    const last = await db.directorPlan.findFirst({ orderBy: { createdAt: "desc" }, select: { productEur: true, ppcCapEur: true, includeLaunchExtras: true, plan: true } });
+    const saved = (last?.plan as { budget?: DirectorBudget } | undefined)?.budget;
+    const store = { marketplaces: saved?.marketplaces?.length ? saved.marketplaces : [...STORE_POLICY.defaultMarketplaces], niche: saved?.niche ?? null };
     return last
-      ? { productEur: last.productEur, ppcCapEur: last.ppcCapEur, includeLaunchExtras: last.includeLaunchExtras }
-      : { productEur: policy.budget.productEur, ppcCapEur: null, includeLaunchExtras: true };
+      ? { productEur: last.productEur, ppcCapEur: last.ppcCapEur, includeLaunchExtras: last.includeLaunchExtras, ...store }
+      : { productEur: policy.budget.productEur, ppcCapEur: null, includeLaunchExtras: true, ...store };
   }
 
   async function run(trigger: string, budget?: Partial<DirectorBudget>, createdBy?: string): Promise<DirectorRun> {
@@ -92,6 +94,8 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     const b = { ...(await currentBudget()), ...budget };
     if (!(b.productEur > 0) || b.productEur > 10_000_000) throw new Error("El presupuesto de producto debe estar entre 1 € y 10.000.000 €.");
     if (b.ppcCapEur !== null && !(b.ppcCapEur >= 0)) throw new Error("El tope de PPC no puede ser negativo.");
+    const unknown = (b.marketplaces ?? []).filter((m) => !(MARKETPLACES as readonly string[]).includes(m));
+    if (unknown.length) throw new Error(`Marketplace desconocido: ${unknown.join(", ")}.`);
 
     const gatekeeper = (await activeGatekeeperPolicy(db)).policy;
     const items = await repo.pipelineCandidates();
@@ -129,6 +133,11 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     for (const q of quoteSets) if (!(q.productId in supplierQuotes)) supplierQuotes[q.productId] = q.rowCount;
 
     const plan = directorPlan({ date, budget: b, candidates, receivingDays: gatekeeper.leadTime.receivingDays, priceBias, supplierQuotes }, policy);
+    // the store: the same budget spread over several sub-niches of one niche, in the marketplaces the CEO chose
+    plan.store = storePlan({
+      date, budget: b, candidates, receivingDays: gatekeeper.leadTime.receivingDays, priceBias, supplierQuotes,
+      settings: { marketplaces: (b.marketplaces ?? []) as MarketplaceId[], niche: b.niche ?? null },
+    }, STORE_POLICY, policy);
     const row = await db.directorPlan.create({
       data: {
         planDate: date, trigger, mode, policyVersion: policy.version, gatekeeperPolicyVersion: gatekeeper.version, status: plan.status,
@@ -136,12 +145,17 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
         plan: plan as unknown as Prisma.InputJsonValue, createdBy: createdBy ?? null, createdAt: now,
       },
     });
-    return { id: row.id, plan, lines: directorLines(plan) };
+    return { id: row.id, plan, lines: [...directorLines(plan), ...storeLines(plan.store)] };
   }
 
   async function latest() {
     const row = await db.directorPlan.findFirst({ orderBy: { createdAt: "desc" } });
     return row ? read(row) : null;
+  }
+
+  /** The scouts' missions for the store's missing sub-niches (latest plan). */
+  async function storeThemes(): Promise<string[]> {
+    return (await latest())?.plan.store?.missions ?? [];
   }
 
   async function history(limit = 10) {
@@ -325,7 +339,7 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     return { planId: last.id, dossier: d };
   }
 
-  return { run, latest, history, currentBudget, orders, team, dossier, studio, policy };
+  return { run, latest, history, storeThemes, currentBudget, orders, team, dossier, studio, policy };
 }
 
 export type DirectorRuntime = ReturnType<typeof createDirectorRuntime>;

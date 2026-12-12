@@ -46,3 +46,22 @@ export async function teamNowAction(): Promise<void> {
   await getDirector().run("web:equipo");
   revalidatePath("/director");
 }
+
+/** The store: the marketplaces (the lead receives the stock) and the niche are the owner's decision; the budget stays unless given. */
+export async function planStoreAction(_prev: DirectorFormState, form: FormData): Promise<DirectorFormState> {
+  const productEur = num(form.get("productEur"));
+  const lead = String(form.get("lead") ?? "");
+  const others = form.getAll("marketplaces").map(String).filter((m) => m && m !== lead);
+  const niche = String(form.get("niche") ?? "").trim() || null;
+  const user = await guard("planStoreAction", "OWNER", [productEur, lead, others, niche]);
+  if (!lead) return { error: "Elige el marketplace principal: es el que recibe el stock." };
+  if (productEur !== null && (!Number.isFinite(productEur) || productEur <= 0)) return { error: "Indica el presupuesto de stock en euros (por ejemplo 6000)." };
+  try {
+    await getDirector().run("web:tienda", { ...(productEur !== null ? { productEur } : {}), marketplaces: [lead, ...others], niche }, user.name);
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+  revalidatePath("/director");
+  revalidatePath("/director/tienda");
+  return { error: null };
+}

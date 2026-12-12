@@ -50,6 +50,10 @@ red de la empresa con datos fluyendo, contadores que cuentan, teletipo y lo que 
 **El Cerebro** (2026-12-12): una máquina que piensa sola con una meta, que la primera inversión sea rentable. Cada ciclo del piloto
 mide 8 resultados clave, encuentra el cuello de botella, recuerda qué órdenes funcionaron (aprendizaje medido), decide y **manda** al piloto
 (misiones, revisiones, reseñas, re-evaluaciones, replan, contacto con fábricas); lo que solo hace una persona lo pide (`/cerebro`).
+**Tienda multi-sub-nicho** (2026-12-12): los 6.000 € de stock se reparten entre varios sub-nichos de **un mismo nicho**, bajo una sola marca,
+en los marketplaces que elige el CEO (`/director/tienda`). El principal recibe la importación (un envío consolidado); los demás se comprueban
+producto a producto. Solo compra productos con PASS, uno por sub-nicho, y abre como mucho los sub-nichos con los que **ninguno pierde en el caso
+malo**; lo que no cabe queda para el segundo lote y los sub-nichos que faltan van a los scouts.
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -114,6 +118,7 @@ caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planif
 | Estudio y mando en vivo (2026-12-12 ✅) | `@evolvix/ops` `creativeStudio` (puro, `evolvix-studio-2026.12`: promesas de los defectos corregibles, listing en inglés con keywords por volumen y límites de Amazon, claims solo con certificado OBTAINED, canales y KPI del plan, paleta por sector, 7 imágenes con medidas reales, A+, packaging, vídeo, calendario con fechas) + `liveBoard`/`binCounts` (puros, `evolvix-live-2026.12`) · `@evolvix/db` `createDirectorRuntime().studio()` + `createLiveRuntime().snapshot()` · nodos `HEAD_MARKETING`/`HEAD_DESIGN` + 6 agentes (41 en el organigrama) · SSE `GET /api/live` · tema claro por defecto y oscuro opcional (`globals.css`, `.panel`, `NavLink`, `LiveClock`, `LiveBoard`) · salas `/` y `/director/estudio` |
 | Contacto con proveedores (2026-12-12 ✅) | `@evolvix/ops` `planOutreach` + `parseSupplierReply` + `matchShare` (puros, `evolvix-outreach-2026.12`: coincidencia por términos del nombre y de las keywords del nicho, filtros de confianza/años/MOQ/coste, ranking, RFQ en inglés, recordatorios a 3 días ×2, cierre, 10 envíos al día, muestras de AliExpress) · `@evolvix/db` `createOutreachRuntime` (run, recordReply, overview; la respuesta con precio pasa a `SUPPLIER_QUOTES`) · `SupplierThread` (migración `supplier_outreach`) · acción `OUTREACH` en cada ciclo del piloto · webhook de salida `EVOLVIX_OUTREACH_WEBHOOK_URL` (LIVE) y de entrada `POST /api/proveedores/respuesta` (`EVOLVIX_OUTREACH_INBOUND_TOKEN`) · nodo `SUPPLIER_OUTREACH` (42) · sala `/proveedores` · centro de mando con `SwarmNetwork`, `CountUp`, `Ticker` y `LiveBoard.autonomy` · sistema de movimiento en `globals.css` (respeta `prefers-reduced-motion`) |
 | El Cerebro (2026-12-12 ✅) | `@evolvix/ops` `brainThink` + `keyResults` + `learnSkills` + `commandPlan` (puros, `evolvix-brain-2026.12`: 8 resultados clave ponderados, cuello de botella = máx. peso × hueco, órdenes por regla con prioridad × tasa aprendida (contracción a 0,5 con peso 3), puertas de 6 h, 4 órdenes por ciclo, órdenes PERSONA) · `@evolvix/db` `createBrainRuntime` (facts, think, record, overview) · `BrainCycle` (migración `brain`) · el ciclo del piloto lo ejecuta el cerebro (`AutopilotAction.brain`) · sala `/cerebro` (`BrainViz`) · `pnpm ops:brain [--json]` |
+| Tienda multi-sub-nicho (2026-12-12 ✅) | `@evolvix/ops` `storePlan` + `subNicheOf` + `storeLines` + `budgetForUnits` (puros, `evolvix-store-2026.12`: un líder por sector × sub-nicho, envío consolidado (fijos ÷ k), MOQ y tope de cobertura de 150 días, k máximo con todos los sub-nichos sin pérdida en el conservador, comparación 1…k, una marca para todos, comprobación de otros marketplaces (mismo stock si es la misma aduana), pendientes PRODUCTO/SIN_DINERO/IDEA, misiones) · `DirectorPlan.plan.store` (sin migración) · `currentBudget` con marketplaces y nicho · temas del piloto en LIVE · sala `/director/tienda` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -213,6 +218,7 @@ evolvix/
 │   │   ├── src/director.ts       #   Director de Proyecto: planProject/directorPlan (lote que cabe, costes, calendario, PPC, 3 escenarios, plan de acción), puros
 │   │   ├── src/launch-desk.ts    #   Mesa de lanzamiento: launchDesk (aranceles, aduanas, compras, logística, calidad, marca, impuestos, especialistas por sector), puro
 │   │   ├── src/rigor.ts          #   control de riesgo del Director: rigorReview (tornado, caso pésimo, 128 combinaciones, calidad del dato), puro
+│   │   ├── src/shop.ts           #   tienda multi-sub-nicho: storePlan (reparto del stock entre sub-nichos de un nicho, una marca, marketplaces elegidos), puro
 │   │   ├── src/dossier.ts        #   informe del nicho: nicheDossier (por qué este nicho, mercado, competencia con fotos, marcas y sub-nichos), puro
 │   │   ├── src/studio.ts         #   estudio creativo: creativeStudio (Director de Marketing + Director de Diseño), puro
 │   │   ├── src/live.ts           #   centro de mando en vivo: liveBoard + binCounts (recuentos exactos por ventanas fijas), puros
@@ -1210,12 +1216,28 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     el plan como antiguo).
   - 622 tests (… · 179 ops · 34 integración · 21 web) + smoke E2E (sala del cerebro, ciclo desde la sala).
 
+- **Tienda multi-sub-nicho** (2026-12-12; el CEO: «6.000 euros para compra de stock creando un nicho y cogiendo varios subnichos en una misma tienda
+  online en los marketplaces que decidamos»):
+  - **Motor puro** `storePlan` (`evolvix-store-2026.12`, dentro de cada plan del Director): sub-nicho = último nivel de la categoría (o el primer
+    término del nombre); un líder por sector × sub-nicho entre los PASS (primero los que superan el Top 5, después el mejor ROI conservador).
+  - **Reparto**: cada sub-nicho financia su MOQ con su parte de un **envío consolidado** (fijos del envío ÷ k) y se completa hasta 150 días de
+    ventas base; de k = 4 a 1 se elige el mayor k en el que **todos** ganan dinero en el caso conservador (si ninguno, el de mejor conservador).
+    La tabla «¿Cuántos sub-nichos?» enseña lo que cuesta o gana diversificar; lo que sobra queda para el siguiente sub-nicho.
+  - **Marketplaces**: el CEO los marca en la sala (propietario); el primero recibe el stock y el resto se comprueba con la economía de la
+    evaluación (PRINCIPAL / rentable / no rentable / sin evaluar; mismo stock si comparten aduana).
+  - **Una marca** (`EVX-…`) para toda la tienda: el registro se paga una vez. Curva de caja combinada base/conservador por semanas.
+  - **Pendientes**: productos REVIEW de sub-nichos nuevos, los que esperan al 2.º lote (con el motivo) e ideas de la política (hipótesis, no datos)
+    → misiones de los scouts en LIVE.
+  - Datos de demostración: «Hogar y cocina», 1 sub-nicho (Contenedores, 6.000 €); Food Storage necesita ~6.298 € por su MOQ de 1000 y espera al
+    2.º lote; 3 ideas para los scouts. Con productos de MOQ pequeño (test) reparte entre 3 sub-nichos con un tercio del envío cada uno.
+  - 628 tests (… · 185 ops · 34 integración · 21 web) + smoke E2E (tienda con Walmart US marcado).
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
   departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector), y el Director de Proyecto
-  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 622 tests, barrido de estrés
+  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 628 tests, barrido de estrés
   de 672 variantes sin problemas, smoke E2E de las 21 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
   registro de auditoría, la última).
 - **Lo único externo**: la clave de OpenAI en el servidor (`bash deploy/hostalia/ia.sh`), el resto de claves reales y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
@@ -1585,6 +1607,10 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **El Cerebro**: reglas deterministas y aprendizaje medido sobre sus propios ciclos, no el LLM (los agentes LLM actúan dentro de sus órdenes).
   Manda solo sobre lo que el piloto ya sabe hacer y dentro de sus topes; nunca paga, compra, publica ni cambia la política. «Acierto» es
   correlación ciclo a ciclo, no causalidad: por eso la contracción y la prioridad acotada.
+- **Tienda multi-sub-nicho**: planifica, nunca compra. Diversificar en lotes pequeños suele **bajar** el beneficio (cada lote paga MOQ y
+  fijos): por eso el envío consolidado, la regla de supervivencia en el caso malo y la comparación por k. El stock se importa para el
+  marketplace principal; otro marketplace de la misma aduana vende del mismo stock y el de otra aduana necesita su propio lote. Las ideas de
+  sub-nicho de la política son hipótesis para los scouts, nunca productos.
 - **Informe del nicho**: solo ensambla lo medido o calculado. Fotos del producto = estudio de mercado de su ASIN; de la competencia = catálogo de
   SP-API, una llamada por ASIN al abrir el informe (en SANDBOX solo los ASIN grabados tienen foto, dibujos SVG). Ninguna foto de archivo.
 - **Enrutado de productos de Jarvis**: glosario ES→EN y modificadores (`plegable`, `recargable`, `portátil`…) en la política de Jarvis.
