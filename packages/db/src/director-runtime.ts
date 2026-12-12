@@ -252,6 +252,14 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     };
     const st = chosen && last?.plan.chosen?.productId === chosen.productId ? await studio().catch(() => null) : null;
     if (st) facts.studio = { departments: st.studio.departments };
+    if (chosen) {
+      const threads = await db.supplierThread.findMany({ where: { productId: chosen.productId }, select: { status: true, updatedAt: true } });
+      facts.outreach = {
+        shortlisted: threads.length, sent: threads.filter((t) => t.status !== "READY").length,
+        replied: threads.filter((t) => t.status === "REPLIED" || t.status === "QUOTED").length, quoted: threads.filter((t) => t.status === "QUOTED").length,
+        at: threads.length ? new Date(Math.max(...threads.map((t) => t.updatedAt.getTime()))).toISOString() : null,
+      };
+    }
     return directorTeam(facts);
   }
 

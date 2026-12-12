@@ -26,6 +26,9 @@ export default async function DashboardPage() {
   const count = (v: string) => latest.filter((e) => e.verdict === v).length;
   const { passMinScore, reviewMinScore } = policy.verdict;
   const ranked = [...latest].sort((a, b) => Number(b.totalScore) - Number(a.totalScore));
+  // one bar per product name (test runs leave many products with the same name): the best of each, top 12
+  const top = [...new Map(ranked.map((e) => [e.product.name, e])).values()].sort((a, b) => Number(b.totalScore) - Number(a.totalScore)).slice(0, 12);
+  const recent = [...latest].sort((a, b) => +new Date(b.evaluatedAt) - +new Date(a.evaluatedAt)).slice(0, 10);
 
   return (
     <div className="mx-auto flex max-w-[1500px] flex-col gap-6">
@@ -46,7 +49,7 @@ export default async function DashboardPage() {
       <Card>
         <CardHeader>
           <CardTitle>Puntuación Gatekeeper por producto</CardTitle>
-          <CardDescription>Última evaluación de cada producto, sobre 100. Líneas de referencia: revisión ({reviewMinScore}) y aprobación ({passMinScore}).</CardDescription>
+          <CardDescription>Los 12 mejores (uno por nombre de producto) de {latest.length}, sobre 100. Líneas de referencia: revisión ({reviewMinScore}) y aprobación ({passMinScore}).</CardDescription>
         </CardHeader>
         <CardContent>
           {ranked.length === 0 ? (
@@ -56,21 +59,21 @@ export default async function DashboardPage() {
               ariaLabel="Puntuación Gatekeeper por producto"
               format="score" domainMax={100}
               references={[{ x: reviewMinScore, label: `Revisión ${reviewMinScore}` }, { x: passMinScore, label: `PASS ${passMinScore}` }]}
-              data={ranked.map((e) => ({ label: e.product.name, value: Number(e.totalScore), detail: `Veredicto: ${e.verdict}` }))}
+              data={top.map((e) => ({ label: e.product.name, value: Number(e.totalScore), detail: `Veredicto: ${e.verdict}` }))}
             />
           )}
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Evaluaciones</CardTitle></CardHeader>
+        <CardHeader><CardTitle>Últimas evaluaciones</CardTitle><CardDescription>Las 10 más recientes de {latest.length} productos evaluados · el resto en <Link className="underline" href="/nichos">Nichos</Link> y <Link className="underline" href="/productos">Productos</Link>.</CardDescription></CardHeader>
         <CardContent>
           <Table>
             <thead>
               <tr><Th>Producto</Th><Th>Marketplace</Th><Th className="text-right">Puntuación</Th><Th>Veredicto</Th><Th>Evaluado</Th></tr>
             </thead>
             <tbody>
-              {ranked.map((e) => (
+              {recent.map((e) => (
                 <tr key={e.id} className="hover:bg-surface-2">
                   <Td><Link className="font-medium underline-offset-2 hover:underline" href={`/evaluaciones/${e.id}`}>{e.product.name}</Link>
                     <div className="text-xs text-ink-2">{e.product.category}</div></Td>

@@ -42,6 +42,11 @@ Jarvis responde sobre el plan («¿cómo va el proyecto?») con la herramienta `
 **Estudio creativo y War Room en vivo** (2026-12-12): **Director de Marketing** (Estratega de marca, Copywriter, creadores/UGC) y **Director de
 Diseño** (marca, galería/A+/vídeo, packaging) preparan el lanzamiento del producto del Director (`/director/estudio`). La interfaz es clara
 (diseño profesional de Evolvix, decidido por el CEO el 2026-12-12; oscuro opcional) y el **centro de mando en vivo** (`/`) recibe por SSE (`/api/live`) cifras exactas de las tablas cada 4 s.
+**Contacto con proveedores y empresa en movimiento** (2026-12-12): el **Agente de Contacto con Proveedores** (Importación) elige cada ciclo las
+fábricas de Alibaba y 1688 del radar para el producto del Director y el Top 5, les pide cotización en inglés con el lote y las medidas reales, hace
+el seguimiento y lee sus respuestas (una cifra solo cuenta con su unidad); las muestras rápidas salen de AliExpress. Nunca paga, pide ni firma, y un
+mensaje solo sale por el canal que conecta el CEO (Alibaba y AliExpress no tienen API de mensajes para compradores). El centro de mando se mueve:
+red de la empresa con datos fluyendo, contadores que cuentan, teletipo y lo que la empresa hizo sola en 24 h (`/proveedores`).
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -104,6 +109,7 @@ caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planif
 | Mesa de lanzamiento (2026-12-10 ✅) | `@evolvix/ops` `launchDesk` (puro, política `evolvix-launchdesk-2026.12`: estrés arancelario sobre el lote real y colchón por bisección, ISF/IOR/agente/fianza/documentos con fecha, negociación del MOQ con borrador al proveedor, marca USPTO con abogado de EE. UU. y Brand Registry, impuestos (sales tax por Amazon, W-8BEN-E, convenio, beneficio tras IS de referencia), especialistas por sector con su playbook y los requisitos de compliance; logística: m³, peso facturable, flete, FCL, mercancía peligrosa; calidad: muestra AQL y defectos de las reseñas a corregir) · `ProjectPlan.desk`, pasos con `agent` · organigrama de 33 nodos (6 Heads que reportan al Director y 7 agentes) · Jarvis `project_plan` (`JarvisData.projectPlan`) + especialistas dinámicos en el equipo · tarjeta «Mesa de lanzamiento» en `/director` |
 | Control de riesgo e informe del nicho (2026-12-11 ✅) | `@evolvix/ops` `rigorReview` + `stressCandidate` + `dataQuality` (puros, política `evolvix-rigor-2026.12`: tornado de 7 imprevistos sobre el plan completo, caso pésimo, rejilla 2^7 = 128, calidad del dato MEDIDO/DECLARADO/REFERENCIA/FALTA, ACOS al CPC de mercado; bloquea o avisa) dentro de `directorPlan` (`evolvix-director-2026.12.3`, `ProjectPlan.rigor`, un bloqueo veta) · `nicheDossier` (puro, `evolvix-dossier-2026.12`: por qué este nicho con las 12 métricas, mercado y competencia del Xray, hueco de las reseñas, números y riesgo, marcas y sub-nichos, por qué no los otros) · `@evolvix/marketplaces` `gateway.catalogImages` (fotos de la competencia, solo catálogo) · `createDirectorRuntime().dossier()` · tarjeta «Control de riesgo» en `/director` y sala `/director/informe` (imprimible) |
 | Estudio y mando en vivo (2026-12-12 ✅) | `@evolvix/ops` `creativeStudio` (puro, `evolvix-studio-2026.12`: promesas de los defectos corregibles, listing en inglés con keywords por volumen y límites de Amazon, claims solo con certificado OBTAINED, canales y KPI del plan, paleta por sector, 7 imágenes con medidas reales, A+, packaging, vídeo, calendario con fechas) + `liveBoard`/`binCounts` (puros, `evolvix-live-2026.12`) · `@evolvix/db` `createDirectorRuntime().studio()` + `createLiveRuntime().snapshot()` · nodos `HEAD_MARKETING`/`HEAD_DESIGN` + 6 agentes (41 en el organigrama) · SSE `GET /api/live` · tema claro por defecto y oscuro opcional (`globals.css`, `.panel`, `NavLink`, `LiveClock`, `LiveBoard`) · salas `/` y `/director/estudio` |
+| Contacto con proveedores (2026-12-12 ✅) | `@evolvix/ops` `planOutreach` + `parseSupplierReply` + `matchShare` (puros, `evolvix-outreach-2026.12`: coincidencia por términos del nombre y de las keywords del nicho, filtros de confianza/años/MOQ/coste, ranking, RFQ en inglés, recordatorios a 3 días ×2, cierre, 10 envíos al día, muestras de AliExpress) · `@evolvix/db` `createOutreachRuntime` (run, recordReply, overview; la respuesta con precio pasa a `SUPPLIER_QUOTES`) · `SupplierThread` (migración `supplier_outreach`) · acción `OUTREACH` en cada ciclo del piloto · webhook de salida `EVOLVIX_OUTREACH_WEBHOOK_URL` (LIVE) y de entrada `POST /api/proveedores/respuesta` (`EVOLVIX_OUTREACH_INBOUND_TOKEN`) · nodo `SUPPLIER_OUTREACH` (42) · sala `/proveedores` · centro de mando con `SwarmNetwork`, `CountUp`, `Ticker` y `LiveBoard.autonomy` · sistema de movimiento en `globals.css` (respeta `prefers-reduced-motion`) |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -206,6 +212,7 @@ evolvix/
 │   │   ├── src/dossier.ts        #   informe del nicho: nicheDossier (por qué este nicho, mercado, competencia con fotos, marcas y sub-nichos), puro
 │   │   ├── src/studio.ts         #   estudio creativo: creativeStudio (Director de Marketing + Director de Diseño), puro
 │   │   ├── src/live.ts           #   centro de mando en vivo: liveBoard + binCounts (recuentos exactos por ventanas fijas), puros
+│   │   ├── src/outreach.ts       #   Agente de Contacto con Proveedores: planOutreach (fábricas, RFQ, seguimiento) + parseSupplierReply, puros
 │   │   ├── src/director-team.ts  #   el equipo 24/7 del Director: teamVerdict (veto), directorOrders (revisión y misión por ciclo), directorTeam (20 nodos), puros
 │   │   ├── src/heartbeat.ts      #   mejora 9: assessWorkerHealth (latido del worker), puro
 │   │   ├── src/inventory.ts      #   mejora 6: planInventory + inventoryAlerts (cobertura, punto de pedido, pedido sugerido y caja), puros
@@ -276,7 +283,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -1155,12 +1162,35 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     Sus 8 nodos entran en el equipo del Director (`TeamFacts.studio`). Organigrama: 41 nodos.
   - 610 tests (… · 51 intelligence · 169 ops · 32 integración · 21 web) + smoke E2E (centro de mando «En directo», estudio con 6 agentes y 7 imágenes).
 
+- **Contacto con proveedores y empresa en movimiento** (2026-12-12; el CEO: «es todo muy básico, nada en movimiento… sistema autodidacta y
+  autoindependiente sin humanos… contacta con proveedores por AliExpress y Alibaba, busca fábricas, observa anuncios 24 h»):
+  - **Agente de Contacto con Proveedores** (`planOutreach`, puro, `evolvix-outreach-2026.12`; nodo `SUPPLIER_OUTREACH` bajo Importación):
+    - productos: el del Director y el Top 5 de hoy (máx. 3); fábricas: las del radar de Alibaba/1688 de los últimos 30 días (`factoryLeads`);
+    - coincidencia = cuota de los términos del nombre (o de una de las 3 keywords de más volumen del nicho) en el anuncio: ≥ 0,4 parecido (se
+      pregunta si fabrican el nuestro), ≥ 0,8 el mismo; filtros: verificada o Trade Assurance, ≥ 2 años, MOQ ≤ 2× el lote, coste ≤ 1,15× el de la
+      evaluación; ranking 35 % radar · 25 % coincidencia · 20 % coste · 10 % MOQ · 10 % confianza; 5 por producto;
+    - RFQ en inglés con lote del Director, medidas y peso, marca blanca + FNSKU + «Made in China», mejoras de las reseñas (glosario del estudio),
+      certificados de EE. UU. y 6 preguntas (FOB a 1× y 2× el lote, muestras, plazo, pago 30/70, cartón, informes); 1688 → agente de compras en China;
+    - 10 mensajes nuevos al día como mucho; recordatorio a los 3 días (2 como mucho) y cierre 4 días después del último;
+    - `parseSupplierReply`: precio, MOQ, plazo y muestra solo con su unidad (US$/USD/$, pcs, días), con la frase como evidencia; una respuesta con
+      precio pasa a las cotizaciones del producto (`SUPPLIER_QUOTES`: Sourcing, agentes y control de riesgo del Director la leen);
+    - muestras rápidas: anuncios de AliExpress del scout de arbitraje (3 uds, las compra una persona).
+  - **Sin humanos, con honestidad**: en LIVE envía por `EVOLVIX_OUTREACH_WEBHOOK_URL` (buzón o automatización del CEO) y recibe por
+    `POST /api/proveedores/respuesta` con `EVOLVIX_OUTREACH_INBOUND_TOKEN` (≥ 24, comparación en tiempo constante; única escritura sin sesión);
+    sin canal o en SANDBOX los mensajes quedan «Preparada» y nada se envía. El piloto lo ejecuta en cada ciclo (`OUTREACH`).
+  - **Movimiento**: paneles que entran, barras que crecen, contadores que cuentan hasta la cifra exacta (`CountUp`), borde de gradiente giratorio,
+    auroras, teletipo con los últimos movimientos, red de la empresa (fuentes → departamentos → JARVIS → resultados) con partículas por cada enlace
+    (más rápidas en los departamentos con agentes trabajando) y «Empresa autónoma · 24/7» con lo hecho en 24 h (misiones, anuncios, fábricas,
+    proveedores, decisiones, cotizaciones; recuentos de las tablas). Todo se detiene con `prefers-reduced-motion`.
+  - El panel de evaluaciones de `/` muestra los 12 mejores (uno por nombre) y las 10 últimas: antes listaba cientos de filas de pruebas.
+  - Tests: 4 del motor + 1 de integración; smoke: red del enjambre, ejecutar el agente, solicitud con precio FOB y respuesta leída como cotización.
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
   departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector), y el Director de Proyecto
-  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 610 tests, barrido de estrés
+  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 615 tests, barrido de estrés
   de 672 variantes sin problemas, smoke E2E de las 21 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
   registro de auditoría, la última).
 - **Lo único externo**: la clave de OpenAI en el servidor (`bash deploy/hostalia/ia.sh`), el resto de claves reales y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina

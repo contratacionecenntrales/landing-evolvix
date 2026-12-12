@@ -47,7 +47,16 @@ export function createLiveRuntime(opts: { db?: PrismaClient; env?: Env; clock?: 
       db.autopilotCycle.findMany({ orderBy: [{ startedAt: "desc" }, { id: "desc" }], take: 4, select: { startedAt: true, status: true, missions: true, reevaluations: true, reviews: true, decisions: true } }),
       db.decision.findMany({ orderBy: [{ decidedAt: "desc" }, { id: "desc" }], take: 6, select: { decidedAt: true, type: true, decidedBy: true, product: { select: { name: true } } } }),
     ]);
-    const lastCycle = await db.autopilotCycle.findFirst({ orderBy: [{ startedAt: "desc" }, { id: "desc" }], select: { startedAt: true } });
+    const [lastCycle, missions24h, scouted, threads, sentThreads, threadFeed] = await Promise.all([
+      db.autopilotCycle.findFirst({ orderBy: [{ startedAt: "desc" }, { id: "desc" }], select: { startedAt: true } }),
+      db.swarmMission.count({ where: { createdAt: { gt: since(24 * 3_600_000), lte: now } } }),
+      db.intelligenceReport.groupBy({ by: ["kind"], where: { createdAt: { gt: since(24 * 3_600_000), lte: now } }, _sum: { itemCount: true } }),
+      db.supplierThread.groupBy({ by: ["status"], _count: { _all: true } }),
+      db.supplierThread.count({ where: { lastSentAt: { not: null } } }),
+      db.supplierThread.findMany({ where: { OR: [{ lastSentAt: { not: null } }, { repliedAt: { not: null } }] }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], take: 6, select: { supplier: true, platform: true, status: true, lastSentAt: true, repliedAt: true } }),
+    ]);
+    const items = (k: string) => scouted.find((g) => g.kind === k)?._sum.itemCount ?? 0;
+    const th = (...st: string[]) => threads.filter((g) => st.includes(g.status)).reduce((n, g) => n + g._count._all, 0);
 
     type Chosen = { name: string; investment: { totalEur: number }; scenarios: Array<{ key: string; eur: { profit: number }; roi: number; paybackDate: string | null }> } | null;
     const chosen = (plan?.plan as { chosen?: Chosen } | null)?.chosen ?? null;
@@ -64,6 +73,10 @@ export function createLiveRuntime(opts: { db?: PrismaClient; env?: Env; clock?: 
       ...feedRuns.map((r) => ({ at: r.finishedAt!.toISOString(), kind: "AGENTE" as FeedKind, text: `${nameOf(r.agent)} ${r.status === "SUCCEEDED" ? "entregó su informe" : r.status === "FAILED" ? "falló" : r.status.toLowerCase()} · ${one(r.task, 90)}`, href: `/agentes/${r.id}` })),
       ...feedAlerts.map((a) => ({ at: a.lastSeenAt.toISOString(), kind: "ALERTA" as FeedKind, text: `${a.severity === "CRITICAL" ? "Crítica" : a.severity === "WARNING" ? "Aviso" : "Info"} · ${one(a.title)}`, href: "/alertas" })),
       ...feedCycles.map((c) => ({ at: c.startedAt.toISOString(), kind: "PILOTO" as FeedKind, text: `Ciclo del piloto ${c.status === "SUCCEEDED" ? "completado" : c.status.toLowerCase()}: ${c.missions} misión(es), ${c.reevaluations} re-evaluación(es), ${c.reviews} revisión(es), ${c.decisions} decisión(es)`, href: "/configuracion" })),
+      ...threadFeed.map((x) => ({
+        at: (x.repliedAt ?? x.lastSentAt)!.toISOString(), kind: "PROVEEDOR" as FeedKind, href: "/proveedores",
+        text: x.repliedAt ? `${x.supplier} (${x.platform}) ${x.status === "QUOTED" ? "envió su cotización" : "respondió"}` : `Solicitud de cotización enviada a ${x.supplier} (${x.platform})`,
+      })),
       ...feedDecisions.map((d) => ({ at: d.decidedAt.toISOString(), kind: "DECISION" as FeedKind, text: `${d.decidedBy}: ${d.type === "APPROVE" ? "aprueba" : d.type === "REJECT" ? "descarta" : "pide más datos de"} «${d.product?.name ?? "producto"}»`, href: "/jarvis" })),
     ];
 
@@ -84,6 +97,11 @@ export function createLiveRuntime(opts: { db?: PrismaClient; env?: Env; clock?: 
         baseRoi: sc("BASE")?.roi ?? null, paybackDate: sc("BASE")?.paybackDate ?? null, at: plan.createdAt.toISOString(),
       } : null,
       top5: winners ? { date: winners.reportDate, picks: picks?.length ?? 0 } : null,
+      autonomy: {
+        missions24h,
+        scouted: { ads: items("META_ADS"), tiktok: items("TIKTOK"), factories: items("FACTORY"), marketplaces: items("ARBITRAGE") + items("HELIUM10") },
+        suppliers: { shortlisted: th("READY", "SENT", "FOLLOWED_UP", "REPLIED", "QUOTED", "CLOSED"), contacted: sentThreads, replied: th("REPLIED", "QUOTED"), quoted: th("QUOTED") },
+      },
       feed,
     });
   }

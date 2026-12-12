@@ -34,6 +34,7 @@ import { createReviewMiningRuntime } from "./reviews-runtime.js";
 import { createSpendRuntime } from "./spend-runtime.js";
 import { createWinnersRuntime } from "./winners-runtime.js";
 import { createDirectorRuntime } from "./director-runtime.js";
+import { createOutreachRuntime } from "./outreach-runtime.js";
 
 type Env = Record<string, string | undefined>;
 const SETTING_ID = "autopilot";
@@ -47,7 +48,7 @@ const REVIEW_RETRY_DAYS = 7;
 export const CODE_AGENT_CRON = "11 */6 * * *";
 
 export interface ActionResult {
-  kind: AutopilotAction["kind"] | "DECIDE";
+  kind: AutopilotAction["kind"] | "DECIDE" | "OUTREACH";
   target: string;
   status: "SUCCEEDED" | "FAILED";
   detail: string;
@@ -232,6 +233,15 @@ export function createAutopilotRuntime(opts: {
       // F16 · the delegated CEO decides what waited in the inbox (if the CEO delegated it)
       const decided = (await setting()).delegated ? await decide(row.id) : { plan: null, results: [] as ActionResult[] };
       results.push(...decided.results);
+      // Agente de Contacto con Proveedores: writes to the factories of the Director's product and follows up (a failure never stops the cycle)
+      try {
+        const o = await createOutreachRuntime({ db, env, clock }).run(`autopilot:${row.id}`);
+        const shortlisted = o.plan.products.reduce((n, p) => n + p.shortlist.length, 0);
+        if (shortlisted || o.followUps || o.closed) results.push({
+          kind: "OUTREACH", target: o.plan.products.map((p) => p.displayName).join(", ") || "Proveedores", status: "SUCCEEDED",
+          detail: `${shortlisted} fábrica(s) seleccionada(s) · ${o.sent} enviada(s) · ${o.followUps} recordatorio(s) · ${o.closed} cerrada(s)${o.ready ? ` · ${o.ready} preparada(s)` : ""}${o.delivery.configured ? "" : ` · ${o.delivery.detail}`}`,
+        });
+      } catch (e) { results.push({ kind: "OUTREACH", target: "Proveedores", status: "FAILED", detail: "Falló.", error: shortError(e) }); }
       const failed = results.filter((r) => r.status === "FAILED").length;
       const status = failed === 0 ? "SUCCEEDED" : failed < results.length ? "PARTIAL" : "FAILED";
       await db.autopilotCycle.update({

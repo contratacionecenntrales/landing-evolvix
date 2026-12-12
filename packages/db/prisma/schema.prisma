@@ -1302,3 +1302,39 @@ model DirectorPlan {
 
   @@index([createdAt])
 }
+
+/// Agente de Contacto con Proveedores: one conversation per product × factory (request for quotation, follow-ups, reply).
+model SupplierThread {
+  id          String    @id @default(cuid())
+  productId   String
+  factoryId   String
+  platform    String
+  supplier    String
+  title       String
+  url         String?
+  imageUrl    String?
+  /// ALIBABA (message centre) or SOURCING_AGENT (1688)
+  channel     String
+  /// READY · SENT · FOLLOWED_UP · REPLIED · QUOTED · CLOSED
+  status      String
+  subject     String
+  body        String
+  unitCostUsd Float
+  moq         Int
+  lotUnits    Int
+  rank        Float
+  followUps   Int       @default(0)
+  lastSentAt  DateTime?
+  repliedAt   DateTime?
+  /// Every message in and out: { at, direction, kind, subject?, body, delivery? }
+  messages    Json      @default("[]")
+  /// What `parseSupplierReply` read (figures with their sentence)
+  quote       Json?
+  policyVersion String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([productId, factoryId])
+  @@index([status])
+  @@index([lastSentAt])
+}

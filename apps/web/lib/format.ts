@@ -7,7 +7,7 @@ export const pct = (n: number, digits = 1) =>
 export const int = (n: number) => Math.round(n).toLocaleString(LOCALE);
 export const compact = (n: number) => new Intl.NumberFormat(LOCALE, { notation: "compact", maximumFractionDigits: 1 }).format(n);
 export const dateTime = (d: Date | string) =>
-  new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" }).format(new Date(d));
+  new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Madrid" }).format(new Date(d));
 
 export const MARKETPLACE_LABEL: Record<string, string> = {
   AMAZON_US: "Amazon US", AMAZON_UK: "Amazon UK", AMAZON_DE: "Amazon DE", AMAZON_FR: "Amazon FR",

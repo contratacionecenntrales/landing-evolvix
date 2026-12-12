@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import type { LiveBoard as Board, LiveSeries } from "@evolvix/ops";
+import { CountUp, SwarmNetwork, Ticker } from "./live-motion";
 
 const TZ = "Europe/Madrid";
 const time = (iso: string, seconds = true) =>
@@ -50,9 +51,9 @@ function Spark({ series, color, unit, testId }: { series: LiveSeries; color: str
   );
 }
 
-function Kpi({ label, value, hint, children, testId, accent }: { label: string; value: string; hint: string; children?: React.ReactNode; testId: string; accent?: boolean }) {
+function Kpi({ label, value, hint, children, testId, accent }: { label: string; value: React.ReactNode; hint: string; children?: React.ReactNode; testId: string; accent?: boolean }) {
   return (
-    <div className={`panel lift rounded-2xl p-5 ${accent ? "panel-glow" : ""}`} data-testid={testId}>
+    <div className={`panel lift rounded-2xl p-5 ${accent ? "panel-glow glow-ring" : ""}`} data-testid={testId}>
       <div className="text-xs font-medium text-ink-2">{label}</div>
       <div className="mt-1 text-3xl font-bold tracking-tight tabular">{value}</div>
       <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ink-2"><span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden /><span className="truncate" title={hint}>{hint}</span></div>
@@ -74,7 +75,7 @@ function ActivityBars({ series }: { series: LiveSeries }) {
         <div className="pointer-events-none absolute top-0 left-0 flex h-56 -translate-y-1.5 flex-col justify-between text-[10px] text-ink-2 tabular">{[...ticks].reverse().map((t, i) => <span key={i} className={i === ticks.length - 1 ? "translate-y-3" : ""}>{t}</span>)}</div>
         {v.map((n, i) => (
           <div key={i} className="group relative flex h-full flex-1 items-end" onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-            <div className="w-full rounded-t-[4px] transition-all duration-500"
+            <div className="col-grow w-full rounded-t-[4px] transition-all duration-500"
               style={{ height: `${Math.max(n ? 3 : 0, (n / max) * 100)}%`, background: i === v.length - 1 ? "var(--accent-strong)" : "var(--series-1)", opacity: hover === null || hover === i ? 1 : 0.55 }} />
             {hover === i ? (
               <div className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 tip rounded-lg px-2 py-1 text-[11px] whitespace-nowrap">
@@ -122,6 +123,7 @@ const KIND_STYLE: Record<string, string> = {
   PILOTO: "bg-series-2/10 text-ink border-series-2/40",
   DECISION: "bg-good/10 text-ink border-good/40",
   SISTEMA: "bg-surface-3 text-ink-2 border-line",
+  PROVEEDOR: "bg-accent-soft text-ink border-accent/40",
 };
 
 const WORKER_TEXT: Record<string, string> = { OK: "latiendo", LATE: "con retraso", DOWN: "caído", NEVER: "sin latido aún", NOT_EXPECTED: "en línea (sin Redis)" };
@@ -146,6 +148,7 @@ export function LiveBoard({ initial, greeting }: { initial: Board; greeting?: st
 
   const k = board.kpis;
   const d = board.director;
+  const a = board.autonomy;
   const seenFeed = useMemo(() => new Set(initial.feed.map((f) => f.at + f.text)), [initial]);
 
   return (
@@ -164,23 +167,57 @@ export function LiveBoard({ initial, greeting }: { initial: Board; greeting?: st
         </div>
       </section>
 
+
+      <Ticker items={board.feed.slice(0, 10).map((f) => ({ kind: f.kind, text: f.text }))} />
+
+      <section className="panel glow-ring relative overflow-hidden rounded-3xl p-6" data-testid="live-autonomy">
+        <div aria-hidden className="aurora -top-24 -left-16 size-72 bg-accent" />
+        <div aria-hidden className="aurora -right-20 -bottom-28 size-80 bg-series-3" style={{ animationDelay: "-6s" }} />
+        <div className="relative grid gap-6 xl:grid-cols-[300px_1fr]">
+          <div className="flex flex-col gap-4">
+            <div>
+              <div className="flex items-center gap-2 text-[11px] font-bold tracking-[0.18em] text-accent-strong uppercase"><span className="live-dot" aria-hidden />Empresa autónoma · 24/7</div>
+              <h2 className="shimmer-text mt-1 text-2xl leading-tight font-extrabold tracking-tight">Investiga, evalúa, contacta y decide sola</h2>
+              <p className="mt-1 text-xs text-ink-2">Lo que la empresa hizo sin nadie en las últimas 24 h. Solo pagar y publicar esperan a una persona.</p>
+            </div>
+            <dl className="grid grid-cols-2 gap-2.5">
+              {[
+                { k: "Misiones del enjambre", v: a.missions24h },
+                { k: "Anuncios analizados", v: a.scouted.ads },
+                { k: "Fábricas evaluadas", v: a.scouted.factories },
+                { k: "Proveedores contactados", v: a.suppliers.contacted },
+                { k: "Decisiones del CEO delegado", v: board.autopilot?.decisionsToday ?? 0 },
+                { k: "Cotizaciones recibidas", v: a.suppliers.quoted },
+              ].map((x, i) => (
+                <div key={x.k} className="rise rounded-xl border border-line bg-surface/80 px-3 py-2.5 backdrop-blur" style={{ animationDelay: `${150 + i * 70}ms` }}>
+                  <dd className="text-2xl font-bold"><CountUp value={x.v} format={int} ms={1200} /></dd>
+                  <dt className="text-[11px] leading-tight text-ink-2">{x.k}</dt>
+                </div>
+              ))}
+            </dl>
+            <Link href="/proveedores" className="w-fit rounded-full bg-accent-strong px-4 py-1.5 text-xs font-semibold text-[var(--accent-ink)] shadow-[var(--shadow)] transition hover:brightness-110">Ver el contacto con proveedores →</Link>
+          </div>
+          <SwarmNetwork busy={board.running.map((r) => r.agent)} counts={{ ...a.scouted, contacted: a.suppliers.contacted, quoted: a.suppliers.quoted }} />
+        </div>
+      </section>
+
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi testId="live-kpi-products" label="Productos en el pipeline" value={int(k.active)} hint={`${int(k.products)} en total · ${int(k.approved)} aprobados`} accent>
+        <Kpi testId="live-kpi-products" label="Productos en el pipeline" value={<CountUp value={k.active} format={int} />} hint={`${int(k.products)} en total · ${int(k.approved)} aprobados`} accent>
           <Spark series={board.series.evaluations} color="var(--series-1)" unit="evaluaciones" testId="live-spark-evaluations" />
           <div className="mt-1 text-[11px] text-ink-2">{int(k.evaluations14d)} evaluaciones en 14 días · {int(k.pass14d)} PASS</div>
         </Kpi>
-        <Kpi testId="live-kpi-runs" label="Agentes de IA · 24 h" value={int(k.runs24h)} hint={`ejecuciones · ${k.runSuccess24h === null ? "sin terminadas" : `${pct(k.runSuccess24h)} con éxito`}`}>
+        <Kpi testId="live-kpi-runs" label="Agentes de IA · 24 h" value={<CountUp value={k.runs24h} format={int} />} hint={`ejecuciones · ${k.runSuccess24h === null ? "sin terminadas" : `${pct(k.runSuccess24h)} con éxito`}`}>
           <Spark series={board.series.runs} color="var(--series-3)" unit="ejecuciones" testId="live-spark-runs" />
           <div className="mt-1 text-[11px] text-ink-2">{compact(k.tokens24h)} tokens de IA registrados en 24 h{board.mode === "SANDBOX" ? " (SANDBOX no llama a la IA)" : ""}</div>
         </Kpi>
-        <Kpi testId="live-kpi-alerts" label="Alertas abiertas" value={int(k.alertsOpen)} hint={k.alertsCritical ? `${int(k.alertsCritical)} ${k.alertsCritical === 1 ? "crítica" : "críticas"} · revisar` : "ninguna crítica"}>
+        <Kpi testId="live-kpi-alerts" label="Alertas abiertas" value={<CountUp value={k.alertsOpen} format={int} />} hint={k.alertsCritical ? `${int(k.alertsCritical)} ${k.alertsCritical === 1 ? "crítica" : "críticas"} · revisar` : "ninguna crítica"}>
           <div className="flex items-center gap-2 text-xs">
             <span className={`rounded-full border px-2 py-0.5 font-semibold ${k.alertsCritical ? "border-critical/50 bg-critical/15 text-ink" : "border-good/40 bg-good/10 text-good-text"}`}>{k.alertsCritical ? "▲ Crítico" : "✓ Bajo control"}</span>
             <Link href="/alertas" className="text-ink-2 underline-offset-2 hover:text-ink hover:underline">Ver alertas</Link>
           </div>
           <div className="mt-3 text-[11px] text-ink-2">{int(k.events2h)} eventos del enjambre en 2 h · {int(k.org)} puestos en el organigrama</div>
         </Kpi>
-        <Kpi testId="live-kpi-director" label="Primera inversión · escenario base" value={eur(d?.baseProfitEur ?? null)} hint={d?.product ? `ROI ${pct(d.baseRoi)} · ${d.product}` : "sin plan del Director todavía"}>
+        <Kpi testId="live-kpi-director" label="Primera inversión · escenario base" value={d?.baseProfitEur == null ? "—" : <CountUp value={d.baseProfitEur} format={(x) => eur(x)} ms={1400} />} hint={d?.product ? `ROI ${pct(d.baseRoi)} · ${d.product}` : "sin plan del Director todavía"}>
           <dl className="grid grid-cols-2 gap-2 text-xs">
             <div className="rounded-lg border border-line bg-surface-2 px-2.5 py-2"><dt className="text-ink-2">Inversión</dt><dd className="font-semibold tabular">{eur(d?.totalEur ?? null)}</dd></div>
             <div className="rounded-lg border border-line bg-surface-2 px-2.5 py-2"><dt className="text-ink-2">Conservador</dt><dd className="font-semibold tabular">{eur(d?.conservativeProfitEur ?? null)}</dd></div>
@@ -221,7 +258,7 @@ export function LiveBoard({ initial, greeting }: { initial: Board; greeting?: st
           <div className="mt-4 flex flex-wrap items-center gap-6">
             <Radar running={board.running} />
             <div className="min-w-0 flex-1">
-              <div className="text-4xl font-bold tabular">{board.running.length}</div>
+              <div className="text-4xl font-bold tabular"><CountUp value={board.running.length} /></div>
               <div className="text-xs text-ink-2">en curso de {int(k.org)} puestos</div>
               <ul className="mt-3 flex flex-col gap-1.5 text-xs">
                 {board.running.slice(0, 6).map((r, i) => <li key={i} className="truncate border-l-2 border-accent pl-2"><span className="font-semibold">{r.agent}</span>{r.message ? <span className="text-ink-2"> · {r.message}</span> : null}</li>)}

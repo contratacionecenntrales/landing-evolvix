@@ -17,7 +17,7 @@ export const LIVE_POLICY = {
 } as const;
 
 export type FeedItem = { at: string; kind: FeedKind; text: string; href?: string | null; count?: number };
-export type FeedKind = "ENJAMBRE" | "AGENTE" | "ALERTA" | "PILOTO" | "DECISION" | "SISTEMA";
+export type FeedKind = "ENJAMBRE" | "AGENTE" | "ALERTA" | "PILOTO" | "DECISION" | "SISTEMA" | "PROVEEDOR";
 
 export interface LiveFacts {
   now: string;
@@ -33,7 +33,16 @@ export interface LiveFacts {
   autopilot: { enabled: boolean; delegated: boolean; lastCycleAt: string | null; cyclesToday: number; decisionsToday: number } | null;
   director: { status: string; product: string | null; totalEur: number | null; baseProfitEur: number | null; conservativeProfitEur: number | null; baseRoi: number | null; paybackDate: string | null; at: string } | null;
   top5: { date: string; picks: number } | null;
+  /** What the company did on its own in the last 24 h (exact counts of its tables). */
+  autonomy?: Autonomy;
   feed: Array<{ at: string; kind: FeedKind; text: string; href?: string | null }>;
+}
+
+export interface Autonomy {
+  missions24h: number;
+  /** Items the scouts read in 24 h, by source. */
+  scouted: { ads: number; tiktok: number; factories: number; marketplaces: number };
+  suppliers: { shortlisted: number; contacted: number; replied: number; quoted: number };
 }
 
 export interface LiveSeries { label: string; binMinutes: number; start: string; values: number[] }
@@ -63,6 +72,7 @@ export interface LiveBoard {
   autopilot: LiveFacts["autopilot"];
   director: LiveFacts["director"];
   top5: LiveFacts["top5"];
+  autonomy: Autonomy;
   feed: FeedItem[];
 }
 
@@ -126,5 +136,6 @@ export function liveBoard(f: LiveFacts, policy = LIVE_POLICY): LiveBoard {
       evaluations: { label: "Evaluaciones por día", binMinutes: evals.binMinutes, start: evals.start, values: evals.values },
     },
     running, worker: f.worker, autopilot: f.autopilot, director: f.director, top5: f.top5, feed,
+    autonomy: f.autonomy ?? { missions24h: 0, scouted: { ads: 0, tiktok: 0, factories: 0, marketplaces: 0 }, suppliers: { shortlisted: 0, contacted: 0, replied: 0, quoted: 0 } },
   };
 }

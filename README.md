@@ -485,6 +485,16 @@ explicación), el mercado en números (facturación de la primera página, banda
 competencia con **sus fotos** (catálogo de SP-API: una que no llega se queda vacía, nunca una foto de archivo), el hueco que dejan las reseñas, los
 números del plan y el control de riesgo, las **marcas y sub-nichos** del Arquitecto de marcas, por qué no los otros, riesgos y fuentes.
 
+## Contacto con proveedores y empresa en movimiento (2026-12-12)
+
+- **Agente de Contacto con Proveedores** (`/proveedores`): cada ciclo del piloto elige las fábricas de Alibaba y 1688 que el radar encontró para el
+  producto del Director y el Top 5, les pide cotización (inglés, con el lote, las medidas, la marca blanca, las mejoras y los certificados), hace el
+  seguimiento a los 3 días y lee las respuestas: un precio con su unidad se convierte en cotización del producto. Muestras rápidas por AliExpress.
+  Nunca paga, pide ni firma.
+- Envío: `EVOLVIX_OUTREACH_WEBHOOK_URL` (LIVE; tu correo o automatización, porque Alibaba y AliExpress no tienen API de mensajes para compradores).
+  Respuestas: `POST /api/proveedores/respuesta` con `Authorization: Bearer $EVOLVIX_OUTREACH_INBOUND_TOKEN` y `{ "threadId", "text" }`, o pegadas en la sala.
+- **Centro de mando en movimiento**: red de la empresa con datos fluyendo, contadores animados, teletipo y lo que la empresa hizo sola en 24 h.
+
 ## Centro de mando en vivo y estudio creativo (2026-12-12)
 
 - **Diseño claro de Evolvix** (por defecto): paneles blancos con sombra suave, acento turquesa con contraste AA para el texto, marca propia,

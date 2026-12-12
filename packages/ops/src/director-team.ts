@@ -128,6 +128,8 @@ export interface TeamFacts {
   /** The launch desk of the Director's latest plan (import & customs, brand & legal, tax, sectors); null = no plan yet. */
   desk?: Pick<DeskReport, "departments" | "specialists"> | null;
   /** The creative studio (Head of Marketing + Head of Design) on the chosen product. */
+  /** Agente de Contacto con Proveedores on the chosen product (threads by status). */
+  outreach?: { shortlisted: number; sent: number; replied: number; quoted: number; at: string | null } | null;
   studio?: { departments: Array<{ headKey: string; name: string; status: "OK" | "ATENCION"; agents: Array<{ key: string; status: "OK" | "ATENCION"; summary: string }> }> } | null;
 }
 
@@ -170,6 +172,12 @@ export function directorTeam(f: TeamFacts): TeamRoster {
     if (studioHead) return studioMember(base, { status: studioHead.status, summary: `${studioHead.name}: ${studioHead.agents.length} agente(s) preparan el lanzamiento${studioHead.status === "ATENCION" ? " (con puntos a vigilar)" : ""}.` });
     if (["HEAD_MARKETING", "HEAD_DESIGN", "BRAND_STRATEGIST", "COPYWRITER", "CREATOR_MANAGER", "BRAND_DESIGNER", "LISTING_DESIGNER", "PACKAGING_DESIGNER"].includes(n.key)) {
       return { ...base, status: "EN_ESPERA", verdict: null, note: "Prepara la marca y el lanzamiento sobre el plan del Director: aún no hay un plan calculado.", at: null, href: "/director/estudio" };
+    }
+    if (n.key === "SUPPLIER_OUTREACH") {
+      const o = f.outreach;
+      if (!o || !o.shortlisted) return { ...base, status: "EN_ESPERA", verdict: null, note: "Escribe cada ciclo a las fábricas del radar que fabrican el producto del Director: aún no hay ninguna seleccionada.", at: null, href: "/proveedores" };
+      return { ...base, status: "HECHO", verdict: o.quoted ? `${o.quoted} cotización(es)` : null, at: o.at, href: "/proveedores",
+        note: `${o.shortlisted} fábrica(s) seleccionada(s) · ${o.sent} contactada(s) · ${o.replied} respuesta(s) · ${o.quoted} cotización(es).` };
     }
     const deskAgent = deskAgents.get(n.key);
     if (deskAgent) return deskMember(base, deskAgent);

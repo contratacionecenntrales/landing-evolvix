@@ -37,7 +37,7 @@ export const ORG: AgentNode[] = [
 
   // Mesa de lanzamiento (2026-12-10) · four departments working on the Director's plan 24/7: import & customs, brand & legal, tax, sectors
   { key: "HEAD_IMPORT", name: "Head of Import & Customs", level: 2, role: "MANAGER", title: "Aranceles, aduanas, trámites de importación y compras al proveedor",
-    reportsTo: "PROJECT_DIRECTOR", department: "IMPORT", scope: ["Agente de Aranceles", "Agente de Aduanas y Trámites", "Agente de Compras"], swarm: false },
+    reportsTo: "PROJECT_DIRECTOR", department: "IMPORT", scope: ["Agente de Aranceles", "Agente de Aduanas y Trámites", "Agente de Compras", "Agente de Contacto con Proveedores"], swarm: false },
   { key: "HEAD_LEGAL", name: "Head of Brand & Legal", level: 2, role: "MANAGER", title: "Marca en la oficina del país donde se vende y Brand Registry",
     reportsTo: "PROJECT_DIRECTOR", department: "LEGAL", scope: ["Agente de Marca"], swarm: false },
   { key: "HEAD_TAX", name: "Head of Tax", level: 2, role: "MANAGER", title: "Impuestos en EE. UU. y España: sales tax, formularios, beneficio después de impuestos",
@@ -87,6 +87,8 @@ export const ORG: AgentNode[] = [
     reportsTo: "HEAD_IMPORT", department: "IMPORT", scope: ["calendario del plan", "trámites CBP"], swarm: false },
   { key: "PURCHASING_AGENT", name: "Agente de Compras (proveedor y pedido mínimo)", level: 1, role: "ANALYST", title: "Pedido mínimo, precio por tramos y condiciones de pago; mensaje al proveedor preparado",
     reportsTo: "HEAD_IMPORT", department: "IMPORT", scope: ["cotización", "lote del plan"], swarm: false },
+  { key: "SUPPLIER_OUTREACH", name: "Agente de Contacto con Proveedores", level: 1, role: "ANALYST", title: "Elige las fábricas de Alibaba y 1688 del radar, les pide cotización, hace el seguimiento y lee sus respuestas; muestras por AliExpress",
+    reportsTo: "HEAD_IMPORT", department: "IMPORT", scope: ["Alibaba", "1688", "AliExpress", "solicitud de cotización"], swarm: false },
   { key: "TRADEMARK_AGENT", name: "Agente de Marca", level: 1, role: "ANALYST", title: "Búsqueda del nombre, clase de Niza, solicitud (USPTO en EE. UU.) y Brand Registry",
     reportsTo: "HEAD_LEGAL", department: "LEGAL", scope: ["oficina del país", "Brand Registry"], swarm: false },
   { key: "TAX_AGENT", name: "Agente de Impuestos (EE. UU. y España)", level: 1, role: "ANALYST", title: "Sales tax, W-8BEN-E, convenio España–EE. UU. y beneficio después de impuestos",

@@ -12,6 +12,8 @@ export async function middleware(req: NextRequest) {
   const isApi = path.startsWith("/api/");
   // Mejora 9: public liveness for an external uptime monitor (status words only, no data)
   if (path === "/api/health") return NextResponse.next();
+  // Agente de Contacto con Proveedores: supplier replies come in with their own bearer token (checked by the route)
+  if (path === "/api/proveedores/respuesta" && req.method === "POST") return NextResponse.next();
   if (!cfg.enabled) {
     if (!cfg.required && !cfg.misconfigured) return NextResponse.next();
     const why = cfg.misconfigured

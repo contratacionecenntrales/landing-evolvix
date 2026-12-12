@@ -494,7 +494,7 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   }
   // the whole team works for the project: 33 nodes (+ the sector specialists) with their status; «put the team to work now» runs a cycle with the Director's orders
   const members = await page.locator('[data-testid="team-member"]').count();
-  if (members < 41) throw new Error(`director: ${members} miembros del equipo (esperaba al menos 41)`);
+  if (members < 42) throw new Error(`director: ${members} miembros del equipo (esperaba al menos 42)`);
   await page.click('[data-testid="director-team-now"]');
   await page.locator('[data-testid="director-team-summary"]').waitFor({ timeout: 120000 });
   await page.waitForLoadState("networkidle");
@@ -551,6 +551,24 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.goto(BASE + "/auditoria");
   console.log("users + audit:", auditRows, "user events ·", await page.getByTestId("audit-row").count(), "events in total");
   await page.screenshot({ path: OUT + "33-auditoria.png", fullPage: true });
+
+  // Agente de Contacto con Proveedores: run it, read a pasted reply into a quote
+  await page.goto(BASE + "/");
+  await page.getByTestId("live-autonomy").waitFor({ timeout: 30000 });
+  if (!(await page.getByTestId("swarm-network").count())) throw new Error("centro de mando: falta la red del enjambre");
+  await page.goto(BASE + "/proveedores");
+  await page.getByTestId("outreach-run").click();
+  await page.getByTestId("thread-status").first().waitFor({ timeout: 30000 });
+  const factories = await page.getByTestId("outreach-factory").count();
+  if (factories < 1) throw new Error("proveedores: ninguna fábrica seleccionada");
+  await page.locator('[data-testid="outreach-factory"] summary').first().click();
+  const rfq = await page.getByTestId("rfq-body").first().innerText();
+  if (!/FOB price per unit/.test(rfq)) throw new Error("proveedores: la solicitud de cotización no pide el precio FOB");
+  await page.locator('[data-testid="reply-form"] textarea').first().fill("Thanks for your inquiry. Our FOB price is US$2.35/pc for 1,000 pcs. MOQ: 500 pcs. Production lead time 25 days after deposit. Sample cost USD 40.");
+  await page.locator('[data-testid="reply-form"] button[type="submit"]').first().click();
+  await page.getByTestId("reply-done").first().waitFor({ timeout: 30000 });
+  console.log("proveedores:", factories, "fábrica(s) ·", (await page.getByTestId("reply-done").first().innerText()).slice(0, 90));
+  await page.screenshot({ path: OUT + "37-proveedores.png", fullPage: true });
 
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");
