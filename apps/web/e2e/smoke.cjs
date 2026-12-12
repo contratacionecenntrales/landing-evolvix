@@ -400,7 +400,7 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.goto(BASE + "/configuracion");
   const sources = await page.locator('[data-testid="settings-connection"]').count();
   const autos = await page.locator('[data-testid="automation"]').count();
-  if (sources !== 13 || autos !== 10) throw new Error(`configuración: ${sources} fuentes · ${autos} tareas`);
+  if (sources !== 15 || autos !== 10) throw new Error(`configuración: ${sources} fuentes · ${autos} tareas`);
   // Mejora 9: worker heartbeat tile and the public health endpoint (no session needed, status words only)
   const workerStatus = await page.getAttribute('[data-testid="worker-health"]', "data-status");
   const health = await (await fetch(BASE + "/api/health")).json();
@@ -593,6 +593,24 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
   await page.waitForFunction((id) => { const c = document.querySelector("[data-cycle]")?.getAttribute("data-cycle"); return !!c && c !== id; }, lastCycle, { timeout: 120000 });
   console.log("cerebro:", (await page.getByTestId("brain-progress").innerText()).replace(/\s+/g, " "), "·", await page.getByTestId("brain-order").count(), "órdenes ·", await page.locator('[data-testid="brain-history"] li').count(), "ciclos");
   await page.screenshot({ path: OUT + "38-cerebro.png", fullPage: true });
+
+  // Escáner de catálogo: sweep every marketplace, analyse every product one by one, open one
+  await page.goto(BASE + "/escaner");
+  await page.locator("#keywords").fill("pet accessories, kitchen gadgets");
+  await page.getByTestId("scan-start").click();
+  await page.getByTestId("scan-products").waitFor({ timeout: 180000 });
+  const scanned = await page.getByTestId("scan-product").count();
+  const coverage = await page.locator('[data-testid="scan-coverage"] tbody tr').count();
+  if (scanned < 20 || coverage !== 12) throw new Error(`escáner: ${scanned} productos · ${coverage} marketplaces`);
+  await page.locator("#verdict").selectOption("CANDIDATO");
+  await page.locator('[data-testid="scan-filter"] button[type="submit"]').click();
+  await page.waitForURL(/verdict=CANDIDATO/);
+  const candidates = await page.getByTestId("scan-product").count();
+  if (await page.locator('[data-verdict]:not([data-verdict="CANDIDATO"])').count()) throw new Error("escáner: el filtro de veredicto no filtra");
+  await page.locator('[data-testid="scan-product"] a').first().click();
+  await page.getByTestId("catalog-ladder").waitFor({ timeout: 30000 });
+  console.log("escáner:", scanned, "productos ·", coverage, "marketplaces ·", candidates, "candidatos ·", (await page.getByTestId("catalog-next").innerText()).slice(0, 80));
+  await page.screenshot({ path: OUT + "39-escaner-producto.png", fullPage: true });
 
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto(BASE + "/");

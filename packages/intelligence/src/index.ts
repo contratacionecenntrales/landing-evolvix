@@ -36,3 +36,9 @@ export {
 } from "./sourcing.js";
 export { checkContract, enforceContract, DataContractError, DATA_CONTRACTS, type ContractCheck, type ContractKey, type DataContract, type FieldCoverage } from "./connectors/contracts.js";
 export { createReviewSource, normalizeReviews, reviewsInput, starRating, ReviewSourceNotConfiguredError, REVIEW_RECORDINGS, SANDBOX_REVIEWS_ACTOR, type ReviewSource, type ScrapedReview } from "./reviews.js";
+export {
+  scanMarketplaces, analyzeCatalog, CATALOG_POLICY, CATALOG_MARKETPLACES, CATALOG_LABEL, FLAG_LABEL,
+  type CatalogPolicy, type CatalogMarketplace, type CatalogListing, type CatalogSweep, type CatalogScanResult,
+  type CatalogVerdict, type CatalogFlag, type MarketplacePresence, type CatalogComponent, type CatalogProduct, type CatalogAnalysis,
+} from "./catalog.js";
+export { CATALOG_RECORDINGS } from "./connectors/factory.js";

@@ -68,7 +68,7 @@ export interface IntelPolicy {
     /** Cross-lingual + synonym canonicalisation (ES/DE/FR/IT/EN niche vocabulary → EN token). */
     canonical: Record<string, string>;
   };
-  reliability: Record<"SP_API" | "WALMART_API" | "META_GRAPH" | "APIFY" | "BRIGHTDATA" | "HELIUM10", number>;
+  reliability: Record<"SP_API" | "WALMART_API" | "META_GRAPH" | "APIFY" | "BRIGHTDATA" | "HELIUM10" | "EBAY_API" | "ETSY_API", number>;
   screening: {
     /** Landed cost ≈ FOB × factor (freight, duty, extra tariffs) — ESTIMATE for ranking only. */
     landedFactor: Record<"US" | "EU" | "UK", number>;
@@ -300,7 +300,7 @@ export const INTEL_POLICY: IntelPolicy = {
       gps: "gps", rastreador: "tracker", tracker: "tracker", traceur: "tracker", localizzatore: "tracker",
     },
   },
-  reliability: { SP_API: 1, WALMART_API: 0.9, META_GRAPH: 0.9, HELIUM10: 0.85, APIFY: 0.7, BRIGHTDATA: 0.7 },
+  reliability: { SP_API: 1, WALMART_API: 0.9, META_GRAPH: 0.9, EBAY_API: 0.9, ETSY_API: 0.9, HELIUM10: 0.85, APIFY: 0.7, BRIGHTDATA: 0.7 },
   screening: {
     // FOB × factor ≈ landed: US = freight + ~25 % additional tariffs + duty; EU/UK = freight + duty (CIF)
     landedFactor: { US: 1.55, EU: 1.35, UK: 1.35 },

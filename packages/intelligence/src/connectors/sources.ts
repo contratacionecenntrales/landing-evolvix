@@ -10,6 +10,8 @@ import { factoryOffer, metaAdFromGraph, metaAdFromScraper, scrapedListing, tikto
 import { ApifyClient, apifyInput } from "./providers/apify.js";
 import { BrightDataClient } from "./providers/brightdata.js";
 import { MetaGraphClient } from "./providers/meta-graph.js";
+import { EbayBrowseClient } from "./providers/ebay.js";
+import { EtsyClient } from "./providers/etsy.js";
 import { traced } from "./trace.js";
 
 export class SourceNotConfiguredError extends Error {
@@ -36,6 +38,10 @@ export interface IntelSources {
   amazonAsin(asin: string, marketplace: AmazonPresenceMarketplace, withFees: boolean): Promise<PresenceListing | null>;
   walmartSearch(keyword: string): Promise<PresenceListing[]>;
   scraped(keyword: string, marketplace: "TEMU_US" | "ALIEXPRESS_US" | "TIKTOK_US"): Promise<PresenceListing[]>;
+  /** eBay US through the official Browse API (fixed price, new). `total` = matches eBay reports. */
+  ebaySearch(keyword: string, maxItems: number): Promise<{ total: number; listings: PresenceListing[] }>;
+  /** Etsy through the official Open API v3 (active listings). */
+  etsySearch(keyword: string, maxItems: number): Promise<{ total: number; listings: PresenceListing[] }>;
 }
 
 export interface SourceConfig {
@@ -46,6 +52,8 @@ export interface SourceConfig {
   factoryProvider: Record<FactoryOffer["platform"], "APIFY" | "BRIGHTDATA">;
   amazon: Partial<Record<SpApiRegion, { clientId: string; clientSecret: string; refreshToken: string }>>;
   walmart: { clientId: string; clientSecret: string } | null;
+  ebay?: { clientId: string; clientSecret: string } | null;
+  etsy?: { apiKey: string } | null;
   unconfigured: Record<string, string>;
 }
 
@@ -68,6 +76,9 @@ export function buildSources(
     sp[region] = new SpApiClient(region, new LwaTokenProvider(c, transport, deps.clock), transport);
   }
   const walmart = cfg.walmart ? new WalmartClient(cfg.walmart, transport, deps.clock, deps.correlationId) : null;
+
+  const ebay = cfg.ebay ? new EbayBrowseClient(cfg.ebay, transport, deps.clock) : null;
+  const etsy = cfg.etsy ? new EtsyClient(cfg.etsy.apiKey, transport) : null;
 
   const actor = (k: keyof NonNullable<SourceConfig["apify"]>["actors"], source: string) => {
     const a = cfg.apify?.actors[k];
@@ -198,6 +209,46 @@ export function buildSources(
       const items = await a.client.run(a.actor, apifyInput(a.input, { query: keyword, country: "US", maxItems: 20 }));
       enforceContract("SCRAPED_LISTING", items, policy);
       return items.map((o) => scrapedListing(o, mp)).filter((x): x is PresenceListing => x !== null);
+    },
+
+    async ebaySearch(keyword, maxItems) {
+      if (!ebay) throw new SourceNotConfiguredError("eBay", cfg.unconfigured["EBAY"] ?? "faltan EBAY_CLIENT_ID y EBAY_CLIENT_SECRET");
+      const res = await ebay.search(keyword, maxItems);
+      return {
+        total: res.total,
+        listings: res.items.map((i) => {
+          const l: PresenceListing = { id: `EBAY_US-${i.itemId}`, marketplace: "EBAY_US", title: i.title ?? i.itemId, currency: i.price?.currency ?? "USD", source: "EBAY_API" };
+          const price = Number(i.price?.value);
+          if (Number.isFinite(price) && price > 0) l.price = price;
+          const ship = i.shippingOptions?.[0]?.shippingCost?.value;
+          if (ship !== undefined && Number.isFinite(Number(ship))) l.shipping = Number(ship);
+          if (i.itemLocation?.country) l.shipsFrom = i.itemLocation.country;
+          const fb = Number(i.seller?.feedbackPercentage);
+          if (Number.isFinite(fb) && i.seller?.feedbackPercentage !== undefined) l.sellerScore = fb / 100;
+          if (i.seller?.feedbackScore !== undefined) l.reviews = i.seller.feedbackScore;
+          if (i.image?.imageUrl) l.imageUrl = i.image.imageUrl;
+          if (i.itemWebUrl) l.url = i.itemWebUrl;
+          return l;
+        }),
+      };
+    },
+
+    async etsySearch(keyword, maxItems) {
+      if (!etsy) throw new SourceNotConfiguredError("Etsy", cfg.unconfigured["ETSY"] ?? "falta ETSY_API_KEY");
+      const res = await etsy.search(keyword, maxItems);
+      return {
+        total: res.total,
+        listings: res.items.map((i) => {
+          const l: PresenceListing = { id: `ETSY_US-${i.listing_id}`, marketplace: "ETSY_US", title: i.title ?? String(i.listing_id), currency: i.price?.currency_code ?? "USD", source: "ETSY_API" };
+          if (i.price?.amount !== undefined && i.price.divisor) l.price = i.price.amount / i.price.divisor;
+          if (i.num_favorers !== undefined) l.favorites = i.num_favorers;
+          if (i.is_customizable || i.is_personalizable) l.customizable = true;
+          const img = i.images?.[0]?.url_570xN ?? i.images?.[0]?.url_fullxfull;
+          if (img) l.imageUrl = img;
+          if (i.url) l.url = i.url;
+          return l;
+        }),
+      };
     },
   };
 }

@@ -6,10 +6,10 @@
 
 export type ConnectionKey =
   | "HELIUM10" | "AMAZON_NA" | "AMAZON_EU" | "OPENAI" | "APIFY" | "META_ADS" | "BRIGHTDATA"
-  | "TIKTOK_SHOP" | "AMAZON_ADS" | "TIKTOK_ADS" | "WALMART" | "EMBEDDINGS" | "WEBHOOK";
+  | "TIKTOK_SHOP" | "AMAZON_ADS" | "TIKTOK_ADS" | "WALMART" | "EBAY" | "ETSY" | "EMBEDDINGS" | "WEBHOOK";
 
 export type ConnectionCategory = "Datos de mercado" | "Búsqueda de productos" | "Inteligencia artificial" | "Operación";
-export type ProbeKind = "LWA" | "ADS" | "TIKTOK_ADS" | "WALMART" | "TIKTOK" | "APIFY" | "META" | "OPENAI" | "EMBEDDINGS" | null;
+export type ProbeKind = "LWA" | "ADS" | "TIKTOK_ADS" | "WALMART" | "EBAY" | "ETSY" | "TIKTOK" | "APIFY" | "META" | "OPENAI" | "EMBEDDINGS" | null;
 
 /** Every group must be satisfied; a group is satisfied when ANY of its variables is set. */
 type Requirement = { anyOf: string[]; label?: string };
@@ -172,6 +172,26 @@ export const CONNECTIONS: ConnectionDef[] = [
     guide: [
       "Solicita la aprobación como vendedor en Walmart Marketplace (requiere empresa con historial en marketplaces).",
       "En el Developer Portal genera Client ID y Client Secret de producción → WALMART_CLIENT_ID y WALMART_CLIENT_SECRET.",
+    ],
+  },
+  {
+    key: "EBAY", name: "eBay Browse API", category: "Búsqueda de productos", priority: 11, probe: "EBAY",
+    unlocks: "Fichas de eBay en el escáner de catálogo: precio, envío, país de origen (los revendedores chinos marcan el precio de origen) y vendedor.",
+    requires: [{ anyOf: ["EBAY_CLIENT_ID"] }, { anyOf: ["EBAY_CLIENT_SECRET"] }],
+    signup: "https://developer.ebay.com",
+    guide: [
+      "Crea una cuenta en eBay Developers Program y una app (keyset de Production).",
+      "App ID (Client ID) → EBAY_CLIENT_ID; Cert ID (Client Secret) → EBAY_CLIENT_SECRET. Basta el token de aplicación (scope público): no hace falta vender en eBay.",
+    ],
+  },
+  {
+    key: "ETSY", name: "Etsy Open API v3", category: "Búsqueda de productos", priority: 11, probe: "ETSY",
+    unlocks: "Fichas de Etsy en el escáner de catálogo: precio, favoritos (su señal de demanda) y versiones personalizables (diferenciación).",
+    requires: [{ anyOf: ["ETSY_API_KEY"] }],
+    signup: "https://www.etsy.com/developers",
+    guide: [
+      "Registra una app en Etsy Developers (uso personal basta para leer fichas públicas).",
+      "La keystring de la app → ETSY_API_KEY. Si Etsy te pide el formato «keystring:secreto», ponlo así.",
     ],
   },
   {

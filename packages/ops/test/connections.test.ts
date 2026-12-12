@@ -20,7 +20,7 @@ describe("Conexiones: status from variable names (F10)", () => {
   it("an empty environment: everything missing, Helium 10 first, SANDBOX, no secrets anywhere", () => {
     const o = connectionsOverview({});
     expect(o.mode).toBe("SANDBOX");
-    expect(o.connections.map((c) => c.key)).toEqual(["HELIUM10", "AMAZON_NA", "OPENAI", "APIFY", "AMAZON_EU", "META_ADS", "BRIGHTDATA", "TIKTOK_SHOP", "AMAZON_ADS", "TIKTOK_ADS", "WALMART", "EMBEDDINGS", "WEBHOOK"]);
+    expect(o.connections.map((c) => c.key)).toEqual(["HELIUM10", "AMAZON_NA", "OPENAI", "APIFY", "AMAZON_EU", "META_ADS", "BRIGHTDATA", "TIKTOK_SHOP", "AMAZON_ADS", "TIKTOK_ADS", "WALMART", "EBAY", "ETSY", "EMBEDDINGS", "WEBHOOK"]);
     expect(o.ready).toBe(0);
     expect(o.next?.key).toBe("HELIUM10");
     expect(o.connections.find((c) => c.key === "AMAZON_NA")).toMatchObject({ state: "MISSING", missing: ["SPAPI_LWA_CLIENT_ID", "SPAPI_LWA_CLIENT_SECRET", "SPAPI_REFRESH_TOKEN_NA"], live: false });
@@ -131,5 +131,26 @@ describe("Probar conexión (F10)", () => {
     const env = { EVOLVIX_LLM_MODEL: "configured-model", OPENAI_API_KEY: SECRET };
     expect(await probeConnection("OPENAI", env, deps(transport, { openai: async () => "Credenciales válidas" }))).toMatchObject({ ok: true, detail: "Credenciales válidas" });
     expect(await probeConnection("OPENAI", env, deps(transport, { openai: async () => { throw new Error("401"); } }))).toMatchObject({ ok: false, detail: "401" });
+  });
+});
+
+describe("eBay y Etsy (escáner de catálogo)", () => {
+  it("probe eBay with the application token and Etsy with the ping, never showing the keys", async () => {
+    const { probeConnection } = await import("../src/probes.js");
+    const seen: string[] = [];
+    const transport = async (req: { method: string; url: string; headers?: Record<string, string> }) => {
+      seen.push(`${req.method} ${req.url}`);
+      if (req.url.includes("ebay")) return { status: 200, body: JSON.stringify({ access_token: "t", expires_in: 7200 }) };
+      return { status: 200, body: JSON.stringify({ application_id: 42 }) };
+    };
+    const env = { EBAY_CLIENT_ID: "ebay-id-secret-1", EBAY_CLIENT_SECRET: "ebay-secret-xyz", ETSY_API_KEY: "etsy-key-abc" };
+    const deps = { transport, clock: () => new Date("2026-12-12T10:00:00Z"), now: () => 0 } as never;
+    const e = await probeConnection("EBAY", env, deps);
+    const t = await probeConnection("ETSY", env, deps);
+    expect(e.ok).toBe(true);
+    expect(t.ok).toBe(true);
+    expect(t.detail).toContain("42");
+    expect(seen).toEqual(["POST https://api.ebay.com/identity/v1/oauth2/token", "GET https://openapi.etsy.com/v3/application/openapi-ping"]);
+    expect(JSON.stringify([e, t])).not.toMatch(/ebay-secret-xyz|etsy-key-abc/);
   });
 });

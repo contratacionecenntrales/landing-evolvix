@@ -3,7 +3,7 @@ import type { AdAngle, FunnelType, HookType, IntelMarket } from "./policy.js";
 
 export type ConnectorMode = "LIVE" | "SANDBOX";
 /** Where an item came from — drives its reliability weight in the Manager. */
-export type DataSource = "SP_API" | "WALMART_API" | "META_GRAPH" | "APIFY" | "BRIGHTDATA" | "HELIUM10";
+export type DataSource = "SP_API" | "WALMART_API" | "META_GRAPH" | "APIFY" | "BRIGHTDATA" | "HELIUM10" | "EBAY_API" | "ETSY_API";
 
 // ─── Normalised items (what the scouts work on, whatever the provider) ───────
 export interface ViralVideo {
@@ -90,7 +90,7 @@ export interface FactoryOffer {
 
 export type PresenceMarketplace =
   | "AMAZON_US" | "AMAZON_UK" | "AMAZON_DE" | "AMAZON_FR" | "AMAZON_IT" | "AMAZON_ES"
-  | "WALMART_US" | "TEMU_US" | "ALIEXPRESS_US" | "TIKTOK_US";
+  | "WALMART_US" | "TEMU_US" | "ALIEXPRESS_US" | "TIKTOK_US" | "EBAY_US" | "ETSY_US";
 
 export interface PresenceListing {
   id: string;
@@ -109,6 +109,16 @@ export interface PresenceListing {
   url?: string;
   /** SP-API fees at the observed price (Amazon only). */
   fees?: { referralFee: number; fulfillmentFee: number | null; source: string };
+  /** Etsy: shoppers who saved the listing (its demand signal; Etsy publishes no sales per listing). */
+  favorites?: number;
+  /** Shipping cost to the buyer (eBay), in `currency`; 0 = free shipping. */
+  shipping?: number;
+  /** ISO country the item ships from (eBay `itemLocation`). */
+  shipsFrom?: string;
+  /** Seller feedback in [0,1] (eBay `feedbackPercentage` / 100). */
+  sellerScore?: number;
+  /** Etsy: the buyer can personalise it (a differentiation lever). */
+  customizable?: boolean;
   source: DataSource;
 }
 

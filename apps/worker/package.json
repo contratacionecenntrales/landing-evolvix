@@ -21,6 +21,7 @@
     "winners": "tsx src/cli.ts winners",
     "director": "tsx src/cli.ts director",
     "brain": "tsx src/cli.ts brain",
+    "catalog": "tsx src/cli.ts catalog",
     "heartbeat": "tsx src/cli.ts heartbeat",
     "spend": "tsx src/cli.ts spend",
     "reviews": "tsx src/cli.ts reviews",

@@ -24,6 +24,19 @@ pnpm test && pnpm typecheck
 - Cada sala abre con una línea de lo que hace; el método completo está en «Cómo funciona».
 - Para añadir una sala: `apps/web/lib/nav.ts` (menú, migas de pan y ⌘K salen de ahí) y `PageHeader` en la página.
 
+## Escáner de catálogo (Amazon, Walmart, eBay, Etsy y más)
+
+`/escaner` barre por palabra clave Amazon US y los 5 de Europa, Walmart, eBay, Etsy, TikTok Shop, Temu y AliExpress, une la misma ficha en todos y
+analiza cada producto uno a uno: demanda, precio en cada marketplace, precio de origen en China, margen de cribado, competencia, arbitraje, huecos en
+Europa, diferenciación, avisos, puntuación (0-100), veredicto (candidato / vigilar / descartar) y el siguiente paso. `/escaner/<id>` abre el análisis
+de un producto con todas sus fichas.
+
+- Ningún marketplace entrega su catálogo entero: el escáner lee la primera página de cada búsqueda y dice cuántos resultados declara cada uno.
+- El margen es una **estimación para ordenar**; decidir exige la validación de 12 puntos con el Xray y una cotización real.
+- Claves nuevas (LIVE): `EBAY_CLIENT_ID` + `EBAY_CLIENT_SECRET` (eBay Developers, Browse API) y `ETSY_API_KEY` (Etsy Open API v3). Sin ellas el
+  marketplace sale «sin configurar» y el resto sigue.
+- Terminal: `pnpm ops:catalog "pet accessories, kitchen gadgets" [--mp=AMAZON_US,EBAY_US] [--json]`.
+
 ## Subir exportaciones de Helium 10 (manual)
 
 1. **Nichos e importaciones → Nuevo nicho** (nombre, marketplace, marcas establecidas).

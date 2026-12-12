@@ -54,6 +54,10 @@ mide 8 resultados clave, encuentra el cuello de botella, recuerda qué órdenes 
 en los marketplaces que elige el CEO (`/director/tienda`). El principal recibe la importación (un envío consolidado); los demás se comprueban
 producto a producto. Solo compra productos con PASS, uno por sub-nicho, y abre como mucho los sub-nichos con los que **ninguno pierde en el caso
 malo**; lo que no cabe queda para el segundo lote y los sub-nichos que faltan van a los scouts.
+**Escáner de catálogo** (2026-12-12): barre por palabra clave Amazon (US y 5 de Europa), Walmart, eBay, Etsy, TikTok Shop, Temu y AliExpress,
+une la misma ficha en todos y analiza **cada producto uno a uno** (demanda, precio por marketplace, precio de origen en China, margen de cribado,
+competencia, arbitraje, huecos en Europa, diferenciación, avisos, puntuación, veredicto y siguiente paso; `/escaner`). Ningún marketplace entrega su
+catálogo entero: se barre lo que devuelven sus búsquedas, y el margen es una estimación para ordenar, no para decidir.
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -120,6 +124,7 @@ caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planif
 | El Cerebro (2026-12-12 ✅) | `@evolvix/ops` `brainThink` + `keyResults` + `learnSkills` + `commandPlan` (puros, `evolvix-brain-2026.12`: 8 resultados clave ponderados, cuello de botella = máx. peso × hueco, órdenes por regla con prioridad × tasa aprendida (contracción a 0,5 con peso 3), puertas de 6 h, 4 órdenes por ciclo, órdenes PERSONA) · `@evolvix/db` `createBrainRuntime` (facts, think, record, overview) · `BrainCycle` (migración `brain`) · el ciclo del piloto lo ejecuta el cerebro (`AutopilotAction.brain`) · sala `/cerebro` (`BrainViz`) · `pnpm ops:brain [--json]` |
 | Tienda multi-sub-nicho (2026-12-12 ✅) | `@evolvix/ops` `storePlan` + `subNicheOf` + `storeLines` + `budgetForUnits` (puros, `evolvix-store-2026.12`: un líder por sector × sub-nicho, envío consolidado (fijos ÷ k), MOQ y tope de cobertura de 150 días, k máximo con todos los sub-nichos sin pérdida en el conservador, comparación 1…k, una marca para todos, comprobación de otros marketplaces (mismo stock si es la misma aduana), pendientes PRODUCTO/SIN_DINERO/IDEA, misiones) · `DirectorPlan.plan.store` (sin migración) · `currentBudget` con marketplaces y nicho · temas del piloto en LIVE · sala `/director/tienda` |
 | Diseño v3 «Precision» (2026-12-12 ✅) | tipografía Geist (paquete `geist`, local, sin red) · tokens claros y grafito oscuro en `globals.css` (primario tinta, acento turquesa solo como señal, series validadas en los dos temas) · armazón `components/shell/` (`Sidebar` por áreas con sub-salas del Director, `Topbar` con migas de pan, estado, reloj y tema, `CommandPalette` ⌘K / «/») · navegación única en `lib/nav.ts` (`NAV`, `isActive`, `trail`) · tema en la cookie `evx-theme` (servidor, sin parpadeo) · `components/page-header.tsx` (título, una línea, acciones y «Cómo funciona» plegado; `linkButton`) · primitivas `ui/` y `StatTile` reajustadas · degradados, auroras y texto brillante retirados |
+| Escáner de catálogo (2026-12-12 ✅) | `@evolvix/intelligence` `scanMarketplaces` (borde de E/S) + `analyzeCatalog` (puro, `evolvix-catalog-2026.12`: une fichas por ASIN y por similitud IDF con el título ancla, sin encadenar; demanda (BSR, ventas TikTok, reseñas Walmart, favoritos Etsy, ventas en China), techo de precio en EE. UU., suelo de origen (Temu, AliExpress, eBay desde CN), margen de cribado con tarifas SP-API o comisión por defecto (sin envío → tope), competencia, arbitraje, amplitud, huecos en Amazon UE, personalización de Etsy, 8 avisos, puntuación 30/25/20/15/10, veredicto CANDIDATO/VIGILAR/DESCARTAR, hash) · proveedores oficiales `EbayBrowseClient` (token de aplicación + `item_summary/search`) y `EtsyClient` (Open API v3 `listings/active`) · `fixtures/catalog.json` (`scripts/build-catalog-fixtures.py`) · `@evolvix/db` `createCatalogRuntime` + `CatalogScan`/`CatalogProduct` (migración `catalog_scan`) · conexiones `EBAY` y `ETSY` (15) · salas `/escaner` y `/escaner/[id]` · `pnpm ops:catalog` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -150,6 +155,7 @@ evolvix/
 │       │   │                     #   · /director/informe (informe del nicho con fotos, imprimible)
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   Mejora 10: /usuarios · /auditoria (solo propietario) · /salir (POST, cierra la sesión)
+│       │   │                     #   Escáner: /escaner (barrido, cobertura, productos uno a uno) · /escaner/[id] (análisis de un producto)
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
 │       │   ├── jarvis/           #   Command Center: chat en streaming, agentes en vivo, briefing,
 │       │   │                     #   memoria · F6: Managers, enjambre en vivo, Kanban Aprobar/Más datos/Descartar,
@@ -179,6 +185,7 @@ evolvix/
 │   │   │                         #   · product-supply.ts: Head of Product & Supply Chain (Sourcing + CFO + Compliance)
 │   │   │                         #   · product-growth.ts: Head of Growth & Launch (Listing + Media Buyer)
 │   │   ├── src/reviews.ts        #   mejora 3: reseñas de la competencia por Apify (contrato AMAZON_REVIEWS, SANDBOX fixtures/reviews.json)
+│   │   ├── src/catalog.ts        #   escáner de catálogo: scanMarketplaces (barrido) + analyzeCatalog (puro, producto a producto)
 │   │   ├── src/sourcing.ts       #   Pantalla 3: cotizaciones × marketplaces con el Gatekeeper, FDA/CE con evidencia, fábricas del radar
 │   │   ├── src/jarvis-review.ts  #   nivel 3: VALIDAR / PEDIR MÁS DATOS / DESCARTAR por oportunidad
 │   │   ├── src/engine.ts         #   SwarmEngine: plan → Promise.allSettled de los scouts → manager → Jarvis
@@ -296,7 +303,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -427,6 +434,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
   persona, rol, acción, resultado OK/DENIED/FAILED, sala, detalle sin secretos, IP; migración `users_audit`)
 - **Mejora 5** `OpsJobKind.COMPETITOR_WATCH` (migración `competitor_watch`): el historial son los `DataImport` de Xray del nicho (también los
   sustituidos); sus alertas `COMPETITOR_*` son de evento y llevan `data.importId` de los dos exports comparados
+- **Escáner** `CatalogScan` (barrido: palabras clave, marketplaces, estado, progreso, barridos por palabra × marketplace, resumen y cobertura, hash) ·
+  `CatalogProduct` (cada producto con su análisis completo, puesto, veredicto, puntuación y margen; único por barrido × clave; migración `catalog_scan`)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -476,6 +485,8 @@ pnpm ops:demand           # mejora 4: BSR de SP-API con la curva del Xray del ni
 pnpm ops:spend            # mejora 8: uso LIVE de hoy de Claude y scrapers frente a los topes diarios (euros solo con precios)
 pnpm ops:heartbeat        # mejora 9: ¿late el worker? avisa por el webhook si cae o vuelve (cron del servidor cada 5 min); código 1 si está caído
 pnpm ops:winners [--json]  # F17: Top 5 de hoy (como mucho 5 que superan todos los filtros) y marcas por sector
+pnpm ops:catalog ["kw1, kw2"] [--mp=AMAZON_US,EBAY_US,…] [--json]   # escáner de catálogo: barre los marketplaces y analiza cada producto uno a uno
+python3 packages/intelligence/scripts/build-catalog-fixtures.py   # regenera las grabaciones SANDBOX de eBay y Etsy
 pnpm ops:brain [--json]   # El Cerebro: resultados clave, cuello de botella, razonamiento, órdenes y lo aprendido
 pnpm ops:director [--budget=6000] [--ppc=2500|none] [--sin-extras] [--json]   # Director de Proyecto: plan de la primera inversión (lote, costes, plazos, PPC aparte, beneficio, plan de acción)
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
@@ -1250,12 +1261,28 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Smoke: la página ya tiene dos `<header>` (barra superior y cabecera de sala) → los selectores usan `main header`.
   - 628 tests (sin cambios de lógica) + smoke E2E sin errores.
 
+- **Escáner de catálogo** (2026-12-12; el CEO: «análisis avanzados de todos los productos de Amazon, Walmart, eBay, Etsy y otros marketplaces, uno a uno»):
+  - **Honestidad**: ninguna API entrega el catálogo entero (Amazon tiene cientos de millones de fichas); el escáner barre por palabra clave (hasta 10 por
+    barrido) la primera página de cada marketplace y dice cuántos resultados declara cada uno.
+  - **Conectores oficiales nuevos**: eBay Browse API (token de aplicación, solo lectura; precio, envío, país de origen y vendedor) y Etsy Open API v3
+    (precio, favoritos, personalizable). Fuentes `EBAY` y `ETSY` en Conexiones (15) con prueba de solo lectura (token / `openapi-ping`).
+  - **Motor** `analyzeCatalog` (puro): une la misma ficha en los 12 marketplaces (ASIN o similitud con el título ancla, prioridad Amazon US → … → Etsy)
+    y analiza cada producto: demanda ponderada con su confianza, techo de precio en EE. UU. (Amazon, Walmart, TikTok, eBay desde EE. UU.), suelo de origen
+    (Temu, AliExpress, eBay desde China; techo del coste de fábrica), margen de cribado (tarifas SP-API a la Buy Box o comisión por defecto, coste aterrizado
+    ≈ suelo × 1,55), competencia (ofertas, fichas, Amazon Retail × 0,5), arbitraje, amplitud, huecos en Amazon UE, versión personalizable de Etsy,
+    avisos, puntuación, veredicto con motivos y siguiente paso. Un dato que falta puntúa 0, como en el Gatekeeper.
+  - Sala `/escaner` (barrido con progreso en vivo, KPI, cobertura por marketplace, tabla filtrable de todos los productos) y `/escaner/[id]` (puntuación por
+    componente, escalera de precios, margen con supuestos, oportunidades y todas las fichas con enlace); `pnpm ops:catalog`. No crea evaluaciones.
+  - Datos de demostración: 167 fichas → 53 productos (17 en varios marketplaces): 3 candidatos (alfombrilla lamedora, limpiador de patas, juguete de plumas),
+    12 a vigilar, 38 descartados.
+  - 635 tests (123 gatekeeper · 61 connectors · 42 marketplaces · 65 agents · 55 intelligence · 46 jarvis · 186 ops · 36 integración · 21 web) + smoke E2E.
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
   Jarvis, conectores oficiales, ventas y publicidad reales, aprendizaje, mejora continua 24/7, piloto automático, CEO delegado y el
   departamento Plataforma y Resultados (Top 5 diario que aprende de los lanzamientos reales y marcas por sector), y el Director de Proyecto
-  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 628 tests, barrido de estrés
+  (plan de la primera inversión de 6.000 € + PPC, con todo el equipo trabajando para él 24/7 y la mesa de lanzamiento: aranceles, aduanas, compras, logística, calidad, marca, impuestos y sectores; control de riesgo estricto e informe del nicho con fotos; estudio creativo de Marketing y Diseño) y el centro de mando en vivo con el diseño War Room. IA de OpenAI por defecto y servidor en Hostalia (`deploy/hostalia/`). 635 tests, barrido de estrés
   de 672 variantes sin problemas, smoke E2E de las 21 salas sin errores. **Las 10 mejoras de la lista hechas** (usuarios con roles y
   registro de auditoría, la última).
 - **Lo único externo**: la clave de OpenAI en el servidor (`bash deploy/hostalia/ia.sh`), el resto de claves reales y la primera captura (`deploy/hostalia/captura.sh`), y lo que nunca hace una máquina
@@ -1625,6 +1652,11 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **El Cerebro**: reglas deterministas y aprendizaje medido sobre sus propios ciclos, no el LLM (los agentes LLM actúan dentro de sus órdenes).
   Manda solo sobre lo que el piloto ya sabe hacer y dentro de sus topes; nunca paga, compra, publica ni cambia la política. «Acierto» es
   correlación ciclo a ciclo, no causalidad: por eso la contracción y la prioridad acotada.
+- **Escáner de catálogo**: informa, no decide (ni evaluaciones, ni etapas, ni alertas). El suelo de origen es un precio de venta al público en China:
+  tomado como coste de fábrica es **prudente** (la cotización real suele ser menor). eBay `feedbackScore` es del vendedor, no de la ficha: no cuenta como
+  reseñas. Precios de UE/UK con IVA al cambio de la política (`fxPerUsd`), solo para comparar. En Amazon UE se pone precio solo a los ASIN que también
+  salieron en Amazon US (una llamada por ficha). El barrido corre desacoplado en el proceso web (sin cola): uno de más de 1 h se da por perdido.
+  **Verificar con la primera cuenta real** los campos de eBay (`itemLocation`, `shippingOptions`) y Etsy (`price.divisor`, `num_favorers`, `includes=Images`).
 - **Diseño v3**: el turquesa es señal (estado, foco, sala activa), nunca relleno de botones; el texto nunca usa colores de serie. Una sala nueva
   se añade en `lib/nav.ts` (menú, migas y ⌘K a la vez) y usa `PageHeader`. Los efectos antiguos (`.aurora`, `.shimmer-text`, `.glow-ring`) quedan
   como clases neutras para no romper salas antiguas; no usarlas en salas nuevas.

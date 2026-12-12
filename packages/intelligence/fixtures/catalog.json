@@ -1,0 +1,1313 @@
+{
+ "generatedBy": "packages/intelligence/scripts/build-catalog-fixtures.py",
+ "recordings": [
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.ebay.com",
+   "path": "/identity/v1/oauth2/token",
+   "status": 200,
+   "body": {
+    "access_token": "REDACTED",
+    "expires_in": 7200,
+    "token_type": "Application Access Token"
+   },
+   "latencyMs": 240
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "api.ebay.com",
+   "path": "/buy/browse/v1/item_summary/search",
+   "query": {
+    "q": "pet accessories",
+    "offset": "0"
+   },
+   "status": 200,
+   "body": {
+    "href": "…",
+    "total": 21,
+    "limit": 50,
+    "offset": 0,
+    "itemSummaries": [
+     {
+      "itemId": "v1|388988691072|0",
+      "title": "Self-Cleaning Slicker Brush for Dogs and Cats, One-Click Hair Release",
+      "price": {
+       "value": "6.06",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/selfclean-brush.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/388988691072",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_100941",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 10095
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|294295435921|0",
+      "title": "Self-Cleaning Slicker Brush for Dogs and Cats, One-Click Hair Release",
+      "price": {
+       "value": "14.87",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/selfclean-brush.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/294295435921",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_102331",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 1855
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "4.99",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|100654452380|0",
+      "title": "Reusable Pet Hair Remover Roller for Couch and Clothes",
+      "price": {
+       "value": "5.44",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/hair-roller.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/100654452380",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_531979",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 9962
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|365511956646|0",
+      "title": "Reusable Pet Hair Remover Roller for Couch and Clothes",
+      "price": {
+       "value": "23.24",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/hair-roller.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/365511956646",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_157283",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 2224
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "4.99",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|813030115551|0",
+      "title": "Silicone Lick Mat for Dogs, Slow Feeder with Suction Cups",
+      "price": {
+       "value": "3.12",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/lick-mat.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/813030115551",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_106388",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 9466
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|543316843912|0",
+      "title": "Silicone Lick Mat for Dogs, Slow Feeder with Suction Cups",
+      "price": {
+       "value": "12.08",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/lick-mat.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/543316843912",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_514606",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 1732
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "4.99",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|101818401022|0",
+      "title": "Wireless Cat Water Fountain, Rechargeable Battery Pump, 2.5L Stainless Steel",
+      "price": {
+       "value": "21.61",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/cat-fountain.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/101818401022",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_961748",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 13419
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|114316551860|0",
+      "title": "Wireless Cat Water Fountain, Rechargeable Battery Pump, 2.5L Stainless Steel",
+      "price": {
+       "value": "30.68",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/cat-fountain.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/114316551860",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_757877",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 2552
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|372642560240|0",
+      "title": "Portable Dog Paw Cleaner Cup with Soft Silicone Bristles",
+      "price": {
+       "value": "4.50",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/paw-cleaner.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/372642560240",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_481857",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 9761
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|956302991918|0",
+      "title": "Portable Dog Paw Cleaner Cup with Soft Silicone Bristles",
+      "price": {
+       "value": "13.94",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/paw-cleaner.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/956302991918",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_474002",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 1814
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "4.99",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|133204477868|0",
+      "title": "GPS Dog Tracker Collar, Real-Time Location, 4G LTE, Waterproof",
+      "price": {
+       "value": "28.13",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/gps-collar.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/133204477868",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_554101",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 14814
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|477879627529|0",
+      "title": "GPS Dog Tracker Collar, Real-Time Location, 4G LTE, Waterproof",
+      "price": {
+       "value": "46.49",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/gps-collar.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/477879627529",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_296125",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 3249
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|550441081476|0",
+      "title": "Interactive Cat Feather Toy, Rechargeable Automatic Teaser",
+      "price": {
+       "value": "6.67",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/feather-toy.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/550441081476",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_109466",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 10226
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|233566543431|0",
+      "title": "Interactive Cat Feather Toy, Rechargeable Automatic Teaser",
+      "price": {
+       "value": "16.73",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/feather-toy.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/233566543431",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_319901",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 1937
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "4.99",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|691783597346|0",
+      "title": "Pet Cooling Mat for Dogs and Cats, Self-Cooling Gel Pad",
+      "price": {
+       "value": "18.59",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/cooling-mat.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/691783597346",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_565837",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 2019
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "4.99",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|488842631734|0",
+      "title": "No Pull Dog Harness, Adjustable Reflective Vest with Handle",
+      "price": {
+       "value": "9.28",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/no-pull-harness.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/488842631734",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_892462",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 10784
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|110345023763|0",
+      "title": "No Pull Dog Harness, Adjustable Reflective Vest with Handle",
+      "price": {
+       "value": "24.17",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/no-pull-harness.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/110345023763",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_488942",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 2265
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|258076033114|0",
+      "title": "Snuffle Mat for Dogs, Interactive Feeding and Nose Work Puzzle",
+      "price": {
+       "value": "12.18",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/snuffle-mat.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/258076033114",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_679246",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 11404
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|448187166311|0",
+      "title": "Vintage Brass Dog ID Tag Engraved Bone Shape",
+      "price": {
+       "value": "11.95",
+       "currency": "USD"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/448187166311",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_465142",
+       "feedbackPercentage": "99.6",
+       "feedbackScore": 1840
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "5.49",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|784933554218|0",
+      "title": "Dog Grooming Clippers Cordless Low Noise Kit",
+      "price": {
+       "value": "27.49",
+       "currency": "USD"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/784933554218",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_425881",
+       "feedbackPercentage": "97.9",
+       "feedbackScore": 12600
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|630009822308|0",
+      "title": "Pet Supplies Lot Mixed Bundle Wholesale Clearance",
+      "price": {
+       "value": "59.99",
+       "currency": "USD"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/630009822308",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_262551",
+       "feedbackPercentage": "96.1",
+       "feedbackScore": 210
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "5.49",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     }
+    ]
+   },
+   "latencyMs": 520
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "openapi.etsy.com",
+   "path": "/v3/application/listings/active",
+   "query": {
+    "keywords": "pet accessories",
+    "offset": "0"
+   },
+   "status": 200,
+   "body": {
+    "count": 6,
+    "results": [
+     {
+      "listing_id": 4897480118,
+      "title": "Personalized Silicone Lick Mat for Dogs, Slow Feeder with Suction Cups",
+      "url": "https://www.etsy.com/listing/4897480118",
+      "price": {
+       "amount": 1754,
+       "divisor": 100,
+       "currency_code": "USD"
+      },
+      "num_favorers": 1088,
+      "quantity": 25,
+      "is_customizable": true,
+      "is_personalizable": true,
+      "who_made": "i_did",
+      "images": [
+       {
+        "url_570xN": "/sandbox/intel/lick-mat.svg"
+       }
+      ]
+     },
+     {
+      "listing_id": 5111254223,
+      "title": "Personalized Interactive Cat Feather Toy, Rechargeable Automatic Teaser",
+      "url": "https://www.etsy.com/listing/5111254223",
+      "price": {
+       "amount": 2788,
+       "divisor": 100,
+       "currency_code": "USD"
+      },
+      "num_favorers": 1353,
+      "quantity": 25,
+      "is_customizable": true,
+      "is_personalizable": true,
+      "who_made": "i_did",
+      "images": [
+       {
+        "url_570xN": "/sandbox/intel/feather-toy.svg"
+       }
+      ]
+     },
+     {
+      "listing_id": 5468221356,
+      "title": "Personalized No Pull Dog Harness, Adjustable Reflective Vest with Handle",
+      "url": "https://www.etsy.com/listing/5468221356",
+      "price": {
+       "amount": 3691,
+       "divisor": 100,
+       "currency_code": "USD"
+      },
+      "num_favorers": 1777,
+      "quantity": 25,
+      "is_customizable": true,
+      "is_personalizable": true,
+      "who_made": "i_did",
+      "images": [
+       {
+        "url_570xN": "/sandbox/intel/no-pull-harness.svg"
+       }
+      ]
+     },
+     {
+      "listing_id": 8978910431,
+      "title": "Personalized Pet Memorial Frame Custom Paw Print",
+      "url": "https://www.etsy.com/listing/8978910431",
+      "price": {
+       "amount": 3400,
+       "divisor": 100,
+       "currency_code": "USD"
+      },
+      "num_favorers": 2310,
+      "quantity": 12,
+      "is_customizable": true,
+      "is_personalizable": true,
+      "who_made": "i_did",
+      "images": []
+     },
+     {
+      "listing_id": 1678987343,
+      "title": "Custom Embroidered Dog Bandana With Name",
+      "url": "https://www.etsy.com/listing/1678987343",
+      "price": {
+       "amount": 1650,
+       "divisor": 100,
+       "currency_code": "USD"
+      },
+      "num_favorers": 4120,
+      "quantity": 12,
+      "is_customizable": true,
+      "is_personalizable": true,
+      "who_made": "i_did",
+      "images": []
+     },
+     {
+      "listing_id": 5167341070,
+      "title": "Handmade Macrame Cat Hammock Window Perch",
+      "url": "https://www.etsy.com/listing/5167341070",
+      "price": {
+       "amount": 4200,
+       "divisor": 100,
+       "currency_code": "USD"
+      },
+      "num_favorers": 1880,
+      "quantity": 12,
+      "is_customizable": false,
+      "is_personalizable": false,
+      "who_made": "i_did",
+      "images": []
+     }
+    ]
+   },
+   "latencyMs": 610
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "api.ebay.com",
+   "path": "/buy/browse/v1/item_summary/search",
+   "query": {
+    "q": "kitchen gadgets",
+    "offset": "0"
+   },
+   "status": 200,
+   "body": {
+    "href": "…",
+    "total": 12,
+    "limit": 50,
+    "offset": 0,
+    "itemSummaries": [
+     {
+      "itemId": "v1|552481377363|0",
+      "title": "Glass Oil Sprayer Mister for Cooking, Air Fryer and Salad, 200ml",
+      "price": {
+       "value": "4.64",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/oil-sprayer.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/552481377363",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_754184",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 9792
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|144502318423|0",
+      "title": "Glass Oil Sprayer Mister for Cooking, Air Fryer and Salad, 200ml",
+      "price": {
+       "value": "13.01",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/oil-sprayer.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/144502318423",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_420044",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 1773
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "4.99",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|319107224192|0",
+      "title": "Vegetable Chopper Mandoline Slicer, 12 Blades with Container",
+      "price": {
+       "value": "11.89",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/veg-chopper.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/319107224192",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_276581",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 11342
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|921195372575|0",
+      "title": "Vegetable Chopper Mandoline Slicer, 12 Blades with Container",
+      "price": {
+       "value": "27.89",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/veg-chopper.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/921195372575",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_111599",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 2429
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|106384457606|0",
+      "title": "Reusable Silicone Food Storage Bags, Leakproof, 6 Pack",
+      "price": {
+       "value": "7.40",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/silicone-bags.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/106384457606",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_597438",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 10381
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|844379051399|0",
+      "title": "Reusable Silicone Food Storage Bags, Leakproof, 6 Pack",
+      "price": {
+       "value": "18.59",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/silicone-bags.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/844379051399",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_309313",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 2019
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "4.99",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|900044012823|0",
+      "title": "Electric Knife Sharpener, 3-Stage, USB Rechargeable",
+      "price": {
+       "value": "15.81",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/knife-sharpener.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/900044012823",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_871077",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 12179
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|755659835415|0",
+      "title": "Electric Knife Sharpener, 3-Stage, USB Rechargeable",
+      "price": {
+       "value": "32.54",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/knife-sharpener.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/755659835415",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_931052",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 2634
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|430103434860|0",
+      "title": "Digital Kitchen Scale, 5kg, Stainless Steel",
+      "price": {
+       "value": "5.51",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/kitchen-scale.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/430103434860",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_554552",
+       "feedbackPercentage": "97.4",
+       "feedbackScore": 9978
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "0.00",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "CN"
+      }
+     },
+     {
+      "itemId": "v1|101561983804|0",
+      "title": "Digital Kitchen Scale, 5kg, Stainless Steel",
+      "price": {
+       "value": "12.08",
+       "currency": "USD"
+      },
+      "image": {
+       "imageUrl": "/sandbox/intel/kitchen-scale.svg"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/101561983804",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_113587",
+       "feedbackPercentage": "99.1",
+       "feedbackScore": 1732
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "4.99",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|571464630833|0",
+      "title": "Cast Iron Skillet Restoration Kit Chainmail Scrubber",
+      "price": {
+       "value": "14.99",
+       "currency": "USD"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/571464630833",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_529363",
+       "feedbackPercentage": "99.2",
+       "feedbackScore": 3200
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "5.49",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     },
+     {
+      "itemId": "v1|395420172584|0",
+      "title": "Kitchen Gadgets Lot 25 Pieces Assorted Used",
+      "price": {
+       "value": "19.99",
+       "currency": "USD"
+      },
+      "itemWebUrl": "https://www.ebay.com/itm/395420172584",
+      "condition": "New",
+      "buyingOptions": [
+       "FIXED_PRICE"
+      ],
+      "seller": {
+       "username": "seller_253535",
+       "feedbackPercentage": "95.0",
+       "feedbackScore": 88
+      },
+      "shippingOptions": [
+       {
+        "shippingCost": {
+         "value": "5.49",
+         "currency": "USD"
+        }
+       }
+      ],
+      "itemLocation": {
+       "country": "US"
+      }
+     }
+    ]
+   },
+   "latencyMs": 520
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "openapi.etsy.com",
+   "path": "/v3/application/listings/active",
+   "query": {
+    "keywords": "kitchen gadgets",
+    "offset": "0"
+   },
+   "status": 200,
+   "body": {
+    "count": 4,
+    "results": [
+     {
+      "listing_id": 1032311945,
+      "title": "Personalized Glass Oil Sprayer Mister for Cooking, Air Fryer and Salad, 200ml",
+      "url": "https://www.etsy.com/listing/1032311945",
+      "price": {
+       "amount": 1931,
+       "divisor": 100,
+       "currency_code": "USD"
+      },
+      "num_favorers": 1141,
+      "quantity": 25,
+      "is_customizable": true,
+      "is_personalizable": true,
+      "who_made": "i_did",
+      "images": [
+       {
+        "url_570xN": "/sandbox/intel/oil-sprayer.svg"
+       }
+      ]
+     },
+     {
+      "listing_id": 2822612586,
+      "title": "Personalized Reusable Silicone Food Storage Bags, Leakproof, 6 Pack",
+      "url": "https://www.etsy.com/listing/2822612586",
+      "price": {
+       "amount": 2599,
+       "divisor": 100,
+       "currency_code": "USD"
+      },
+      "num_favorers": 1459,
+      "quantity": 25,
+      "is_customizable": true,
+      "is_personalizable": true,
+      "who_made": "i_did",
+      "images": [
+       {
+        "url_570xN": "/sandbox/intel/silicone-bags.svg"
+       }
+      ]
+     },
+     {
+      "listing_id": 3774297951,
+      "title": "Personalized Engraved Cutting Board Family Recipe",
+      "url": "https://www.etsy.com/listing/3774297951",
+      "price": {
+       "amount": 4800,
+       "divisor": 100,
+       "currency_code": "USD"
+      },
+      "num_favorers": 5240,
+      "quantity": 12,
+      "is_customizable": true,
+      "is_personalizable": true,
+      "who_made": "i_did",
+      "images": []
+     },
+     {
+      "listing_id": 1264375537,
+      "title": "Handmade Ceramic Olive Oil Cruet",
+      "url": "https://www.etsy.com/listing/1264375537",
+      "price": {
+       "amount": 3600,
+       "divisor": 100,
+       "currency_code": "USD"
+      },
+      "num_favorers": 960,
+      "quantity": 12,
+      "is_customizable": false,
+      "is_personalizable": false,
+      "who_made": "i_did",
+      "images": []
+     }
+    ]
+   },
+   "latencyMs": 610
+  }
+ ]
+}

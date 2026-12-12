@@ -102,6 +102,21 @@ export async function probeConnection(key: ConnectionKey, env: Env, deps: ProbeD
         await new WalmartClient({ clientId: v("WALMART_CLIENT_ID"), clientSecret: v("WALMART_CLIENT_SECRET") }, deps.transport, deps.clock, () => "evolvix-connection-check").token();
         detail = "Walmart emitió un token de acceso (client credentials).";
         break;
+      case "EBAY": {
+        const res = await deps.transport({
+          method: "POST", url: "https://api.ebay.com/identity/v1/oauth2/token",
+          headers: { authorization: `Basic ${Buffer.from(`${v("EBAY_CLIENT_ID")}:${v("EBAY_CLIENT_SECRET")}`).toString("base64")}`, "content-type": "application/x-www-form-urlencoded" },
+          body: "grant_type=client_credentials&scope=https%3A%2F%2Fapi.ebay.com%2Foauth%2Fapi_scope",
+        });
+        if (res.status !== 200 || !/"access_token"/.test(res.body)) throw new Error(`eBay ${res.status}: no emitió el token de aplicación (revisa el keyset de Production).`);
+        detail = "eBay emitió un token de aplicación (Browse API, solo lectura).";
+        break;
+      }
+      case "ETSY": {
+        const ping = await getJson<{ application_id?: number }>(deps.transport, "Etsy", "https://openapi.etsy.com/v3/application/openapi-ping", { "x-api-key": v("ETSY_API_KEY") });
+        detail = `Etsy aceptó la clave (aplicación ${ping.application_id ?? "—"}).`;
+        break;
+      }
       case "TIKTOK": {
         const creds = {
           appKey: v("TIKTOK_SHOP_APP_KEY"), appSecret: v("TIKTOK_SHOP_APP_SECRET"),

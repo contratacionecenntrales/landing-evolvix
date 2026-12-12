@@ -1305,34 +1305,34 @@ model DirectorPlan {
 
 /// Agente de Contacto con Proveedores: one conversation per product × factory (request for quotation, follow-ups, reply).
 model SupplierThread {
-  id          String    @id @default(cuid())
-  productId   String
-  factoryId   String
-  platform    String
-  supplier    String
-  title       String
-  url         String?
-  imageUrl    String?
+  id            String    @id @default(cuid())
+  productId     String
+  factoryId     String
+  platform      String
+  supplier      String
+  title         String
+  url           String?
+  imageUrl      String?
   /// ALIBABA (message centre) or SOURCING_AGENT (1688)
-  channel     String
+  channel       String
   /// READY · SENT · FOLLOWED_UP · REPLIED · QUOTED · CLOSED
-  status      String
-  subject     String
-  body        String
-  unitCostUsd Float
-  moq         Int
-  lotUnits    Int
-  rank        Float
-  followUps   Int       @default(0)
-  lastSentAt  DateTime?
-  repliedAt   DateTime?
+  status        String
+  subject       String
+  body          String
+  unitCostUsd   Float
+  moq           Int
+  lotUnits      Int
+  rank          Float
+  followUps     Int       @default(0)
+  lastSentAt    DateTime?
+  repliedAt     DateTime?
   /// Every message in and out: { at, direction, kind, subject?, body, delivery? }
-  messages    Json      @default("[]")
+  messages      Json      @default("[]")
   /// What `parseSupplierReply` read (figures with their sentence)
-  quote       Json?
+  quote         Json?
   policyVersion String
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@unique([productId, factoryId])
   @@index([status])
@@ -1341,21 +1341,69 @@ model SupplierThread {
 
 /// El Cerebro · one thought per autopilot cycle: key results, the bottleneck, the orders given and what they did (its memory).
 model BrainCycle {
-  id                String   @id @default(cuid())
-  autopilotCycleId  String?
-  mode              String
-  policyVersion     String
+  id               String   @id @default(cuid())
+  autopilotCycleId String?
+  mode             String
+  policyVersion    String
   /// Progress towards the objective, 0-100.
-  progress          Float
-  constraint        String?
+  progress         Float
+  constraint       String?
   /// Key results with their progress (the memory reads `progress` per key).
-  krs               Json
-  orders            Json
+  krs              Json
+  orders           Json
   /// Orders that ran this cycle (their action succeeded): what the next thought measures.
-  executed          Json     @default("[]")
-  learning          Json
-  thoughts          Json
-  createdAt         DateTime @default(now())
+  executed         Json     @default("[]")
+  learning         Json
+  thoughts         Json
+  createdAt        DateTime @default(now())
 
   @@index([createdAt])
+}
+
+/// Catalog scan (escáner de catálogo): a sweep of the marketplaces by keyword and the one-by-one analysis of every product found.
+model CatalogScan {
+  id            String           @id @default(cuid())
+  /// RUNNING · SUCCEEDED · PARTIAL (some marketplace failed or is not configured) · FAILED
+  status        String           @default("RUNNING")
+  mode          String
+  trigger       String
+  keywords      String[]
+  marketplaces  String[]
+  policyVersion String
+  inputHash     String?
+  /// Sweeps done so far / total (the room shows the progress while it runs).
+  done          Int              @default(0)
+  total         Int              @default(0)
+  /// CatalogSweep[]: one per keyword × marketplace, with its status, listings read and error.
+  sweeps        Json             @default("[]")
+  /// CatalogAnalysis without the products (summary and coverage).
+  summary       Json?
+  error         String?
+  createdBy     String?
+  createdAt     DateTime         @default(now())
+  finishedAt    DateTime?
+  products      CatalogProduct[]
+
+  @@index([createdAt])
+}
+
+/// One product of a catalog scan (listings of several marketplaces resolved as the same product), with its full analysis.
+model CatalogProduct {
+  id           String      @id @default(cuid())
+  scanId       String
+  scan         CatalogScan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  key          String
+  title        String
+  /// CANDIDATO · VIGILAR · DESCARTAR
+  verdict      String
+  score        Float
+  margin       Float?
+  marketplaces String[]
+  imageUrl     String?
+  /// CatalogProduct of @evolvix/intelligence (presence, listings, economics, components, flags, reasons, next step).
+  data         Json
+  rank         Int
+
+  @@unique([scanId, key])
+  @@index([scanId, rank])
 }
