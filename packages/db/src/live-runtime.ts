@@ -58,7 +58,7 @@ export function createLiveRuntime(opts: { db?: PrismaClient; env?: Env; clock?: 
       ...feedEvents.map((e) => {
         const d = (e.data ?? {}) as { message?: string; error?: string; headline?: string };
         const who = e.agentKey ? nameOf(e.agentKey) : "Enjambre";
-        const text = e.type === "task.failed" ? `${who}: falló · ${one(d.error ?? "")}` : e.type === "mission.completed" ? "Misión del enjambre terminada" : `${who}: ${one(d.message ?? d.headline ?? e.type)}`;
+        const text = e.type === "task.failed" ? `${who}: falló · ${one(d.error ?? "")}` : e.type === "mission.completed" ? "Misión del enjambre terminada" : `${who}: ${one(d.message ?? d.headline ?? ({ "jarvis.proposal": "propuesta registrada para el CEO", "brief.ready": "Executive Brief listo", "task.completed": "tarea completada" } as Record<string, string>)[e.type] ?? e.type)}`;
         return { at: e.at.toISOString(), kind: "ENJAMBRE" as FeedKind, text, href: `/sala-de-juntas?mission=${e.missionId}` };
       }),
       ...feedRuns.map((r) => ({ at: r.finishedAt!.toISOString(), kind: "AGENTE" as FeedKind, text: `${nameOf(r.agent)} ${r.status === "SUCCEEDED" ? "entregó su informe" : r.status === "FAILED" ? "falló" : r.status.toLowerCase()} · ${one(r.task, 90)}`, href: `/agentes/${r.id}` })),

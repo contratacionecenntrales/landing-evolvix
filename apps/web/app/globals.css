@@ -25,6 +25,41 @@
   --critical: #ef4444;
   --accent: #2ee6d6;
   --glow: rgba(46, 230, 214, 0.35);
+  --sidebar: rgba(10, 22, 36, 0.9);
+  --topbar: rgba(7, 17, 29, 0.8);
+  --panel-from: rgba(28, 50, 73, 0.92);
+  --panel-to: rgba(15, 29, 46, 0.96);
+  --bg-glow-1: rgba(46, 230, 214, 0.08);
+  --bg-glow-2: rgba(139, 124, 246, 0.06);
+}
+/* Light theme (selected steps, not a flip): validated on #ffffff — teal #0f8f84, amber #c26a00, violet #6d5ae6. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page: #f3f6f9;
+  --surface: #ffffff;
+  --surface-2: #f1f5f8;
+  --surface-3: #e6edf2;
+  --text: #0f1d2b;
+  --text-2: #5a6b7b;
+  --border: rgba(15, 40, 60, 0.1);
+  --grid: #e3e9ee;
+  --axis: #b9c5cf;
+  --series-1: #0f8f84;
+  --series-1-track: #cdeeea;
+  --series-2: #c26a00;
+  --series-3: #6d5ae6;
+  --good: #16a34a;
+  --good-text: #15803d;
+  --warning: #d97706;
+  --critical: #dc2626;
+  --accent: #0d9488;
+  --glow: rgba(13, 148, 136, 0.25);
+  --sidebar: rgba(255, 255, 255, 0.92);
+  --topbar: rgba(243, 246, 249, 0.85);
+  --panel-from: #ffffff;
+  --panel-to: #fbfcfd;
+  --bg-glow-1: rgba(13, 148, 136, 0.07);
+  --bg-glow-2: rgba(109, 90, 230, 0.05);
 }
 
 @theme inline {
@@ -50,8 +85,8 @@
 
 body {
   background:
-    radial-gradient(1200px 600px at 85% -10%, rgba(46, 230, 214, 0.08), transparent 60%),
-    radial-gradient(900px 500px at 10% 110%, rgba(139, 124, 246, 0.06), transparent 60%),
+    radial-gradient(1200px 600px at 85% -10%, var(--bg-glow-1), transparent 60%),
+    radial-gradient(900px 500px at 10% 110%, var(--bg-glow-2), transparent 60%),
     var(--page);
   background-attachment: fixed;
   color: var(--text);
@@ -61,9 +96,9 @@ body {
 
 /* Glass panel: gradient surface, hairline border, soft depth. */
 .panel {
-  background: linear-gradient(160deg, rgba(28, 50, 73, 0.92), rgba(15, 29, 46, 0.96));
+  background: linear-gradient(160deg, var(--panel-from), var(--panel-to));
   border: 1px solid var(--border);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.45);
 }
 .panel-glow { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 0 0 1px rgba(46, 230, 214, 0.18), 0 18px 40px -20px var(--glow); }
 

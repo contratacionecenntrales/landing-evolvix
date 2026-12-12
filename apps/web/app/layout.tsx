@@ -60,7 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="es">
       <body className="min-h-screen">
         <div className="flex min-h-screen">
-          <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-[#0a1624]/90 p-4 backdrop-blur md:flex">
+          <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col overflow-y-auto border-r border-line bg-[var(--sidebar)] p-4 backdrop-blur md:flex">
             <div className="mb-6 flex items-center gap-3 px-1">
               <div aria-hidden className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#2ee6d6] to-[#12b0a4] text-lg font-black text-[#04201e] shadow-[0_0_24px_-4px_var(--glow)]">E</div>
               <div>
@@ -130,7 +130,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             </div>
           </aside>
           <div className="min-w-0 flex-1">
-            <div data-testid="topbar" className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b border-line bg-[#07111d]/80 px-6 text-xs backdrop-blur md:px-8">
+            <div data-testid="topbar" className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b border-line bg-[var(--topbar)] px-6 text-xs backdrop-blur md:px-8">
               <span className="flex items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1 font-semibold text-accent"><span className="live-dot" aria-hidden />Operativo · {mode}</span>
               <LiveClock />
               <span className="ml-auto hidden text-ink-2 sm:inline">Europe/Madrid</span>

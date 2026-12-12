@@ -115,11 +115,11 @@ function Radar({ running }: { running: Board["running"] }) {
 }
 
 const KIND_STYLE: Record<string, string> = {
-  ENJAMBRE: "bg-[#12b0a4]/15 text-[#5eead4] border-[#12b0a4]/40",
-  AGENTE: "bg-[#8b7cf6]/15 text-[#c4b5fd] border-[#8b7cf6]/40",
-  ALERTA: "bg-[#ef4444]/15 text-[#fca5a5] border-[#ef4444]/40",
-  PILOTO: "bg-[#d9840a]/15 text-[#fcd34d] border-[#d9840a]/40",
-  DECISION: "bg-[#22c55e]/15 text-[#86efac] border-[#22c55e]/40",
+  ENJAMBRE: "bg-[#12b0a4]/15 text-ink border-[#12b0a4]/40",
+  AGENTE: "bg-[#8b7cf6]/15 text-ink border-[#8b7cf6]/40",
+  ALERTA: "bg-[#ef4444]/15 text-ink border-[#ef4444]/40",
+  PILOTO: "bg-[#d9840a]/15 text-ink border-[#d9840a]/40",
+  DECISION: "bg-[#22c55e]/15 text-ink border-[#22c55e]/40",
   SISTEMA: "bg-surface-3 text-ink-2 border-line",
 };
 
@@ -173,7 +173,7 @@ export function LiveBoard({ initial }: { initial: Board }) {
         </Kpi>
         <Kpi testId="live-kpi-alerts" label="Alertas abiertas" value={int(k.alertsOpen)} hint={k.alertsCritical ? `${int(k.alertsCritical)} críticas · revisar` : "ninguna crítica"}>
           <div className="flex items-center gap-2 text-xs">
-            <span className={`rounded-full border px-2 py-0.5 font-semibold ${k.alertsCritical ? "border-critical/50 bg-critical/15 text-[#fca5a5]" : "border-good/40 bg-good/10 text-good-text"}`}>{k.alertsCritical ? "▲ Crítico" : "✓ Bajo control"}</span>
+            <span className={`rounded-full border px-2 py-0.5 font-semibold ${k.alertsCritical ? "border-critical/50 bg-critical/15 text-ink" : "border-good/40 bg-good/10 text-good-text"}`}>{k.alertsCritical ? "▲ Crítico" : "✓ Bajo control"}</span>
             <Link href="/alertas" className="text-ink-2 underline-offset-2 hover:text-ink hover:underline">Ver alertas</Link>
           </div>
           <div className="mt-3 text-[11px] text-ink-2">{int(k.events2h)} eventos del enjambre en las últimas 2 h · {int(k.org)} puestos en el organigrama</div>
