@@ -1,6 +1,6 @@
 import {
   Bell, Bot, Brain, Cable, Compass, Factory, FileText, FlaskConical, FolderSearch, GraduationCap, Layers, LayoutDashboard, Network, Package,
-  Palette, Radar, RefreshCw, Rocket, ScanSearch, ScrollText, Send, Settings2, Sparkles, Store, Trophy, UserSearch, Users, Workflow,
+  Megaphone, Palette, Radar, RefreshCw, Rocket, ScanSearch, ScrollText, Send, Settings2, Sparkles, Store, Trophy, UserSearch, Users, Workflow,
 } from "lucide-react";
 
 export type NavIcon = typeof Bell;
@@ -36,6 +36,7 @@ export const NAV: NavGroup[] = [
           { href: "/director/tienda", label: "Tienda y sub-nichos", hint: "Reparto del stock por sub-nicho", Icon: Store },
           { href: "/director/informe", label: "Informe del nicho", hint: "Por qué este nicho, con fotos", Icon: FileText },
           { href: "/director/estudio", label: "Estudio creativo", hint: "Marketing y diseño del lanzamiento", Icon: Palette },
+          { href: "/director/anuncios", label: "Cerebro de anuncios", hint: "50 ganchos × 3 cuerpos × 3 llamadas", Icon: Megaphone },
         ],
       },
       { href: "/ganadores", label: "Top 5 y marcas", hint: "Lo que supera todos los filtros hoy", Icon: Trophy },

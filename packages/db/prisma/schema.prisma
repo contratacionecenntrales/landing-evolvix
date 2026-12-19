@@ -1422,3 +1422,29 @@ model SellerIntelReport {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 }
+
+/// Cerebro de anuncios: one round of the hooks × bodies × calls-to-action test for a product (round 1 = 50 × 3 × 3 = 450 ads).
+model AdBrainRound {
+  id            String   @id @default(cuid())
+  productId     String
+  productName   String
+  round         Int
+  policyVersion String
+  /// PLANNED (ads to record and publish) → ANALYZED (results read, winners and control chosen).
+  status        String
+  mode          String
+  /// The whole `AdRoundPlan`: hooks, bodies, calls, ads, control, production and reference budget.
+  plan          Json
+  /// The results read from the ad platform's export (by ad code), with the per-row errors.
+  results       Json?
+  analysis      Json?
+  controlAdId   String?
+  /// DEMO when the results are the SANDBOX demonstration, else the uploaded file name.
+  resultsSource String?
+  createdBy     String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([productId, round])
+  @@index([createdAt])
+}

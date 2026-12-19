@@ -62,6 +62,10 @@ catálogo entero: se barre lo que devuelven sus búsquedas, y el margen es una e
 de Meta y las tiendas de TikTok: quién vende, quién es **nuevo**, en qué invierte (PPC, Meta, creadores, precio, reseñas; «sin dato» nunca es «no
 invierte»), si **le funciona** (ingresos, puesto, cuota, valoración) o no, qué rasgos separan a los que ganan de los que pierden (correlación, no causa),
 cómo entran los nuevos, la **competencia de cada nicho** (7 componentes) y qué productos están más disputados (`/vendedores`).
+**Cerebro de anuncios** (2026-12-19): para el producto del Director escribe 50 ganchos (8 ángulos) × 3 cuerpos (enseñar, romper una creencia,
+demostrar) × 3 llamadas = 450 anuncios con solo 56 clips; lee el export de Meta o TikTok por el código de cada anuncio, encuentra los 5 mejores
+ganchos, el mejor cuerpo y la mejor llamada, fija el control y prepara la ronda siguiente (ganadores con otro fondo + ganchos nuevos de los ángulos
+que ganan) que intenta batirlo (`/director/anuncios`). Graba, monta y publica una persona.
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -125,11 +129,13 @@ caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planif
 | Control de riesgo e informe del nicho (2026-12-11 ✅) | `@evolvix/ops` `rigorReview` + `stressCandidate` + `dataQuality` (puros, política `evolvix-rigor-2026.12`: tornado de 7 imprevistos sobre el plan completo, caso pésimo, rejilla 2^7 = 128, calidad del dato MEDIDO/DECLARADO/REFERENCIA/FALTA, ACOS al CPC de mercado; bloquea o avisa) dentro de `directorPlan` (`evolvix-director-2026.12.3`, `ProjectPlan.rigor`, un bloqueo veta) · `nicheDossier` (puro, `evolvix-dossier-2026.12`: por qué este nicho con las 12 métricas, mercado y competencia del Xray, hueco de las reseñas, números y riesgo, marcas y sub-nichos, por qué no los otros) · `@evolvix/marketplaces` `gateway.catalogImages` (fotos de la competencia, solo catálogo) · `createDirectorRuntime().dossier()` · tarjeta «Control de riesgo» en `/director` y sala `/director/informe` (imprimible) |
 | Estudio y mando en vivo (2026-12-12 ✅) | `@evolvix/ops` `creativeStudio` (puro, `evolvix-studio-2026.12`: promesas de los defectos corregibles, listing en inglés con keywords por volumen y límites de Amazon, claims solo con certificado OBTAINED, canales y KPI del plan, paleta por sector, 7 imágenes con medidas reales, A+, packaging, vídeo, calendario con fechas) + `liveBoard`/`binCounts` (puros, `evolvix-live-2026.12`) · `@evolvix/db` `createDirectorRuntime().studio()` + `createLiveRuntime().snapshot()` · nodos `HEAD_MARKETING`/`HEAD_DESIGN` + 6 agentes (41 en el organigrama) · SSE `GET /api/live` · tema claro por defecto y oscuro opcional (`globals.css`, `.panel`, `LiveClock`, `LiveBoard`; la navegación pasó al armazón v3) · salas `/` y `/director/estudio` |
 | Contacto con proveedores (2026-12-12 ✅) | `@evolvix/ops` `planOutreach` + `parseSupplierReply` + `matchShare` (puros, `evolvix-outreach-2026.12`: coincidencia por términos del nombre y de las keywords del nicho, filtros de confianza/años/MOQ/coste, ranking, RFQ en inglés, recordatorios a 3 días ×2, cierre, 10 envíos al día, muestras de AliExpress) · `@evolvix/db` `createOutreachRuntime` (run, recordReply, overview; la respuesta con precio pasa a `SUPPLIER_QUOTES`) · `SupplierThread` (migración `supplier_outreach`) · acción `OUTREACH` en cada ciclo del piloto · webhook de salida `EVOLVIX_OUTREACH_WEBHOOK_URL` (LIVE) y de entrada `POST /api/proveedores/respuesta` (`EVOLVIX_OUTREACH_INBOUND_TOKEN`) · nodo `SUPPLIER_OUTREACH` (42) · sala `/proveedores` · centro de mando con `SwarmNetwork`, `CountUp`, `Ticker` y `LiveBoard.autonomy` · sistema de movimiento en `globals.css` (respeta `prefers-reduced-motion`) |
-| El Cerebro (2026-12-12 ✅) | `@evolvix/ops` `brainThink` + `keyResults` + `learnSkills` + `commandPlan` (puros, `evolvix-brain-2026.12`: 8 resultados clave ponderados, cuello de botella = máx. peso × hueco, órdenes por regla con prioridad × tasa aprendida (contracción a 0,5 con peso 3), puertas de 6 h, 4 órdenes por ciclo, órdenes PERSONA) · `@evolvix/db` `createBrainRuntime` (facts, think, record, overview) · `BrainCycle` (migración `brain`) · el ciclo del piloto lo ejecuta el cerebro (`AutopilotAction.brain`) · sala `/cerebro` (`BrainViz`) · `pnpm ops:brain [--json]` |
+| El Cerebro (2026-12-12 ✅) | `@evolvix/ops` `brainThink` + `keyResults` + `learnSkills` + `commandPlan` (puros, `evolvix-brain-2026.12`: 8 resultados clave ponderados, cuello de botella = máx. peso × hueco, órdenes por regla con prioridad × tasa aprendida (contracción a 0,5 con peso 3), puertas de 6 h, 4 órdenes por ciclo, órdenes PERSONA) · `@evolvix/db` `createBrainRuntime` (facts, think, record, overview) · `BrainCycle` (migración `brain`) · el ciclo del piloto lo ejecuta el cerebro (`AutopilotAction.brain`) · sala `/cerebro` (`BrainViz`) · `pnpm ops:ads [export.csv] [--demo] [--next] [--json]   # Cerebro de anuncios: ronda del producto del Director; con el export de Meta/TikTok lee resultados, ganadores y control
+pnpm ops:brain [--json]` |
 | Tienda multi-sub-nicho (2026-12-12 ✅) | `@evolvix/ops` `storePlan` + `subNicheOf` + `storeLines` + `budgetForUnits` (puros, `evolvix-store-2026.12`: un líder por sector × sub-nicho, envío consolidado (fijos ÷ k), MOQ y tope de cobertura de 150 días, k máximo con todos los sub-nichos sin pérdida en el conservador, comparación 1…k, una marca para todos, comprobación de otros marketplaces (mismo stock si es la misma aduana), pendientes PRODUCTO/SIN_DINERO/IDEA, misiones) · `DirectorPlan.plan.store` (sin migración) · `currentBudget` con marketplaces y nicho · temas del piloto en LIVE · sala `/director/tienda` |
 | Diseño v3 «Precision» (2026-12-12 ✅) | tipografía Geist (paquete `geist`, local, sin red) · tokens claros y grafito oscuro en `globals.css` (primario tinta, acento turquesa solo como señal, series validadas en los dos temas) · armazón `components/shell/` (`Sidebar` por áreas con sub-salas del Director, `Topbar` con migas de pan, estado, reloj y tema, `CommandPalette` ⌘K / «/») · navegación única en `lib/nav.ts` (`NAV`, `isActive`, `trail`) · tema en la cookie `evx-theme` (servidor, sin parpadeo) · `components/page-header.tsx` (título, una línea, acciones y «Cómo funciona» plegado; `linkButton`) · primitivas `ui/` y `StatTile` reajustadas · degradados, auroras y texto brillante retirados |
 | Escáner de catálogo (2026-12-12 ✅) | `@evolvix/intelligence` `scanMarketplaces` (borde de E/S) + `analyzeCatalog` (puro, `evolvix-catalog-2026.12`: une fichas por ASIN y por similitud IDF con el título ancla, sin encadenar; demanda (BSR, ventas TikTok, reseñas Walmart, favoritos Etsy, ventas en China), techo de precio en EE. UU., suelo de origen (Temu, AliExpress, eBay desde CN), margen de cribado con tarifas SP-API o comisión por defecto (sin envío → tope), competencia, arbitraje, amplitud, huecos en Amazon UE, personalización de Etsy, 8 avisos, puntuación 30/25/20/15/10, veredicto CANDIDATO/VIGILAR/DESCARTAR, hash) · proveedores oficiales `EbayBrowseClient` (token de aplicación + `item_summary/search`) y `EtsyClient` (Open API v3 `listings/active`) · `fixtures/catalog.json` (`scripts/build-catalog-fixtures.py`) · `@evolvix/db` `createCatalogRuntime` + `CatalogScan`/`CatalogProduct` (migración `catalog_scan`) · conexiones `EBAY` y `ETSY` (15) · salas `/escaner` y `/escaner/[id]` · `pnpm ops:catalog` |
 | Analista de vendedores (2026-12-12 ✅) | `@evolvix/ops` `sellerIntel` + `mergeSameNiches` + `sellerLines` (puros, `evolvix-sellers-2026.12`: vendedor por marca normalizada, nuevos < 12 meses o recién llegados al top 10, inversión por canal con nivel 0-3 o sin dato, FUNCIONA/NO_FUNCIONA/ESTABLE/SIN_SEÑAL por señales entre exports, 11 rasgos con efecto y confianza por el grupo menor, playbook de los nuevos, competencia del nicho (concentración, foso de reseñas, Amazon, anuncios, secuestro, guerra de precios, puerta cerrada; ALTA ≥ 60), productos disputados del pipeline y del escáner, anunciantes de fuera del top, notas de datos) · nichos con la misma primera página fusionados (solapamiento ≥ 0,6) · Xray con `createdAt`/`sellerAgeMonths`/`reviewVelocity` opcionales · `@evolvix/db` `createSellerIntelRuntime` + `SellerIntelReport` (uno por día local; migración `seller_intel`) · acción `WINNERS` del piloto y subida de Xray · nodo `SELLER_ANALYST` (43) · salas `/vendedores` y `/vendedores/[key]` · `pnpm ops:sellers [--json]` |
+| Cerebro de anuncios (2026-12-19 ✅) | `@evolvix/ops` `planAdRound` + `analyzeAdRound` + `nextAdRound` + `adResultsFromRows` + `sandboxAdResults` (puros, `evolvix-adbrain-2026.12`: ganchos por plantilla sobre datos medidos (keywords con volumen, defectos corregibles, medidas, precio, cupón), 3 cuerpos, 3 llamadas, ids `H07-M2-C1`, tasas con contracción a la media, intervalo de Wilson, control y retadores con z ≥ 1,96 en compras por impresión, CPA frente al beneficio por unidad) · `@evolvix/db` `createAdBrainRuntime` + `AdBrainRound` (migración `ad_brain`) · sala `/director/anuncios` (hoja CSV para el editor, subida del export, demostración SANDBOX, siguiente ronda) · `pnpm ops:ads` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -159,6 +165,7 @@ evolvix/
 │       │   │                     #   F17: /ganadores (Top 5 del día con evidencia y riesgos, marcas por sector, 7 días)
 │       │   │                     #   Director: /director (plan de la primera inversión: lote, PPC, caja por escenario, calendario, plan de acción, control de riesgo)
 │       │   │                     #   · /director/informe (informe del nicho con fotos, imprimible)
+│       │   │                     #   · /director/anuncios (cerebro de anuncios: ganchos × cuerpos × llamadas, resultados, control y siguiente ronda)
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   Mejora 10: /usuarios · /auditoria (solo propietario) · /salir (POST, cierra la sesión)
 │       │   │                     #   Escáner: /escaner (barrido, cobertura, productos uno a uno) · /escaner/[id] (análisis de un producto)
@@ -236,6 +243,7 @@ evolvix/
 │   │   ├── src/rigor.ts          #   control de riesgo del Director: rigorReview (tornado, caso pésimo, 128 combinaciones, calidad del dato), puro
 │   │   ├── src/shop.ts           #   tienda multi-sub-nicho: storePlan (reparto del stock entre sub-nichos de un nicho, una marca, marketplaces elegidos), puro
 │   │   ├── src/dossier.ts        #   informe del nicho: nicheDossier (por qué este nicho, mercado, competencia con fotos, marcas y sub-nichos), puro
+│   │   ├── src/ad-brain.ts       #   cerebro de anuncios: planAdRound, analyzeAdRound, nextAdRound (ganchos × cuerpos × llamadas), puros
 │   │   ├── src/studio.ts         #   estudio creativo: creativeStudio (Director de Marketing + Director de Diseño), puro
 │   │   ├── src/live.ts           #   centro de mando en vivo: liveBoard + binCounts (recuentos exactos por ventanas fijas), puros
 │   │   ├── src/sellers.ts        #   Analista de vendedores: sellerIntel (nuevos, inversión, qué funciona, competencia por nicho), puro
@@ -311,7 +319,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel · ad_brain
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -445,6 +453,7 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - **Escáner** `CatalogScan` (barrido: palabras clave, marketplaces, estado, progreso, barridos por palabra × marketplace, resumen y cobertura, hash) ·
   `CatalogProduct` (cada producto con su análisis completo, puesto, veredicto, puntuación y margen; único por barrido × clave; migración `catalog_scan`)
 - **Vendedores** `SellerIntelReport` (uno por fecha local: informe completo de `sellerIntel`, resumen, hash del input, versión de política; migración `seller_intel`)
+- **Anuncios** `AdBrainRound` (producto × ronda: plan completo, resultados leídos con sus errores por fila, análisis, control, fuente DEMO o archivo; migración `ad_brain`)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
 ## 8. Comandos
@@ -1313,6 +1322,23 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   `deploy/hostalia/db.sh` (funciones compartidas) y `copia.sh` copia también una base de datos externa. Probado contra un Postgres con TLS y una
   contraseña con `#@/ñ`: camino bueno (mismas filas, preflight listo) y camino de fallo (vuelve a Docker con la web arriba).
 
+- **Cerebro de anuncios** (2026-12-19; el CEO, con un vídeo sobre cómo hacer 450 anuncios: «Añade un cerebro así»):
+  - **Método** (genérico, sin nombres ni marcas del vídeo): 50 ganchos de ≤ 5 s con ángulos distintos × 3 cuerpos «con chicha» (enseñar, romper una
+    creencia, demostrar) × 3 llamadas a la acción = 450 anuncios; se publican, se buscan los 5 mejores ganchos, el mejor cuerpo y la mejor llamada; los
+    ganchos ganadores vuelven con otro fondo y se escriben ganchos nuevos para batir al control.
+  - **Motor puro** (`evolvix-adbrain-2026.12`): los textos (inglés, EE. UU.) salen solo de datos medidos: keywords con su volumen, defectos de la
+    competencia **con arreglo** (sin arreglo no se promete), medidas reales, precio del plan y cupón del estudio; sin defectos, cuerpos con medidas y
+    precio. Gancho = vistas de 3 s / impresiones, cuerpo = retención / vistas de 3 s, llamada = clics (y compras cuando las hay); cada tasa se contrae
+    hacia la media (no gana un gancho por suerte) y solo se juzga con muestra mínima. Control = el de la ronda anterior, si no el anuncio con más compras
+    por impresión (≥ 3), si no mejor gancho × cuerpo × llamada; un retador solo lo sustituye con z ≥ 1,96 en compras. CPA frente al beneficio por unidad
+    antes de publicidad (lo que escala). Ronda siguiente: control + top 5 con 2 fondos nuevos + 20 ganchos nuevos (primero de los 2 mejores ángulos), todos
+    con el mejor cuerpo y la mejor llamada.
+  - Lee el export de Meta Ads Manager o TikTok Ads Manager (alias de columnas ES/EN, filas repetidas por día se suman); una fila sin código en el nombre
+    se informa, nunca se adivina. Hoja CSV para el editor con cada anuncio y sus tres piezas.
+  - Datos de demostración: «Contenedores», 450 anuncios con 56 clips, coste máximo por compra 9,14 $; con los resultados de demostración (aritmética
+    fija, solo SANDBOX) gana el ángulo Problema, cuerpo Demostración, llamada Oferta; la ronda 2 tiene 18 ganchos (control + 10 con otro fondo + 7 nuevos).
+  - 647 tests (… · 196 ops · 39 integración · …) y la sala probada en el navegador.
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
@@ -1706,6 +1732,9 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **Diseño v3**: el turquesa es señal (estado, foco, sala activa), nunca relleno de botones; el texto nunca usa colores de serie. Una sala nueva
   se añade en `lib/nav.ts` (menú, migas y ⌘K a la vez) y usa `PageHeader`. Los efectos antiguos (`.aurora`, `.shimmer-text`, `.glow-ring`) quedan
   como clases neutras para no romper salas antiguas; no usarlas en salas nuevas.
+- **Cerebro de anuncios**: prepara, lee y decide qué probar; nunca graba, publica ni paga anuncios. Los ganchos son plantillas deterministas sobre datos
+  medidos (un redactor puede escribir más de los ángulos ganadores); el CPM de 10 $ es una referencia, no un precio medido. Las ganancias de una ronda son
+  correlación medida, no ley: por eso cada ronda se prueba contra el control. Los resultados de demostración existen solo en SANDBOX.
 - **Tienda multi-sub-nicho**: planifica, nunca compra. Diversificar en lotes pequeños suele **bajar** el beneficio (cada lote paga MOQ y
   fijos): por eso el envío consolidado, la regla de supervivencia en el caso malo y la comparación por k. El stock se importa para el
   marketplace principal; otro marketplace de la misma aduana vende del mismo stock y el de otra aduana necesita su propio lote. Las ideas de

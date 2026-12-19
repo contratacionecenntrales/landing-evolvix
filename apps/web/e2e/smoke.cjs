@@ -490,6 +490,17 @@ const OUT = process.env.E2E_OUT ?? require("node:os").tmpdir() + "/";
     if (listingTitle.length > 200) throw new Error(`estudio creativo: título de ${listingTitle.length} caracteres`);
     await page.screenshot({ path: OUT + "36-estudio.png", fullPage: true });
     console.log("estudio creativo:", studioAgents, "agentes ·", shots, "imágenes ·", listingTitle.slice(0, 80));
+    // the ad brain: round of hooks × bodies × calls for the Director's product, demo results, winners and the next round
+    await page.goto(BASE + "/director/anuncios");
+    if (await page.locator('[data-testid="ads-start"]').count()) await page.click('[data-testid="ads-start"]');
+    await page.locator('[data-testid="ads-hooks"]').waitFor({ timeout: 60000 });
+    if (!(await page.locator('[data-testid="ads-analysis"]').count()) && (await page.locator('[data-testid="ads-demo"]').count())) await page.click('[data-testid="ads-demo"]');
+    await page.locator('[data-testid="ads-top-hooks"] li').first().waitFor({ timeout: 60000 });
+    const adHooks = await page.locator('[data-testid="ads-hooks"] tbody tr').count();
+    const verdict = await page.getByTestId("ads-verdict").innerText();
+    await page.screenshot({ path: OUT + "36b-cerebro-anuncios.png", fullPage: true });
+    if (adHooks < 10) throw new Error(`cerebro de anuncios: ${adHooks} ganchos`);
+    console.log("cerebro de anuncios:", adHooks, "ganchos ·", verdict.slice(0, 90));
     // the store: one niche, several sub-niches, one brand; the CEO picks the marketplaces (Walmart US shares the US import)
     await page.goto(BASE + "/director");
     await page.click('[data-testid="director-store-link"]');

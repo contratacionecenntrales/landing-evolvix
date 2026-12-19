@@ -49,6 +49,18 @@ más disputados. `/vendedores/<clave>` abre un vendedor con su evidencia y sus f
 - Las lecciones son correlación, no causa; «sin dato» no significa «no invierte».
 - Terminal: `pnpm ops:sellers [--json]`.
 
+## Cerebro de anuncios
+
+Sala **Director → Cerebro de anuncios** (`/director/anuncios`), para el producto de la primera inversión:
+
+1. «Preparar la ronda 1»: 50 ganchos (8 ángulos) × 3 cuerpos × 3 llamadas = **450 anuncios con 56 clips**. Los textos salen de datos medidos: keywords, defectos de la competencia que la fábrica corrige, medidas y precio.
+2. «Hoja para el editor»: CSV con cada anuncio y su código (`H07-M2-C1`). **El nombre del anuncio en Meta o TikTok debe llevar ese código.**
+3. Se publican con el mismo presupuesto por anuncio (referencia: 1.000 impresiones cada uno) y se sube el export de Meta Ads Manager o TikTok Ads Manager (CSV, nivel de anuncio).
+4. El sistema da los 5 mejores ganchos, el mejor cuerpo, la mejor llamada, los ángulos que ganan, el coste por compra frente al beneficio por unidad y el **control**.
+5. «Preparar la ronda 2»: el control frente a los ganchos ganadores con otro fondo y ganchos nuevos de los ángulos ganadores. Un retador solo sustituye al control si lo supera con significación.
+
+Terminal: `pnpm ops:ads [export.csv] [--demo] [--next]`. Grabar, montar y publicar lo hace una persona.
+
 ## Subir exportaciones de Helium 10 (manual)
 
 1. **Nichos e importaciones → Nuevo nicho** (nombre, marketplace, marcas establecidas).

@@ -17,6 +17,7 @@
  * pnpm ops:catalog ["kw1, kw2"] [--mp=AMAZON_US,EBAY_US,…] [--json] — escáner de catálogo: barre los marketplaces y analiza cada producto uno a uno.
  * pnpm ops:brain [--json] — El Cerebro: avance hacia el objetivo, cuello de botella, órdenes y lo aprendido (sin ejecutar: lo ejecuta cada ciclo).
  * pnpm ops:director [--budget=6000] [--ppc=1500|--ppc=none] [--sin-extras] [--json] — Director de Proyecto: plan de la primera inversión.
+ * pnpm ops:ads [archivo.csv] [--demo] [--next] [--json] — Cerebro de anuncios: ronda de ganchos × cuerpos × llamadas del producto del Director; con un CSV de Meta/TikTok, lee los resultados.
  * pnpm ops:sellers [--json]           — Analista de vendedores: quién vende, quién es nuevo, en qué invierte, qué le funciona y la competencia por nicho.
  * pnpm ops:winners [--json]           — F17: the day's Top 5 (at most 5 products that pass every gate) and the brand plans by sector.
  * pnpm ops:autopilot [--plan|--pause|--resume|--delegate|--no-delegate] — F15: run one autopilot cycle now (missions, re-evaluations, Jarvis reviews and, F16, the delegated CEO's decisions), only show the plan, or flip the switches.
@@ -25,7 +26,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, parseKeywords, type ReadinessRunOptions } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, parseKeywords, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
@@ -254,6 +255,26 @@ try {
     const sp = await createSpendRuntime({ db: rt.db }).today();
     console.log(`Gasto de hoy · ${sp.date} · ${sp.mode} · ${sp.policyVersion}`);
     console.log(sp.lines.map((l) => `  ${l}`).join("\n"));
+  } else if (cmd === "ads") {
+    const ab = createAdBrainRuntime({ db: rt.db });
+    let round = (await ab.overview()).selected ?? await ab.start("cli");
+    const file = rest.find((a) => !a.startsWith("--"));
+    if (file) round = await ab.upload(round.id, readFileSync(resolve(file), "utf8"), basename(file));
+    else if (rest.includes("--demo")) round = await ab.loadDemo(round.id);
+    if (rest.includes("--next")) round = await ab.next(round.id, "cli");
+    if (rest.includes("--json")) console.log(JSON.stringify(round, null, 2));
+    else {
+      const p = round.plan;
+      console.log(`Cerebro de anuncios · «${round.productName}» · ronda ${round.round} · ${round.status} · ${p.policyVersion}`);
+      console.log(`  ${p.formula}`);
+      console.log(`  ${p.production.clips} clips → ${p.ads.length} anuncios · coste máximo por compra ${p.maxCpa ?? "—"} ${p.currency}`);
+      const a = round.analysis;
+      if (a) {
+        console.log(`  ${a.verdict}`);
+        for (const h of a.topHooks) console.log(`  ★ ${h.id} ${(100 * (h.rate ?? 0)).toFixed(1)} % · ${h.label}`);
+        for (const l of a.lessons) console.log(`  · ${l}`);
+      } else for (const h of p.hooks.slice(0, 10)) console.log(`  ${h.id} [${h.angle}] ${h.text}`);
+    }
   } else if (cmd === "sellers") {
     const r = await createSellerIntelRuntime({ db: rt.db }).run("cli");
     if (rest.includes("--json")) console.log(JSON.stringify(r.report, null, 2));
@@ -366,7 +387,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|sellers|winners|director|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|sellers|ads|winners|director|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {
