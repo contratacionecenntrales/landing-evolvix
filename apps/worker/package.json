@@ -29,7 +29,8 @@
     "demand": "tsx src/cli.ts demand",
     "autopilot": "tsx src/cli.ts autopilot",
     "sellers": "tsx src/cli.ts sellers",
-    "ads": "tsx src/cli.ts ads"
+    "ads": "tsx src/cli.ts ads",
+    "capacity": "tsx src/cli.ts capacity"
   },
   "dependencies": {
     "@evolvix/connectors": "workspace:*",

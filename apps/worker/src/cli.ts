@@ -17,6 +17,7 @@
  * pnpm ops:catalog ["kw1, kw2"] [--mp=AMAZON_US,EBAY_US,…] [--json] — escáner de catálogo: barre los marketplaces y analiza cada producto uno a uno.
  * pnpm ops:brain [--json] — El Cerebro: avance hacia el objetivo, cuello de botella, órdenes y lo aprendido (sin ejecutar: lo ejecuta cada ciclo).
  * pnpm ops:director [--budget=6000] [--ppc=1500|--ppc=none] [--sin-extras] [--json] — Director de Proyecto: plan de la primera inversión.
+ * pnpm ops:capacity [--cpus=N --mem=MB] [--managed-db] [--env] — plan de capacidad del servidor (copias de la web, concurrencia, Postgres, Redis).
  * pnpm ops:ads [archivo.csv] [--demo] [--next] [--json] — Cerebro de anuncios: ronda de ganchos × cuerpos × llamadas del producto del Director; con un CSV de Meta/TikTok, lee los resultados.
  * pnpm ops:sellers [--json]           — Analista de vendedores: quién vende, quién es nuevo, en qué invierte, qué le funciona y la competencia por nicho.
  * pnpm ops:winners [--json]           — F17: the day's Top 5 (at most 5 products that pass every gate) and the brand plans by sector.
@@ -28,7 +29,7 @@ import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
 import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, parseKeywords, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
-import { improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
+import { capacityLines, capacityPlan, improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const useQueue = rest.includes("--queue");
@@ -255,6 +256,15 @@ try {
     const sp = await createSpendRuntime({ db: rt.db }).today();
     console.log(`Gasto de hoy · ${sp.date} · ${sp.mode} · ${sp.policyVersion}`);
     console.log(sp.lines.map((l) => `  ${l}`).join("\n"));
+  } else if (cmd === "capacity") {
+    const { cpus, totalmem } = await import("node:os");
+    const arg = (k: string) => rest.find((a) => a.startsWith(`--${k}=`))?.split("=")[1];
+    const plan = capacityPlan({ cpus: Number(arg("cpus") ?? cpus().length), memMb: Number(arg("mem") ?? Math.floor(totalmem() / 1048576)), managedDb: rest.includes("--managed-db") });
+    if (rest.includes("--env")) {
+      for (const [k, v] of Object.entries(plan.env.compose)) console.log(`compose ${k}=${v}`);
+      for (const [k, v] of Object.entries(plan.env.app)) console.log(`app ${k}=${v}`);
+    } else if (rest.includes("--json")) console.log(JSON.stringify(plan, null, 2));
+    else console.log(capacityLines(plan).join("\n"));
   } else if (cmd === "ads") {
     const ab = createAdBrainRuntime({ db: rt.db });
     let round = (await ab.overview()).selected ?? await ab.start("cli");
@@ -387,7 +397,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|sellers|ads|winners|director|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|sellers|ads|capacity|winners|director|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

@@ -5,7 +5,7 @@
  */
 import { createAgentRuntime, createAutopilotRuntime, createHeartbeatRuntime, createImprovementRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
 import { OPS_POLICY } from "@evolvix/ops";
-import { BullQueue, startAgentWorker, startPortfolioWorker, startSwarmWorker, startWorker } from "@evolvix/ops/bull";
+import { BullQueue, lanes, startAgentWorker, startPortfolioWorker, startSwarmWorker, startWorker } from "@evolvix/ops/bull";
 
 const url = process.env.REDIS_URL;
 if (!url) {
@@ -66,7 +66,7 @@ console.log("  📊 portfolio-run     cola «portfolio» (análisis masivo por r
 console.log(`  ✈  piloto automático cada ${autopilot.policy.cycleEveryMinutes} min (${autopilot.policy.version}; interruptor en /configuracion)`);
 console.log(`  💓 latido           cada ${heartbeat.policy.beatEverySeconds} s (${heartbeat.policy.version}; comprobación externa: pnpm ops:heartbeat, GET /api/health)`);
 console.log(`  🔁 mejora continua  cada ${improvement.policy.everyMinutes} min (${improvement.policy.version})`);
-console.log(`  🤖 agent-run         cola «agents» (agentes y delegaciones de Jarvis, ${OPS_POLICY.agents.concurrency} a la vez)`);
+console.log(`  🤖 agent-run         cola «agents» (agentes y delegaciones de Jarvis, ${lanes().agents} a la vez; misiones ${lanes().swarm}, análisis ${lanes().portfolio}, operaciones ${lanes().ops})`);
 for (const c of rt.connectors()) console.log(`  ⇄  ${c.channel.padEnd(20)} ${c.mode.padEnd(12)} ${c.detail}`);
 
 async function shutdown(signal: string) {

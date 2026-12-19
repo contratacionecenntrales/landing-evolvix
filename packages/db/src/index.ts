@@ -11,7 +11,7 @@ import { SwarmRepo } from "./swarm.js";
 import { PortfolioRepo } from "./portfolio.js";
 import { EvaluationsRepo as Evals } from "./evaluations.js";
 
-export { getPrisma, PrismaClient } from "./client.js";
+export { getPrisma, pooled, PrismaClient } from "./client.js";
 export { ProjectsRepo, type CreateProjectInput } from "./projects.js";
 export { ImportsRepo, REPORT_SOURCE, reportOfSource, type ActiveRows } from "./imports.js";
 export { EvaluationsRepo, type SaveEvaluationInput } from "./evaluations.js";

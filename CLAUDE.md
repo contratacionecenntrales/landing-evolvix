@@ -136,6 +136,7 @@ pnpm ops:brain [--json]` |
 | Escáner de catálogo (2026-12-12 ✅) | `@evolvix/intelligence` `scanMarketplaces` (borde de E/S) + `analyzeCatalog` (puro, `evolvix-catalog-2026.12`: une fichas por ASIN y por similitud IDF con el título ancla, sin encadenar; demanda (BSR, ventas TikTok, reseñas Walmart, favoritos Etsy, ventas en China), techo de precio en EE. UU., suelo de origen (Temu, AliExpress, eBay desde CN), margen de cribado con tarifas SP-API o comisión por defecto (sin envío → tope), competencia, arbitraje, amplitud, huecos en Amazon UE, personalización de Etsy, 8 avisos, puntuación 30/25/20/15/10, veredicto CANDIDATO/VIGILAR/DESCARTAR, hash) · proveedores oficiales `EbayBrowseClient` (token de aplicación + `item_summary/search`) y `EtsyClient` (Open API v3 `listings/active`) · `fixtures/catalog.json` (`scripts/build-catalog-fixtures.py`) · `@evolvix/db` `createCatalogRuntime` + `CatalogScan`/`CatalogProduct` (migración `catalog_scan`) · conexiones `EBAY` y `ETSY` (15) · salas `/escaner` y `/escaner/[id]` · `pnpm ops:catalog` |
 | Analista de vendedores (2026-12-12 ✅) | `@evolvix/ops` `sellerIntel` + `mergeSameNiches` + `sellerLines` (puros, `evolvix-sellers-2026.12`: vendedor por marca normalizada, nuevos < 12 meses o recién llegados al top 10, inversión por canal con nivel 0-3 o sin dato, FUNCIONA/NO_FUNCIONA/ESTABLE/SIN_SEÑAL por señales entre exports, 11 rasgos con efecto y confianza por el grupo menor, playbook de los nuevos, competencia del nicho (concentración, foso de reseñas, Amazon, anuncios, secuestro, guerra de precios, puerta cerrada; ALTA ≥ 60), productos disputados del pipeline y del escáner, anunciantes de fuera del top, notas de datos) · nichos con la misma primera página fusionados (solapamiento ≥ 0,6) · Xray con `createdAt`/`sellerAgeMonths`/`reviewVelocity` opcionales · `@evolvix/db` `createSellerIntelRuntime` + `SellerIntelReport` (uno por día local; migración `seller_intel`) · acción `WINNERS` del piloto y subida de Xray · nodo `SELLER_ANALYST` (43) · salas `/vendedores` y `/vendedores/[key]` · `pnpm ops:sellers [--json]` |
 | Cerebro de anuncios (2026-12-19 ✅) | `@evolvix/ops` `planAdRound` + `analyzeAdRound` + `nextAdRound` + `adResultsFromRows` + `sandboxAdResults` (puros, `evolvix-adbrain-2026.12`: ganchos por plantilla sobre datos medidos (keywords con volumen, defectos corregibles, medidas, precio, cupón), 3 cuerpos, 3 llamadas, ids `H07-M2-C1`, tasas con contracción a la media, intervalo de Wilson, control y retadores con z ≥ 1,96 en compras por impresión, CPA frente al beneficio por unidad) · `@evolvix/db` `createAdBrainRuntime` + `AdBrainRound` (migración `ad_brain`) · sala `/director/anuncios` (hoja CSV para el editor, subida del export, demostración SANDBOX, siguiente ronda) · `pnpm ops:ads` |
+| Capacidad del servidor (2026-12-19 ✅) | `@evolvix/ops` `capacityPlan` + `queueConcurrency` + `capacityLines` (puros, `evolvix-capacity-2026.12`: copias de la web (1 por 2 vCPU, máx. 8), concurrencia por cola, heap de Node, pool de Prisma por proceso (`EVOLVIX_DB_POOL` → `connection_limit`, `pooled`), Postgres (25 %/75 % de su memoria, paralelismo, SSD, WAL, `max_connections`), Redis `noeviction`) · `docker-compose.prod.yml` con réplicas de la web, parámetros `PG_*` y `REDIS_MAXMEMORY` · `deploy/Caddyfile` (zstd/gzip, HTTP/3, reparto `least_conn` entre réplicas por DNS, SSE sin búfer, caché de `/_next/static`) · `deploy/aws/potencia.sh` (detecta la máquina, escribe `.env`/`.env.production` y reinicia; el instalador lo ejecuta) · `pnpm ops:capacity` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -149,7 +150,8 @@ evolvix/
 ├── docker-compose.yml            # Postgres+pgvector, Redis
 ├── docs/mejora-continua.md       # F14: protocolo del agente de código (cada 6 h, una mejora por pasada en su rama)
 ├── Dockerfile · docker-compose.prod.yml · .env.production.example   # F12·E3: servidor (web, worker, migraciones, HTTPS)
-├── deploy/aws/                   # README.md (Lightsail + RDS, paso a paso) · migrar-a-rds.sh (Docker → RDS con comprobación de filas y vuelta atrás automática)
+├── deploy/Caddyfile              # HTTPS, compresión y reparto entre las copias de la web
+├── deploy/aws/                   # README.md (Lightsail + RDS, paso a paso; servidor potente) · potencia.sh (usa toda la máquina) · migrar-a-rds.sh (Docker → RDS con comprobación de filas y vuelta atrás automática)
 ├── deploy/hostalia/              # db.sh (funciones de base de datos: Docker o externa) · instalar.sh (Docker, cortafuegos, secretos generados en el servidor, HTTPS, copia diaria) · ia.sh (clave de OpenAI y modelos) · actualizar.sh · copia.sh · captura.sh (F12·E2) · guía
 ├── .env.example
 ├── apps/
@@ -494,6 +496,8 @@ docker compose -f docker-compose.prod.yml up -d --build   # servidor completo (v
 bash deploy/hostalia/instalar.sh --dominio <dominio> [--modo SANDBOX]   # VPS de Hostalia: todo en un comando (como root, en el repo clonado)
 bash deploy/hostalia/actualizar.sh [--sin-git]   # copia → git pull → reconstruir → migrar → preflight
 bash deploy/hostalia/captura.sh [FUENTE…]        # F12·E2: primera captura real anonimizada (exige LIVE) → captures/captura-<instante>.tar.gz
+sudo bash deploy/aws/potencia.sh [--ver]       # AWS: calcula y aplica copias de la web, concurrencia, Postgres y Redis según vCPU y memoria
+pnpm ops:capacity [--cpus=N --mem=MB] [--managed-db] [--env]   # el plan de capacidad (puro) que usa potencia.sh
 sudo bash deploy/aws/migrar-a-rds.sh             # AWS: pasa la base de datos de Docker a RDS (comprueba filas; si algo falla vuelve sola a Docker)
 bash deploy/hostalia/ia.sh                       # IA de OpenAI: pide la clave sin mostrarla, modelos de chat y embeddings → .env.production, reinicia y prueba
 pnpm ops:autopilot [--plan|--pause|--resume]   # piloto automático: un ciclo ahora (misión, re-evaluaciones, revisiones de Jarvis y decisiones del CEO delegado), solo el plan y la bandeja, o el interruptor
@@ -1339,6 +1343,18 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     fija, solo SANDBOX) gana el ángulo Problema, cuerpo Demostración, llamada Oferta; la ronda 2 tiene 18 ganchos (control + 10 con otro fondo + 7 nuevos).
   - 647 tests (… · 196 ops · 39 integración · …) y la sala probada en el navegador.
 
+- **Servidor potente en AWS** (2026-12-19; el CEO: «adaptarlo para sacarle el máximo rendimiento… a su hosting que tiene mucho y muy potente»):
+  - `capacityPlan` (puro) dimensiona por vCPU y memoria: 16 vCPU / 64 GB → 8 copias de la web, 32 agentes, 8 misiones, 4 análisis y 4 trabajos de
+    operaciones a la vez, Postgres con 6,4 GB de `shared_buffers` y 278 conexiones; 2 vCPU / 4 GB → los valores de siempre.
+  - La web corre en varias réplicas tras Caddy (DNS dinámico, menos conexiones primero, SSE sin búfer, compresión, HTTP/3, caché inmutable de
+    `/_next/static`); el worker lee la concurrencia de `EVOLVIX_CONCURRENCY_*`; cada proceso limita su pool de Prisma. Redis en `noeviction`
+    (BullMQ no puede perder trabajos).
+  - `deploy/aws/potencia.sh` lo detecta y aplica (`--ver` solo enseña); el instalador lo ejecuta. Con RDS no toca Postgres e indica `max_connections`.
+  - No sube los topes diarios de IA y scrapers: eso es dinero, no hardware.
+  - Probado con la pila de producción completa (imagen Docker, HTTPS con Caddy) simulando 16 vCPU / 64 GB: 8 copias sanas, Caddy con 8 destinos,
+    Postgres con 278 conexiones y 6,4 GB de `shared_buffers`, worker con 32 agentes a la vez, acceso con contraseña, salas y directo (SSE) por Caddy.
+  - 653 tests (… · 201 ops · 40 integración · …).
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
@@ -1732,6 +1748,9 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **Diseño v3**: el turquesa es señal (estado, foco, sala activa), nunca relleno de botones; el texto nunca usa colores de serie. Una sala nueva
   se añade en `lib/nav.ts` (menú, migas y ⌘K a la vez) y usa `PageHeader`. Los efectos antiguos (`.aurora`, `.shimmer-text`, `.glow-ring`) quedan
   como clases neutras para no romper salas antiguas; no usarlas en salas nuevas.
+- **Capacidad**: el plan es de reglas fijas (proporciones habituales de Postgres y Node), no una medición de carga; si una sala pesa, se mide antes de
+  subir números. Las réplicas de la web no comparten memoria: los límites de intentos de acceso y las cachés en proceso son por réplica (deuda: Redis
+  si hiciera falta). Sin Caddy, cada réplica publica su propio puerto del rango `EVOLVIX_WEB_PORTS`.
 - **Cerebro de anuncios**: prepara, lee y decide qué probar; nunca graba, publica ni paga anuncios. Los ganchos son plantillas deterministas sobre datos
   medidos (un redactor puede escribir más de los ángulos ganadores); el CPM de 10 $ es una referencia, no un precio medido. Las ganancias de una ronda son
   correlación medida, no ley: por eso cada ronda se prueba contra el control. Los resultados de demostración existen solo en SANDBOX.

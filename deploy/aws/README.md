@@ -11,6 +11,30 @@ AWS añade copias de seguridad fuera del servidor, una base de datos gestionada 
 \*Orientativo: comprueba los precios de tu región en la calculadora de AWS (calculator.aws). Región: **us-east-1 (Norte de Virginia)**, porque
 vendemos en EE. UU. **No uses** Amplify ni Lambda: el worker trabaja 24/7 (piloto cada 30 min, colas, latido) y los paneles van en directo.
 
+## Servidor potente: usar toda la máquina
+
+Con una instancia grande (por ejemplo **EC2 m7i.4xlarge**: 16 vCPU y 64 GB; o el plan más alto de Lightsail), el sistema se adapta solo:
+
+```bash
+sudo bash deploy/aws/potencia.sh --ver   # enseña el plan sin cambiar nada
+sudo bash deploy/aws/potencia.sh         # lo aplica y reinicia (el instalador ya lo ejecuta una vez)
+```
+
+Detecta las vCPU y la memoria (`pnpm ops:capacity`) y ajusta:
+
+| Pieza | Con 2 vCPU / 4 GB | Con 16 vCPU / 64 GB |
+|---|---|---|
+| Copias de la web (Caddy reparte por menos conexiones, comprime con zstd/gzip, HTTP/3) | 1 | 8 |
+| Agentes a la vez · misiones del enjambre · análisis masivos · operaciones | 4 · 2 · 1 · 1 | 32 · 8 · 4 · 4 |
+| Memoria de Node (web por copia · worker) | 512 MB · 1 GB | 1,2 GB · 12 GB |
+| Postgres (si no es RDS): `shared_buffers`, caché, consultas en paralelo, SSD (`random_page_cost` 1,1), WAL | por defecto | 6,4 GB, 19 GB, 4 por consulta |
+| Conexiones a la base de datos por proceso y `max_connections` | 5 · 100 | 20 por copia · 278 |
+| Redis (tope de memoria, sin expulsar trabajos) | 256 MB | 3,2 GB |
+
+Si cambias el tamaño de la instancia, vuelve a ejecutarlo. Con **RDS** no toca Postgres: te dice qué `max_connections` poner en su grupo de
+parámetros. Recomendado: disco **gp3** (SSD) y, para el volumen de Postgres, al menos 100 GB.
+**Más servidor no sube el gasto**: los topes diarios de IA y scrapers (Configuración → Gasto) siguen igual; subirlos es decisión de dinero.
+
 ## Lo que solo puedes hacer tú (una vez)
 
 1. Crea la cuenta de AWS (aws.amazon.com) con la tarjeta de la empresa.

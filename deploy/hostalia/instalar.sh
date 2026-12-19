@@ -133,6 +133,9 @@ for _ in $(seq 1 60); do
 done
 compose ps
 
+say "Usar toda la máquina ($(nproc) vCPU, $(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo) GB): copias de la web, concurrencia, Postgres y Redis"
+bash "$ROOT/deploy/aws/potencia.sh" || echo "  (No se pudo ajustar la capacidad: el sistema sigue con los valores por defecto. Repite: sudo bash deploy/aws/potencia.sh)"
+
 say "Comprobación del servidor (pnpm ops:preflight)"
 compose run --rm tools pnpm ops:preflight || echo "  (Lo que bloquea se resuelve añadiendo las claves a .env.production y ejecutando deploy/hostalia/actualizar.sh)"
 

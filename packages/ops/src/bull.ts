@@ -1,5 +1,6 @@
 import { Queue, Worker, type ConnectionOptions, type Job } from "bullmq";
 import { OPS_POLICY, type OpsPolicy } from "./policy.js";
+import { queueConcurrency } from "./capacity.js";
 import { jobHandlers, type EnqueueResult, type JobName, type JobPayloads, type JobQueue } from "./queue.js";
 import type { OpsService } from "./service.js";
 
@@ -68,13 +69,18 @@ export class BullQueue implements JobQueue {
 }
 
 /** Consumer side (apps/worker). */
+/** Jobs at once per queue: the capacity plan's EVOLVIX_CONCURRENCY_* (set for the server) or the policy's defaults. */
+export function lanes(policy: OpsPolicy = OPS_POLICY) {
+  return queueConcurrency(process.env, { agents: policy.agents.concurrency, swarm: 2, portfolio: 1, ops: policy.queue.concurrency });
+}
+
 export function startWorker(redisUrl: string, ops: OpsService, policy: OpsPolicy = OPS_POLICY, log: (m: string) => void = console.log): Worker {
   const handlers = jobHandlers(ops);
   const worker = new Worker(OPS_QUEUE, async (job: Job) => {
     const handler = handlers[job.name as JobName] as ((p: unknown) => Promise<unknown>) | undefined;
     if (!handler) throw new Error(`Trabajo desconocido: ${job.name}`);
     return handler(job.data);
-  }, { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: policy.queue.concurrency });
+  }, { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: lanes(policy).ops });
   worker.on("completed", (job) => log(`✓ ${job.name} #${job.id}`));
   worker.on("failed", (job, err) => log(`✗ ${job?.name} #${job?.id}: ${err.message}`));
   return worker;
@@ -99,7 +105,7 @@ export async function enqueueSwarmMission(redisUrl: string, missionId: string, p
 /** Consumer (apps/worker): runs missions with the given runner (SwarmEngine.run over Postgres). */
 export function startSwarmWorker(redisUrl: string, run: (missionId: string) => Promise<unknown>, policy: OpsPolicy = OPS_POLICY, log: (m: string) => void = console.log): Worker {
   const worker = new Worker(SWARM_QUEUE, async (job: Job<{ missionId: string }>) => run(job.data.missionId),
-    { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: 2 });
+    { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: lanes(policy).swarm });
   worker.on("completed", (job) => log(`✓ ${job.name} ${job.data.missionId}`));
   worker.on("failed", (job, err) => log(`✗ ${job?.name} ${job?.data.missionId}: ${err.message}`));
   return worker;
@@ -123,7 +129,7 @@ export async function enqueuePortfolioRun(redisUrl: string, runId: string, polic
 
 export function startPortfolioWorker(redisUrl: string, run: (runId: string) => Promise<unknown>, policy: OpsPolicy = OPS_POLICY, log: (m: string) => void = console.log): Worker {
   const worker = new Worker(PORTFOLIO_QUEUE, async (job: Job<{ runId: string }>) => run(job.data.runId),
-    { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: 1 });
+    { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: lanes(policy).portfolio });
   worker.on("completed", (job) => log(`✓ ${job.name} ${job.data.runId}`));
   worker.on("failed", (job, err) => log(`✗ ${job?.name} ${job?.data.runId}: ${err.message}`));
   return worker;
@@ -148,7 +154,7 @@ export async function enqueueAgentRun(redisUrl: string, runId: string, policy: O
 /** Consumer (apps/worker): executes queued agent runs (claim → tool loop → report) over Postgres. */
 export function startAgentWorker(redisUrl: string, run: (runId: string) => Promise<unknown>, policy: OpsPolicy = OPS_POLICY, log: (m: string) => void = console.log): Worker {
   const worker = new Worker(AGENTS_QUEUE, async (job: Job<{ runId: string }>) => run(job.data.runId),
-    { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: policy.agents.concurrency });
+    { connection: redisConnection(redisUrl), prefix: policy.queue.prefix, concurrency: lanes(policy).agents });
   worker.on("completed", (job) => log(`✓ ${job.name} ${job.data.runId}`));
   worker.on("failed", (job, err) => log(`✗ ${job?.name} ${job?.data.runId}: ${err.message}`));
   return worker;
