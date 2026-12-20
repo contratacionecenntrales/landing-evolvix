@@ -14,6 +14,7 @@ import { radarPrefill } from "@/lib/swarm";
 import { updateBrandsAction } from "../actions";
 import { EvaluateForm, type FormDefaults } from "./evaluate-form";
 import { UploadSlot } from "./upload-slot";
+import { currentMarket, inMarket } from "@/lib/market";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,7 @@ export default async function NichePage({ params, searchParams }: { params: Prom
   const { prefill } = await searchParams;
   const view = await getNicheView(id);
   if (!view) notFound();
+  if (!inMarket((await currentMarket()).space, view.project.marketplace)) notFound();
   const { project, slots, rows, build, suggestions } = view;
   const marketplace = project.marketplace as MarketplaceId;
   const currency = MARKETPLACE_PROFILES[marketplace].currency;

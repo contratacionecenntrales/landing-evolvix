@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { CornerDownLeft, Moon, Search, Sun } from "lucide-react";
+import { CornerDownLeft, Globe2, Moon, Search, Sun } from "lucide-react";
+import { rememberMarket } from "@/lib/market-cookie";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { NAV, type NavIcon } from "@/lib/nav";
 
@@ -13,7 +14,7 @@ interface Entry { id: string; group: string; label: string; hint: string; Icon: 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** ⌘K / Ctrl+K: jump to any room or run a command from the keyboard. */
-export function CommandPalette({ role }: { role: string }) {
+export function CommandPalette({ role, markets = [], current }: { role: string; markets?: { key: string; name: string }[]; current?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -48,10 +49,16 @@ export function CommandPalette({ role }: { role: string }) {
       document.cookie = `evx-theme=${t}; path=/; max-age=31536000; samesite=lax`;
       setOpen(false);
     };
+    if (markets.length > 1) {
+      for (const m of markets) {
+        out.push({ id: `market-${m.key}`, group: "Mercados", label: `Mercado: ${m.name}`, hint: m.key === current ? "Mercado actual" : "Cambiar de mercado", Icon: Globe2,
+          run: () => { rememberMarket(m.key); setOpen(false); router.refresh(); } });
+      }
+    }
     out.push({ id: "theme-light", group: "Comandos", label: "Tema claro", hint: "Interfaz clara (por defecto)", Icon: Sun, run: theme("light") });
     out.push({ id: "theme-dark", group: "Comandos", label: "Tema oscuro", hint: "War Room en oscuro", Icon: Moon, run: theme("dark") });
     return out;
-  }, [role, router]);
+  }, [role, router, markets, current]);
 
   const shown = useMemo(() => {
     const terms = fold(q).split(/\s+/).filter(Boolean);

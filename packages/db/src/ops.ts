@@ -1,4 +1,4 @@
-import { Prisma, type AlertStatus, type PipelineStage, type PrismaClient } from "@prisma/client";
+import { Prisma, type AlertStatus, type Marketplace, type PipelineStage, type PrismaClient } from "@prisma/client";
 import type { CandidateInput, GatekeeperResult, MarketplaceId } from "@evolvix/gatekeeper";
 import type { Briefing } from "@evolvix/jarvis";
 import type { FeeQuote, ListingRef, MarketObservation } from "@evolvix/marketplaces";
@@ -242,12 +242,20 @@ export class OpsRepo implements OpsStore {
     return this.db.product.update({ where: { id: productId }, data: { referenceAsin: asin }, select: { id: true, referenceAsin: true } });
   }
 
-  alerts(filter: { status?: AlertStatus[]; limit?: number } = {}) {
+  /** `marketplaces` (Mercados): the alert's marketplace, or the product's main one when the alert has none. */
+  alerts(filter: { status?: AlertStatus[]; limit?: number; marketplaces?: Marketplace[] | null } = {}) {
+    const where: Prisma.AlertWhereInput = filter.status ? { status: { in: filter.status } } : {};
+    if (filter.marketplaces) {
+      where.OR = [
+        { marketplace: { in: filter.marketplaces } },
+        { marketplace: null, product: { primaryMarketplace: { in: filter.marketplaces } } },
+      ];
+    }
     return this.db.alert.findMany({
-      where: filter.status ? { status: { in: filter.status } } : {},
+      where,
       orderBy: [{ status: "asc" }, { severity: "asc" }, { lastSeenAt: "desc" }],
       take: filter.limit ?? 200,
-      include: { product: { select: { id: true, name: true, stage: true, evaluations: { orderBy: { evaluatedAt: "desc" }, take: 1, select: { id: true } } } } },
+      include: { product: { select: { id: true, name: true, stage: true, primaryMarketplace: true, evaluations: { orderBy: { evaluatedAt: "desc" }, take: 1, select: { id: true } } } } },
     });
   }
 

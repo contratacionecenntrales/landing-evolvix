@@ -5,12 +5,15 @@ import { usePathname } from "next/navigation";
 import { LogOut, Search } from "lucide-react";
 import { NAV, isActive, type NavBadgeKey } from "@/lib/nav";
 import { openPalette } from "./command-palette";
+import { MarketSwitcher, type SwitcherMarket } from "./market-switcher";
 
 export interface SidebarBadge { count: number; tone: "critical" | "warning" | "neutral"; title: string; testId: string }
 
 /** The company map: compact rows, one accent for where you are, counters only where something waits for you. */
-export function Sidebar({ mode, who, badges, canLogout }: {
+export function Sidebar({ mode, who, badges, canLogout, market, markets }: {
   mode: "LIVE" | "SANDBOX";
+  market: SwitcherMarket;
+  markets: SwitcherMarket[];
   who: { name: string; role: string; roleName: string };
   badges: Partial<Record<NavBadgeKey, SidebarBadge>>;
   canLogout: boolean;
@@ -30,7 +33,8 @@ export function Sidebar({ mode, who, badges, canLogout }: {
         </div>
         <span className={`ml-auto rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-medium tracking-wide ${mode === "LIVE" ? "border-good/40 text-good-text" : "border-warning/40 text-warning"}`} data-testid="mode-chip">{mode}</span>
       </div>
-      <div className="px-3 pt-3">
+      <MarketSwitcher current={market} markets={markets} />
+      <div className="px-3 pt-2">
         <button type="button" onClick={openPalette} data-testid="palette-trigger"
           className="flex h-8 w-full items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-[12.5px] text-ink-2 transition-colors hover:border-line-strong hover:text-ink">
           <Search aria-hidden className="size-3.5" />Buscar o ir a…<kbd className="ml-auto font-mono text-[10.5px] text-ink-2">⌘K</kbd>

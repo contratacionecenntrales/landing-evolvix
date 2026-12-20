@@ -7,7 +7,24 @@ import { Input, Label, Select } from "@/components/ui/input";
 import { ROLE_NAME } from "@/lib/roles";
 import { sessionUser } from "@/lib/guard";
 import { accessConfig } from "@/lib/session";
+import { ASSIGNABLE_MARKETS, marketSpace, normalizeMarkets } from "@evolvix/ops";
+import { MarketBadge } from "@/components/shell/market-switcher";
 import { createUserAction, updateUserAction } from "./actions";
+
+/** Country checkboxes: none ticked = the user sees every market. The owner always sees every market. */
+function MarketChecks({ value = [] }: { value?: readonly string[] }) {
+  return (
+    <fieldset className="flex flex-wrap items-center gap-1.5" data-testid="user-markets">
+      <legend className="sr-only">Mercados</legend>
+      {ASSIGNABLE_MARKETS.map((k) => marketSpace(k)!).map((m) => (
+        <label key={m.key} className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-line px-1.5 py-1 text-[12px] has-[:checked]:border-accent has-[:checked]:bg-surface-2">
+          <input type="checkbox" name="markets" value={m.key} defaultChecked={value.includes(m.key)} className="size-3.5 accent-[var(--accent)]" />
+          <MarketBadge m={m} size={14} />{m.code}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +74,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
             <Label>Rol<Select name="role" defaultValue="OPERATOR">{ROLES.map((r) => <option key={r} value={r}>{ROLE_NAME[r]}</option>)}</Select></Label>
             <Label>Contraseña (≥ {MIN_USER_PASSWORD})<Input name="password" type="password" required minLength={MIN_USER_PASSWORD} autoComplete="new-password" /></Label>
             <div className="flex items-end"><Button type="submit">Crear usuario</Button></div>
+            <div className="flex flex-col gap-1 md:col-span-5"><span className="text-[12.5px] text-ink-2">Mercados que ve (ninguno marcado = todos; el propietario siempre los ve todos)</span><MarketChecks /></div>
           </form>
         </CardContent>
       </Card>
@@ -72,6 +90,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
                 <div className="text-xs text-ink-2">{u.email} · último acceso {when(u.lastLoginAt)} · creado por {u.createdBy ?? "—"}</div>
               </div>
               <Badge>{ROLE_NAME[u.role]}</Badge>
+              <Badge data-testid="user-market-badge">{u.role === "OWNER" || !u.markets.length ? "Todos los mercados" : normalizeMarkets(u.markets).join(" · ")}</Badge>
               {!u.active && <Badge className="border-critical text-critical">Desactivado</Badge>}
               <form action={updateUserAction.bind(null, "ROLE")} className="flex items-center gap-2">
                 <input type="hidden" name="userId" value={u.id} />
@@ -81,6 +100,11 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
               <form action={updateUserAction.bind(null, u.active ? "DEACTIVATE" : "ACTIVATE")}>
                 <input type="hidden" name="userId" value={u.id} />
                 <Button type="submit" variant="outline" data-testid="user-toggle">{u.active ? "Desactivar" : "Activar"}</Button>
+              </form>
+              <form action={updateUserAction.bind(null, "MARKETS")} className="flex flex-wrap items-center gap-2" data-testid="user-markets-form">
+                <input type="hidden" name="userId" value={u.id} />
+                <MarketChecks value={normalizeMarkets(u.markets)} />
+                <Button type="submit" variant="outline">Guardar mercados</Button>
               </form>
               <form action={updateUserAction.bind(null, "PASSWORD")} className="flex items-center gap-2">
                 <input type="hidden" name="userId" value={u.id} />

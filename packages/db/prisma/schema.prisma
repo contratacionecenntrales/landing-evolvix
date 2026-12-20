@@ -1257,6 +1257,8 @@ model User {
   /// scrypt$N$r$p$salt$hash (base64url); never the password.
   passwordHash String
   active       Boolean   @default(true)
+  /// Mercados: countries this user may open (US, UK, EU, ES, DE, FR, IT). Empty = every market and the global view.
+  markets      String[]  @default([])
   lastLoginAt  DateTime?
   createdBy    String?
   createdAt    DateTime  @default(now())

@@ -6,6 +6,8 @@ import { dateTime, MARKETPLACE_LABEL } from "@/lib/format";
 import { getOps } from "@/lib/ops";
 import { ALERT_KIND_LABEL, ALERT_STATUS_LABEL } from "@/lib/ops-labels";
 import { AlertActions, SyncNowForm } from "../operaciones/forms";
+import { currentMarket } from "@/lib/market";
+import { MarketScope } from "@/components/market-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -46,9 +48,10 @@ function AlertItem({ a }: { a: AlertRow }) {
 
 export default async function AlertsPage() {
   const ops = getOps().repos.ops;
+  const market = await currentMarket();
   const [active, resolved] = await Promise.all([
-    ops.alerts({ status: ["OPEN", "ACKNOWLEDGED"] }),
-    ops.alerts({ status: ["RESOLVED"], limit: 30 }),
+    ops.alerts({ status: ["OPEN", "ACKNOWLEDGED"], marketplaces: market.filter }),
+    ops.alerts({ status: ["RESOLVED"], limit: 30, marketplaces: market.filter }),
   ]);
   const critical = active.filter((a) => a.severity === "CRITICAL").length;
   return (
@@ -56,6 +59,7 @@ export default async function AlertsPage() {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Alertas</h1>
+          <div className="mt-1"><MarketScope market={market} /></div>
           <p className="text-sm text-ink-2">
             Generadas por la sincronización con Amazon, TikTok Shop y Walmart: precio, Buy Box, Amazon Retail, BSR, vendedores, tarifas y
             márgenes re-evaluados con las tarifas reales; y por la vigilancia semanal de la cartera bajo estrés (finalistas, colchones y

@@ -68,7 +68,7 @@ describe("catalog scanner", () => {
   });
 
   it("records a source without credentials and goes on (LIVE)", async () => {
-    const c = createIntelligenceConnectors({ EVOLVIX_MODE: "LIVE" }, { clock, transport: async () => ({ status: 500, body: "" }) });
+    const c = createIntelligenceConnectors({ EVOLVIX_MODE: "LIVE" }, { clock, transport: async () => ({ status: 500, headers: {}, body: "" }) });
     const scan = await scanMarketplaces(c.forRun(() => {}), ["pet accessories"], ["EBAY_US", "ETSY_US", "WALMART_US"]);
     expect(scan.sweeps.map((s) => s.status)).toEqual(["NOT_CONFIGURED", "NOT_CONFIGURED", "NOT_CONFIGURED"]);
     expect(scan.sweeps.find((s) => s.marketplace === "ETSY_US")!.error).toContain("ETSY_API_KEY");

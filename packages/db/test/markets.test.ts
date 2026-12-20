@@ -1,0 +1,46 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { PrismaClient } from "@prisma/client";
+import { allowedMarkets, marketSpace, resolveMarket } from "@evolvix/ops";
+import { createAccessRuntime, createMarketsRuntime } from "../src/index.js";
+
+const url = process.env.TEST_DATABASE_URL;
+const db = url ? new PrismaClient({ datasources: { db: { url } } }) : undefined;
+
+describe.skipIf(!url)("Mercados (PostgreSQL integration)", () => {
+  const tag = `${process.pid}.${Date.now().toString(36)}`;
+  const ids: { users: string[]; projects: string[] } = { users: [], projects: [] };
+  afterAll(async () => {
+    await db!.product.deleteMany({ where: { projectId: { in: ids.projects } } });
+    await db!.researchProject.deleteMany({ where: { id: { in: ids.projects } } });
+    await db!.user.deleteMany({ where: { id: { in: ids.users } } });
+    await db?.$disconnect();
+  });
+
+  it("stores the countries of a user, ignores unknown keys and resolves the market they may open", { timeout: 30_000 }, async () => {
+    const access = createAccessRuntime({ db: db! });
+    const u = await access.createUser({ email: `lucia.${tag}@example.com`, name: "Lucía", role: "OPERATOR", password: "una-clave-larga-1", markets: ["es", "DE", "MARTE", "ES"] }, "test");
+    ids.users.push(u.id);
+    expect((await access.current(u.id))?.markets).toEqual(["ES", "DE"]);
+    const allowed = allowedMarkets({ role: "OPERATOR", markets: ["ES", "DE"] });
+    expect(allowed.map((m) => m.key)).toEqual(["ES", "DE"]);
+    // A cookie pointing at a country they may not open falls back to their first market.
+    expect(resolveMarket("US", allowed).key).toBe("ES");
+    await access.update(u.id, { markets: [] });
+    expect((await access.current(u.id))?.markets).toEqual([]);
+    expect(allowedMarkets({ role: "OPERATOR", markets: [] })[0]!.key).toBe("GLOBAL");
+  });
+
+  it("counts niches and products per market from the tables", { timeout: 30_000 }, async () => {
+    const es = await db!.researchProject.create({ data: { name: `Mercados ES ${tag}`, marketplace: "AMAZON_ES" } });
+    ids.projects.push(es.id);
+    await db!.product.create({ data: { name: `Producto ES ${tag}`, category: "Hogar", primaryMarketplace: "AMAZON_ES", projectId: es.id, lengthCm: 10, widthCm: 10, heightCm: 5, weightKg: 0.2, attributes: {} } });
+    const rt = createMarketsRuntime({ db: db! });
+    const before = await rt.facts();
+    const [spain, uk] = await rt.cards([marketSpace("ES")!, marketSpace("UK")!]);
+    expect(spain!.niches).toBe(before.niches.filter((n) => n.marketplace.endsWith("_ES")).length);
+    expect(spain!.niches).toBeGreaterThanOrEqual(1);
+    expect(spain!.products).toBeGreaterThanOrEqual(1);
+    expect(before.niches.some((n) => n.marketplace === "AMAZON_ES")).toBe(true);
+    expect(uk!.key).toBe("UK");
+  });
+});

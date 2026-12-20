@@ -9,6 +9,7 @@ import { dateTime, int, MARKETPLACE_LABEL, money, pct } from "@/lib/format";
 import { productDetail } from "@/lib/ops";
 import { STUDY_CLASS_LABEL, STUDY_CLASS_TONE } from "@/lib/ops-labels";
 import { AsinForm, Gallery, StudyNowForm } from "../forms";
+import { currentMarket, productInMarket } from "@/lib/market";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const [d, policy] = await Promise.all([productDetail(id), activePolicy()]);
   if (!d) notFound();
+  if (!productInMarket((await currentMarket()).space, d.product)) notFound();
   const { product, study, evaluation } = d;
   const best = study?.summary.best;
   const title = study?.rows.find((r) => r.marketplace === "AMAZON_US" && r.title)?.title ?? study?.rows.find((r) => r.title)?.title;

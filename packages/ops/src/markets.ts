@@ -1,0 +1,131 @@
+/**
+ * Mercados · workspaces by country, switched from the menu with one click (like an agency switcher).
+ * Pure: which marketplaces belong to each market, which markets a user may open and which one is in force.
+ * A market only filters what you see; it never changes an evaluation, a decision or the Gatekeeper policy.
+ */
+export const MARKETS_POLICY = {
+  version: "evolvix-markets-2026.12",
+  /** Key of the all-markets view; only users without a country restriction can open it. */
+  global: "GLOBAL",
+} as const;
+
+export type MarketKey = "GLOBAL" | "US" | "UK" | "EU" | "ES" | "DE" | "FR" | "IT";
+
+export interface MarketSpace {
+  key: MarketKey;
+  name: string;
+  /** Two-letter code shown in the switcher (no emoji flags: Windows shows them as letters anyway). */
+  code: string;
+  currency: "USD" | "GBP" | "EUR" | "—";
+  /** Customs territory: stock imported into it can be sold on every marketplace of the same territory. */
+  customs: "US" | "UK" | "EU" | "—";
+  marketplaces: readonly string[];
+  /** Colours of the badge (flag-like stripes), from the national colours. */
+  stripes: readonly string[];
+}
+
+const ALL = [
+  "AMAZON_US", "WALMART_US", "TIKTOK_US",
+  "AMAZON_UK", "TIKTOK_UK",
+  "AMAZON_DE", "TIKTOK_DE", "AMAZON_FR", "TIKTOK_FR", "AMAZON_IT", "TIKTOK_IT", "AMAZON_ES", "TIKTOK_ES",
+] as const;
+
+export const MARKET_SPACES: readonly MarketSpace[] = [
+  { key: "GLOBAL", name: "Todos los mercados", code: "GL", currency: "—", customs: "—", marketplaces: ALL, stripes: ["#0b1220", "#0d9488"] },
+  { key: "US", name: "Estados Unidos", code: "US", currency: "USD", customs: "US", marketplaces: ["AMAZON_US", "WALMART_US", "TIKTOK_US"], stripes: ["#b22234", "#ffffff", "#3c3b6e"] },
+  { key: "UK", name: "Reino Unido", code: "UK", currency: "GBP", customs: "UK", marketplaces: ["AMAZON_UK", "TIKTOK_UK"], stripes: ["#012169", "#ffffff", "#c8102e"] },
+  { key: "EU", name: "Unión Europea", code: "EU", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_DE", "TIKTOK_DE", "AMAZON_FR", "TIKTOK_FR", "AMAZON_IT", "TIKTOK_IT", "AMAZON_ES", "TIKTOK_ES"], stripes: ["#003399", "#ffcc00"] },
+  { key: "ES", name: "España", code: "ES", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_ES", "TIKTOK_ES"], stripes: ["#aa151b", "#f1bf00", "#aa151b"] },
+  { key: "DE", name: "Alemania", code: "DE", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_DE", "TIKTOK_DE"], stripes: ["#000000", "#dd0000", "#ffce00"] },
+  { key: "FR", name: "Francia", code: "FR", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_FR", "TIKTOK_FR"], stripes: ["#002395", "#ffffff", "#ed2939"] },
+  { key: "IT", name: "Italia", code: "IT", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_IT", "TIKTOK_IT"], stripes: ["#009246", "#ffffff", "#ce2b37"] },
+];
+
+/** Countries a user can be restricted to (GLOBAL is not a restriction: an empty list means every market). */
+export const ASSIGNABLE_MARKETS: readonly MarketKey[] = MARKET_SPACES.filter((m) => m.key !== "GLOBAL").map((m) => m.key);
+
+export function marketSpace(key: string | null | undefined): MarketSpace | null {
+  return MARKET_SPACES.find((m) => m.key === key) ?? null;
+}
+
+/** Keep only known, assignable keys, without repeats, in the policy order. */
+export function normalizeMarkets(keys: readonly string[] | null | undefined): MarketKey[] {
+  const set = new Set(keys ?? []);
+  return ASSIGNABLE_MARKETS.filter((k) => set.has(k));
+}
+
+/**
+ * Markets a user may open. The owner and anyone without a restriction see every market and the global view; a restricted
+ * user sees only their countries (and the EU group only if it was granted explicitly).
+ */
+export function allowedMarkets(user: { role: string; markets?: readonly string[] | null }): MarketSpace[] {
+  const own = normalizeMarkets(user.markets);
+  if (user.role === "OWNER" || own.length === 0) return [...MARKET_SPACES];
+  return MARKET_SPACES.filter((m) => own.includes(m.key));
+}
+
+/** The market in force: the chosen one if allowed, otherwise the first allowed (global for unrestricted users). */
+export function resolveMarket(chosen: string | null | undefined, allowed: readonly MarketSpace[]): MarketSpace {
+  if (!allowed.length) throw new Error("Sin mercados permitidos");
+  return allowed.find((m) => m.key === chosen) ?? allowed[0]!;
+}
+
+/** Does a marketplace belong to the market? (the global view contains all of them) */
+export function inMarket(space: MarketSpace, marketplace: string | null | undefined): boolean {
+  return space.key === "GLOBAL" || (!!marketplace && space.marketplaces.includes(marketplace));
+}
+
+/** A product belongs to a market if its main marketplace or any of its listings is there. */
+export function productInMarket(space: MarketSpace, p: { primaryMarketplace: string; listings?: readonly { marketplace: string }[] }): boolean {
+  return inMarket(space, p.primaryMarketplace) || (p.listings ?? []).some((l) => inMarket(space, l.marketplace));
+}
+
+/** Marketplaces to filter a query by; null = no filter (global view). */
+export function marketFilter(space: MarketSpace): string[] | null {
+  return space.key === "GLOBAL" ? null : [...space.marketplaces];
+}
+
+export interface MarketFacts {
+  niches: { marketplace: string }[];
+  products: { primaryMarketplace: string; stage: string; listings?: { marketplace: string }[]; verdict?: string | null; score?: number | null }[];
+  alerts: { marketplace: string | null; productMarketplace: string; severity: string }[];
+  launches: { marketplace: string }[];
+}
+
+export interface MarketCard {
+  key: MarketKey; name: string; code: string; currency: string; marketplaces: readonly string[]; stripes: readonly string[];
+  niches: number; products: number; pass: number; review: number; approved: number; launched: number;
+  alerts: number; critical: number; best: number | null;
+  /** Short state line for the card. */
+  state: string;
+}
+
+const ACTIVE_LAUNCH = new Set(["LAUNCHED"]);
+const APPROVED = new Set(["APPROVED", "SOURCING", "COMPLIANCE", "LISTING", "LAUNCHED"]);
+
+/** One card per market the user may open, counted from the facts (exact counts, no estimates). */
+export function marketCards(spaces: readonly MarketSpace[], f: MarketFacts): MarketCard[] {
+  return spaces.map((s) => {
+    const products = f.products.filter((p) => productInMarket(s, p));
+    const alerts = f.alerts.filter((a) => inMarket(s, a.marketplace ?? a.productMarketplace));
+    const scores = products.map((p) => p.score).filter((x): x is number => typeof x === "number");
+    const card: MarketCard = {
+      key: s.key, name: s.name, code: s.code, currency: s.currency, marketplaces: s.marketplaces, stripes: s.stripes,
+      niches: f.niches.filter((n) => inMarket(s, n.marketplace)).length,
+      products: products.length,
+      pass: products.filter((p) => p.verdict === "PASS").length,
+      review: products.filter((p) => p.verdict === "REVIEW").length,
+      approved: products.filter((p) => APPROVED.has(p.stage)).length,
+      launched: Math.max(products.filter((p) => ACTIVE_LAUNCH.has(p.stage)).length, f.launches.filter((l) => inMarket(s, l.marketplace)).length),
+      alerts: alerts.length,
+      critical: alerts.filter((a) => a.severity === "CRITICAL").length,
+      best: scores.length ? Math.max(...scores) : null,
+      state: "",
+    };
+    card.state = card.niches === 0 && card.products === 0 ? "Sin actividad: abre un nicho o lanza una misión de los scouts"
+      : card.launched ? `${card.launched} lanzado(s)`
+      : card.pass ? `${card.pass} con PASS`
+      : card.products ? "En investigación" : "Nichos sin evaluar";
+    return card;
+  });
+}

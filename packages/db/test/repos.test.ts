@@ -1007,7 +1007,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       expect((await db!.user.findUniqueOrThrow({ where: { id: u.id } })).lastLoginAt?.toISOString()).toBe(at.toISOString());
 
       await access.update(u.id, { role: "OPERATOR" });
-      expect(await access.current(u.id)).toEqual({ id: u.id, name: "Ana", role: "OPERATOR" });
+      expect(await access.current(u.id)).toEqual({ id: u.id, name: "Ana", role: "OPERATOR", markets: [] });
       await access.update(u.id, { active: false });
       expect(await access.current(u.id)).toBeNull();
       expect(await access.authenticate(email, "una-clave-larga-1")).toBeNull();

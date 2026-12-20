@@ -10,6 +10,7 @@
 import { randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import type { Prisma, PrismaClient, UserRole } from "@prisma/client";
 import { getPrisma } from "./client.js";
+import { normalizeMarkets } from "@evolvix/ops";
 
 export const ROLES = ["OWNER", "OPERATOR", "VIEWER"] as const;
 export type Role = (typeof ROLES)[number];
@@ -87,16 +88,16 @@ export function createAccessRuntime(opts: { db?: PrismaClient; clock?: () => Dat
   const db = opts.db ?? getPrisma();
   const clock = opts.clock ?? (() => new Date());
   const normEmail = (e: string) => e.trim().toLowerCase();
-  const select = { id: true, email: true, name: true, role: true, active: true, lastLoginAt: true, createdAt: true, createdBy: true } as const;
+  const select = { id: true, email: true, name: true, role: true, active: true, markets: true, lastLoginAt: true, createdAt: true, createdBy: true } as const;
 
-  async function createUser(input: { email: string; name: string; role: Role; password: string }, by: string) {
+  async function createUser(input: { email: string; name: string; role: Role; password: string; markets?: string[] }, by: string) {
     const email = normEmail(input.email);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Correo no válido.");
     if (!input.name.trim()) throw new Error("Falta el nombre.");
     if (!ROLES.includes(input.role)) throw new Error("Rol no válido.");
     if (input.password.length < MIN_USER_PASSWORD) throw new Error(`La contraseña necesita al menos ${MIN_USER_PASSWORD} caracteres.`);
     if (await db.user.findUnique({ where: { email } })) throw new Error("Ya existe un usuario con ese correo.");
-    return db.user.create({ data: { email, name: input.name.trim().slice(0, 80), role: input.role as UserRole, passwordHash: await hashPassword(input.password), createdBy: by }, select });
+    return db.user.create({ data: { email, name: input.name.trim().slice(0, 80), role: input.role as UserRole, markets: normalizeMarkets(input.markets), passwordHash: await hashPassword(input.password), createdBy: by }, select });
   }
 
   /** The user for these credentials, or null (unknown, inactive or wrong password: the same answer). */
@@ -110,12 +111,13 @@ export function createAccessRuntime(opts: { db?: PrismaClient; clock?: () => Dat
 
   /** Current role of an active user (a session is re-checked on each action: deactivating cuts access at once). */
   async function current(id: string) {
-    const u = await db.user.findUnique({ where: { id }, select: { id: true, name: true, role: true, active: true } });
-    return u && u.active ? { id: u.id, name: u.name, role: u.role as Role } : null;
+    const u = await db.user.findUnique({ where: { id }, select: { id: true, name: true, role: true, active: true, markets: true } });
+    return u && u.active ? { id: u.id, name: u.name, role: u.role as Role, markets: normalizeMarkets(u.markets) } : null;
   }
 
-  async function update(id: string, change: { role?: Role; active?: boolean; password?: string }) {
+  async function update(id: string, change: { role?: Role; active?: boolean; password?: string; markets?: string[] }) {
     const data: Prisma.UserUpdateInput = {};
+    if (change.markets !== undefined) data.markets = normalizeMarkets(change.markets);
     if (change.role) { if (!ROLES.includes(change.role)) throw new Error("Rol no válido."); data.role = change.role as UserRole; }
     if (change.active !== undefined) data.active = change.active;
     if (change.password !== undefined) {

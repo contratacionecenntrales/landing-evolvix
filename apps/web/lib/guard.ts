@@ -17,7 +17,7 @@ export async function sessionUser(): Promise<SessionUser | null> {
   if (!s || !s.id) return s;
   // a named user: current role and still active?
   const u = await createAccessRuntime().current(s.id);
-  return u ? { id: u.id, name: u.name, role: u.role } : null;
+  return u ? { id: u.id, name: u.name, role: u.role, markets: u.markets } : null;
 }
 
 async function requestMeta() {

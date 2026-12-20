@@ -8,11 +8,15 @@ import { VerdictBadge } from "@/components/verdict-badge";
 import { MARKETPLACE_LABEL } from "@/lib/format";
 import { getRepos, SLOTS } from "@/lib/niche";
 import { CreateNicheForm } from "./create-form";
+import { currentMarket, inMarket } from "@/lib/market";
+import { MarketScope } from "@/components/market-scope";
 
 export const dynamic = "force-dynamic";
 
 export default async function NichesPage() {
-  const niches = await getRepos().projects.list();
+  const [all, market] = await Promise.all([getRepos().projects.list(), currentMarket()]);
+  const niches = all.filter((n) => inMarket(market.space, n.marketplace));
+  const offered = market.global ? MARKETPLACES : MARKETPLACES.filter((id) => market.space.marketplaces.includes(id));
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <header>
@@ -21,12 +25,13 @@ export default async function NichesPage() {
           Cada nicho tiene una casilla por informe de Helium 10. Cada archivo va a su agente responsable:{" "}
           {SLOTS.map((r) => `${REPORT_SPECS[r].label} → ${AGENTS[REPORT_SPECS[r].owner].name}`).join(" · ")}.
         </p>
+        <div className="mt-2"><MarketScope market={market} hidden={all.length - niches.length} /></div>
       </header>
 
       <Card>
         <CardHeader><CardTitle>Nuevo nicho</CardTitle></CardHeader>
         <CardContent>
-          <CreateNicheForm marketplaces={MARKETPLACES.map((id) => ({ id, label: MARKETPLACE_LABEL[id] ?? id }))} />
+          <CreateNicheForm marketplaces={offered.map((id) => ({ id, label: MARKETPLACE_LABEL[id] ?? id }))} />
         </CardContent>
       </Card>
 

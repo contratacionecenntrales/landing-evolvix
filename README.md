@@ -24,6 +24,14 @@ pnpm test && pnpm typecheck
 - Cada sala abre con una línea de lo que hace; el método completo está en «Cómo funciona».
 - Para añadir una sala: `apps/web/lib/nav.ts` (menú, migas de pan y ⌘K salen de ahí) y `PageHeader` en la página.
 
+## Mercados por país (selector tipo agencia)
+
+- Arriba del menú lateral está el **selector de mercado**: Todos, EE. UU., Reino Unido, Unión Europea, España, Alemania, Francia, Italia.
+  Un clic (o ⌘K → «Mercado: …») y Nichos, Productos, Alertas y Top 5 muestran solo ese país.
+- **Mercados** (`/mercados`): una tarjeta por país con sus cifras; pulsa una para entrar.
+- **Usuarios por país**: en «Usuarios» marca los países que ve cada persona (ninguno = todos). El propietario los ve todos.
+- El resto de salas (Director, Cerebro, enjambre…) trabajan para toda la empresa.
+
 ## Escáner de catálogo (Amazon, Walmart, eBay, Etsy y más)
 
 `/escaner` barre por palabra clave Amazon US y los 5 de Europa, Walmart, eBay, Etsy, TikTok Shop, Temu y AliExpress, une la misma ficha en todos y

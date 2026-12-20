@@ -6,6 +6,8 @@ import { dateTime, MARKETPLACE_LABEL, money, pct } from "@/lib/format";
 import { productsOverview } from "@/lib/ops";
 import { STUDY_CLASS_LABEL } from "@/lib/ops-labels";
 import { StudyNowForm } from "./forms";
+import { currentMarket, productInMarket } from "@/lib/market";
+import { MarketScope } from "@/components/market-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -14,13 +16,15 @@ const SHORT: Record<string, string> = { AMAZON_US: "US", AMAZON_UK: "UK", AMAZON
 const DOT: Record<string, string> = { VIABLE: "bg-good", MARGEN_INSUFICIENTE: "bg-critical", AMAZON_RETAIL: "bg-critical", SIN_PRESENCIA: "bg-line", SIN_ECONOMIA: "bg-warning", SIN_DATOS: "bg-critical" };
 
 export default async function ProductsPage() {
-  const products = await productsOverview();
+  const [all, market] = await Promise.all([productsOverview(), currentMarket()]);
+  const products = all.filter((p) => productInMarket(market.space, p));
   const studied = products.filter((p) => p.study);
   return (
     <div className="mx-auto flex max-w-7xl flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Productos y mercados</h1>
+          <div className="mt-1"><MarketScope market={market} hidden={all.length - products.length} /></div>
           <p className="max-w-3xl text-sm text-ink-2">
             Cada producto con sus imágenes del catálogo de Amazon y un estudio de mercado en los 6 marketplaces de Amazon (US, UK, DE, FR, IT, ES):
             precio de la Buy Box, competencia, Amazon Retail, tarifas reales de SP-API y rentabilidad calculada por el Gatekeeper.

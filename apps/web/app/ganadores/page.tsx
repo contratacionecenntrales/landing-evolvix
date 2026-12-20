@@ -8,6 +8,8 @@ import { StatTile } from "@/components/stat-tile";
 import { AUTOPILOT_POLICY } from "@evolvix/ops";
 import { getWinners } from "@/lib/winners";
 import { recomputeWinnersAction } from "./actions";
+import { currentMarket, inMarket } from "@/lib/market";
+import { MarketScope } from "@/components/market-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +19,11 @@ const CONFIDENCE = { ALTA: "border-good text-good-text", MEDIA: "border-warning"
 
 export default async function GanadoresPage() {
   const w = getWinners();
-  const [today, history] = await Promise.all([w.today(), w.history(7)]);
+  const [today, history, market] = await Promise.all([w.today(), w.history(7), currentMarket()]);
   const shown = today ?? history[0] ?? null;
-  const r = shown?.report ?? null;
-  const brands = shown?.brands ?? [];
+  const mine = <T extends { marketplace: string }>(xs: T[]) => xs.filter((p) => inMarket(market.space, p.marketplace));
+  const r = shown ? { ...shown.report, picks: mine(shown.report.picks) } : null;
+  const brands = (shown?.brands ?? []).filter((b) => market.global || b.marketplaces.some((m) => inMarket(market.space, m)));
   const proposed = brands.filter((b) => b.status === "PROPUESTA");
   const g = w.policy.gates;
   return (
@@ -33,6 +36,7 @@ export default async function GanadoresPage() {
           que superan todos los filtros con colchón; el Arquitecto de marcas agrupa los ganadores en marcas por sector y sub-nicho.
           Nadie puede garantizar el éxito: lo que sí se garantiza es que ningún producto entra sin superar cada filtro, y que si no hay
           {` ${w.policy.picksPerDay}`} buenos la lista sale más corta en lugar de rellenarse.</>}
+        meta={<MarketScope market={market} hidden={shown ? shown.report.picks.length - (r?.picks.length ?? 0) : 0} />}
         actions={<form action={recomputeWinnersAction}>
           <Button type="submit" variant="outline" data-testid="winners-recompute"><RefreshCw aria-hidden className="size-4" />Recalcular ahora</Button>
         </form>}
@@ -142,7 +146,7 @@ export default async function GanadoresPage() {
               {history.map((h) => (
                 <li key={h.reportDate} className="flex flex-wrap gap-2 py-2">
                   <span className="w-24 font-mono">{h.reportDate}</span>
-                  <span>{h.report.picks.length ? h.report.picks.map((p) => p.name).join(" · ") : "Ninguno supera todos los filtros"}</span>
+                  <span>{mine(h.report.picks).length ? mine(h.report.picks).map((p) => p.name).join(" · ") : "Ninguno supera todos los filtros"}</span>
                   <span className="ml-auto text-xs text-ink-2">{h.report.qualified}/{h.report.evaluated} · {h.brands.filter((b) => b.status === "PROPUESTA").length} marca(s)</span>
                 </li>
               ))}
