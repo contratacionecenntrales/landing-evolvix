@@ -11,6 +11,27 @@ AWS añade copias de seguridad fuera del servidor, una base de datos gestionada 
 \*Orientativo: comprueba los precios de tu región en la calculadora de AWS (calculator.aws). Región: **us-east-1 (Norte de Virginia)**, porque
 vendemos en EE. UU. **No uses** Amplify ni Lambda: el worker trabaja 24/7 (piloto cada 30 min, colas, latido) y los paneles van en directo.
 
+## La vía rápida: todo en un comando desde CloudShell (EC2)
+
+Sin terminal en tu ordenador, sin archivo `.pem` y sin SSH. En la consola de AWS (región **us-east-1**):
+
+1. Abre **CloudShell** (icono `>_` arriba a la derecha).
+2. **Acciones → Cargar archivo** → `evolvix-app.zip`.
+3. Pega:
+   ```bash
+   unzip -jo evolvix-app.zip evolvix-commerce-os/deploy/aws/lanzar.sh && bash lanzar.sh --dominio evolvixglobal.es
+   ```
+   (opcional `--tipo m7i.2xlarge` para más potencia, `--disco 200`, `--sin-ia`). Pide la clave de OpenAI sin mostrarla (Enter para después).
+4. Pon en Hostalia el registro A del dominio con la IP que muestra. Al terminar (~15 min) enseña la dirección y la contraseña;
+   si cierras CloudShell, `bash lanzar.sh --estado` las vuelve a mostrar.
+
+`deploy/aws/lanzar.sh` crea, y reutiliza si lo repites: bucket S3 privado con el paquete, rol `evolvix-servidor` (Session Manager, leer el
+paquete y `/evolvix/*` de Parameter Store; sin claves de acceso en el servidor), Elastic IP, grupo de seguridad con **solo 80 y 443** (SSH
+cerrado), instancia Ubuntu 24.04 con IMDSv2 y disco gp3 cifrado que al arrancar ejecuta `instalar.sh`, `potencia.sh` e `ia.sh` sin preguntas,
+y una política de **copia diaria del disco** (Data Lifecycle Manager, 7 días). La contraseña de acceso y la clave de OpenAI quedan
+cifradas (SecureString) en Parameter Store; ninguna pasa por la línea de comandos ni por los registros. Consola del servidor: EC2 →
+Instancias → evolvix → Conectar → **Session Manager**. Registro del arranque: `/var/log/evolvix-lanzar.log`.
+
 ## Servidor potente: usar toda la máquina
 
 Con una instancia grande (por ejemplo **EC2 m7i.4xlarge**: 16 vCPU y 64 GB; o el plan más alto de Lightsail), el sistema se adapta solo:

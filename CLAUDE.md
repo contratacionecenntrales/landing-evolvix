@@ -151,7 +151,7 @@ evolvix/
 ├── docs/mejora-continua.md       # F14: protocolo del agente de código (cada 6 h, una mejora por pasada en su rama)
 ├── Dockerfile · docker-compose.prod.yml · .env.production.example   # F12·E3: servidor (web, worker, migraciones, HTTPS)
 ├── deploy/Caddyfile              # HTTPS, compresión y reparto entre las copias de la web
-├── deploy/aws/                   # README.md (Lightsail + RDS, paso a paso; servidor potente) · potencia.sh (usa toda la máquina) · migrar-a-rds.sh (Docker → RDS con comprobación de filas y vuelta atrás automática)
+├── deploy/aws/                   # README.md (Lightsail + RDS, paso a paso; servidor potente) · lanzar.sh (EC2 en un comando desde CloudShell: S3, rol, IP fija, 80/443, instalación sin preguntas, copia diaria del disco) · potencia.sh (usa toda la máquina) · migrar-a-rds.sh (Docker → RDS con comprobación de filas y vuelta atrás automática)
 ├── deploy/hostalia/              # db.sh (funciones de base de datos: Docker o externa) · instalar.sh (Docker, cortafuegos, secretos generados en el servidor, HTTPS, copia diaria) · ia.sh (clave de OpenAI y modelos) · actualizar.sh · copia.sh · captura.sh (F12·E2) · guía
 ├── .env.example
 ├── apps/
@@ -1354,6 +1354,14 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Probado con la pila de producción completa (imagen Docker, HTTPS con Caddy) simulando 16 vCPU / 64 GB: 8 copias sanas, Caddy con 8 destinos,
     Postgres con 278 conexiones y 6,4 GB de `shared_buffers`, worker con 32 agentes a la vez, acceso con contraseña, salas y directo (SSE) por Caddy.
   - 653 tests (… · 201 ops · 40 integración · …).
+
+- **Servidor de AWS en un comando** (2026-12-20; el CEO: «Haz todo lo que falta»): `deploy/aws/lanzar.sh` se ejecuta en AWS CloudShell con el zip
+  subido y crea todo en su cuenta (idempotente): bucket S3 privado con el paquete, rol `evolvix-servidor` (Session Manager + S3 + `/evolvix/*`),
+  Elastic IP, grupo de seguridad con solo 80/443, EC2 Ubuntu 24.04 (IMDSv2, gp3 cifrado) cuyo arranque espera a la IP fija y ejecuta `instalar.sh`
+  e `ia.sh` sin preguntas (`IA_NO_INTERACTIVO=1`), copia diaria del disco con DLM, y muestra la contraseña al terminar (`--estado` la repite).
+  Clave de OpenAI y contraseña cifradas en Parameter Store, nunca en la línea de comandos ni en los registros. Queda fuera de AWS solo el registro
+  A en Hostalia. **Error corregido**: `ia.sh` salía en silencio en un servidor nuevo (`current` con `pipefail` cuando aún no había modelo guardado).
+  Probado con la AWS CLI simulada (flujo completo y arranque del servidor con `ia.sh` real); no se puede probar contra una cuenta real desde aquí.
 
 ### Estado del sistema (2026-12-12)
 

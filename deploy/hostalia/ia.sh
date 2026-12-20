@@ -5,7 +5,11 @@
 # Pide la clave de la API de OpenAI SIN mostrarla en pantalla, el modelo de chat y (opcional) el de embeddings, los guarda
 # en .env.production (permisos 600), aplica los cambios y comprueba la conexión con una llamada gratuita de solo lectura
 # (lista del modelo: no se envía ningún prompt). La clave nunca sale del servidor: no pasa por el chat, ni por git, ni por logs.
+#
+# Sin preguntas (lo usa deploy/aws/lanzar.sh al arrancar el servidor): IA_NO_INTERACTIVO=1 con las variables IA_OPENAI_API_KEY,
+# IA_MODELO, IA_RAZONAMIENTO (on|off) e IA_EMBEDDINGS (opcional) en el entorno del proceso.
 set -euo pipefail
+batch="${IA_NO_INTERACTIVO:-0}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 [[ -f .env.production ]] || { echo "Falta .env.production: instala primero con deploy/hostalia/instalar.sh." >&2; exit 1; }
@@ -22,33 +26,38 @@ put() {
   printf '%s=%s\n' "$key" "$value" >> "$tmp"
   mv "$tmp" .env.production
 }
-current() { grep -E "^$1=" .env.production | tail -1 | cut -d= -f2-; }
+current() { { grep -E "^$1=" .env.production || true; } | tail -1 | cut -d= -f2-; }
 
 echo "▸ IA de OpenAI para los agentes, los Managers y Jarvis"
 echo "  Necesitas una API key de un proyecto de platform.openai.com (Billing con límite de gasto activado)."
-if [[ -n "$(current OPENAI_API_KEY)" ]]; then
+if [[ "$batch" == 1 ]]; then change_key=1
+elif [[ -n "$(current OPENAI_API_KEY)" ]]; then
   read -r -p "  Ya hay una OPENAI_API_KEY guardada. ¿Sustituirla? [s/N] " r
   [[ "$r" =~ ^[sS]$ ]] && change_key=1 || change_key=0
 else change_key=1; fi
 if [[ "$change_key" == 1 ]]; then
-  read -r -s -p "  Pega la API key (no se mostrará): " key; echo
+  if [[ "$batch" == 1 ]]; then key="${IA_OPENAI_API_KEY:-}"; unset IA_OPENAI_API_KEY
+  else read -r -s -p "  Pega la API key (no se mostrará): " key; echo; fi
   [[ "$key" =~ ^sk-[A-Za-z0-9_-]{20,}$ ]] || { echo "  Eso no parece una API key de OpenAI (empieza por sk-). No se ha guardado nada." >&2; exit 1; }
   put OPENAI_API_KEY "$key"
   unset key
 fi
 
 model_now="$(current EVOLVIX_LLM_MODEL)"
-read -r -p "  Id del modelo de chat (con llamadas a funciones)${model_now:+ [$model_now]}: " model
+if [[ "$batch" == 1 ]]; then model="${IA_MODELO:-}"
+else read -r -p "  Id del modelo de chat (con llamadas a funciones)${model_now:+ [$model_now]}: " model; fi
 model="${model:-$model_now}"
 [[ -n "$model" && "$model" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "  Falta un id de modelo válido (cópialo de platform.openai.com → Models)." >&2; exit 1; }
 put EVOLVIX_LLM_MODEL "$model"
 put EVOLVIX_LLM_PROVIDER openai
 
-read -r -p "  ¿Es un modelo de razonamiento (usa niveles de esfuerzo)? [s/N] " r
+if [[ "$batch" == 1 ]]; then [[ "${IA_RAZONAMIENTO:-off}" == on ]] && r=s || r=n
+else read -r -p "  ¿Es un modelo de razonamiento (usa niveles de esfuerzo)? [s/N] " r; fi
 [[ "$r" =~ ^[sS]$ ]] && put EVOLVIX_LLM_REASONING on || put EVOLVIX_LLM_REASONING off
 
 emb_now="$(current EVOLVIX_EMBEDDING_MODEL)"
-read -r -p "  Id del modelo de embeddings para la memoria de Jarvis (vacío = memoria léxica)${emb_now:+ [$emb_now]}: " emb
+if [[ "$batch" == 1 ]]; then emb="${IA_EMBEDDINGS:-}"
+else read -r -p "  Id del modelo de embeddings para la memoria de Jarvis (vacío = memoria léxica)${emb_now:+ [$emb_now]}: " emb; fi
 emb="${emb:-$emb_now}"
 if [[ -n "$emb" ]]; then
   [[ "$emb" =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "  Id de embeddings no válido." >&2; exit 1; }
