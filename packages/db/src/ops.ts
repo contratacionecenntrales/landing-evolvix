@@ -14,6 +14,12 @@ const json = (v: unknown) => v as Prisma.InputJsonValue;
 const n = (d: Prisma.Decimal | null) => (d === null ? null : Number(d));
 
 /** Postgres implementation of the operations port + the queries of the Operations/Alerts screens. */
+/** Mercados: an alert belongs to a market by its own marketplace or, when it has none, by its product's main one. */
+function alertsInMarket(marketplaces?: Marketplace[] | null): Prisma.AlertWhereInput {
+  if (!marketplaces) return {};
+  return { OR: [{ marketplace: { in: marketplaces } }, { marketplace: null, product: { primaryMarketplace: { in: marketplaces } } }] };
+}
+
 export class OpsRepo implements OpsStore {
   constructor(private readonly db: PrismaClient, private readonly evaluations: EvaluationsRepo) {}
 
@@ -244,13 +250,7 @@ export class OpsRepo implements OpsStore {
 
   /** `marketplaces` (Mercados): the alert's marketplace, or the product's main one when the alert has none. */
   alerts(filter: { status?: AlertStatus[]; limit?: number; marketplaces?: Marketplace[] | null } = {}) {
-    const where: Prisma.AlertWhereInput = filter.status ? { status: { in: filter.status } } : {};
-    if (filter.marketplaces) {
-      where.OR = [
-        { marketplace: { in: filter.marketplaces } },
-        { marketplace: null, product: { primaryMarketplace: { in: filter.marketplaces } } },
-      ];
-    }
+    const where: Prisma.AlertWhereInput = { ...(filter.status ? { status: { in: filter.status } } : {}), ...alertsInMarket(filter.marketplaces) };
     return this.db.alert.findMany({
       where,
       orderBy: [{ status: "asc" }, { severity: "asc" }, { lastSeenAt: "desc" }],
@@ -259,8 +259,9 @@ export class OpsRepo implements OpsStore {
     });
   }
 
-  async alertCounts() {
-    const rows = await this.db.alert.groupBy({ by: ["status", "severity"], _count: { _all: true } });
+  /** Sidebar counter; `marketplaces` limits it to the market chosen in the switcher (null = every market). */
+  async alertCounts(marketplaces?: Marketplace[] | null) {
+    const rows = await this.db.alert.groupBy({ by: ["status", "severity"], where: alertsInMarket(marketplaces), _count: { _all: true } });
     const out = { open: 0, acknowledged: 0, critical: 0 };
     for (const r of rows) {
       if (r.status === "OPEN") out.open += r._count._all;

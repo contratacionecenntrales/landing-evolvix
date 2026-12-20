@@ -41,12 +41,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </html>
     );
   }
-  const [counts, learning, improvements, inbox, market] = await Promise.all([alertCounts(), learningNotice(), improvementNotice(), autopilotNotice(), currentMarket()]);
+  const market = await currentMarket();
+  const [counts, learning, improvements, inbox] = await Promise.all([alertCounts(market.filter), learningNotice(), improvementNotice(), autopilotNotice()]);
   const sw = (m: MarketSpace): SwitcherMarket => ({ key: m.key, name: m.name, code: m.code, currency: m.currency, stripes: m.stripes, marketplaces: m.marketplaces.length });
   const learningPending = (learning?.pendingCalibration ? 1 : 0) + (learning?.awaitingTacos.length ?? 0);
   const mode = process.env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX";
   const badges: Partial<Record<NavBadgeKey, SidebarBadge>> = {
-    alerts: { count: counts.open + counts.acknowledged, tone: counts.critical ? "critical" : "neutral", title: `${counts.open} nuevas · ${counts.critical} críticas`, testId: "alerts-badge" },
+    alerts: { count: counts.open + counts.acknowledged, tone: counts.critical ? "critical" : "neutral", title: `${counts.open} nuevas · ${counts.critical} críticas${market.global ? "" : ` · ${market.space.name}`}`, testId: "alerts-badge" },
     learning: {
       count: learningPending, tone: learning?.pendingCalibration ? "warning" : "neutral", testId: "learning-badge",
       title: [learning?.pendingCalibration ? `calibración ${learning.pendingCalibration.version} pendiente de tu decisión` : "", learning?.awaitingTacos.length ? `${learning.awaitingTacos.length} lanzamiento(s) esperan tu TACoS` : ""].filter(Boolean).join(" · "),

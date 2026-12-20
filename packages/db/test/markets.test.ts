@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { allowedMarkets, marketSpace, resolveMarket } from "@evolvix/ops";
-import { createAccessRuntime, createMarketsRuntime } from "../src/index.js";
+import { createAccessRuntime, createMarketsRuntime, EvaluationsRepo, OpsRepo } from "../src/index.js";
 
 const url = process.env.TEST_DATABASE_URL;
 const db = url ? new PrismaClient({ datasources: { db: { url } } }) : undefined;
@@ -10,6 +10,7 @@ describe.skipIf(!url)("Mercados (PostgreSQL integration)", () => {
   const tag = `${process.pid}.${Date.now().toString(36)}`;
   const ids: { users: string[]; projects: string[] } = { users: [], projects: [] };
   afterAll(async () => {
+    await db!.alert.deleteMany({ where: { product: { projectId: { in: ids.projects } } } });
     await db!.product.deleteMany({ where: { projectId: { in: ids.projects } } });
     await db!.researchProject.deleteMany({ where: { id: { in: ids.projects } } });
     await db!.user.deleteMany({ where: { id: { in: ids.users } } });
@@ -33,7 +34,7 @@ describe.skipIf(!url)("Mercados (PostgreSQL integration)", () => {
   it("counts niches and products per market from the tables", { timeout: 30_000 }, async () => {
     const es = await db!.researchProject.create({ data: { name: `Mercados ES ${tag}`, marketplace: "AMAZON_ES" } });
     ids.projects.push(es.id);
-    await db!.product.create({ data: { name: `Producto ES ${tag}`, category: "Hogar", primaryMarketplace: "AMAZON_ES", projectId: es.id, lengthCm: 10, widthCm: 10, heightCm: 5, weightKg: 0.2, attributes: {} } });
+    const product = await db!.product.create({ data: { name: `Producto ES ${tag}`, category: "Hogar", primaryMarketplace: "AMAZON_ES", projectId: es.id, lengthCm: 10, widthCm: 10, heightCm: 5, weightKg: 0.2, attributes: {} } });
     const rt = createMarketsRuntime({ db: db! });
     const before = await rt.facts();
     const [spain, uk] = await rt.cards([marketSpace("ES")!, marketSpace("UK")!]);
@@ -42,5 +43,22 @@ describe.skipIf(!url)("Mercados (PostgreSQL integration)", () => {
     expect(spain!.products).toBeGreaterThanOrEqual(1);
     expect(before.niches.some((n) => n.marketplace === "AMAZON_ES")).toBe(true);
     expect(uk!.key).toBe("UK");
+  });
+
+  it("counts the sidebar alerts of the chosen market only", { timeout: 30_000 }, async () => {
+    const ops = new OpsRepo(db!, new EvaluationsRepo(db!));
+    const product = await db!.product.findFirstOrThrow({ where: { projectId: { in: ids.projects } } });
+    const at = new Date("2031-02-01T10:00:00Z");
+    const mk = (key: string, marketplace: "AMAZON_ES" | null, severity: "CRITICAL" | "WARNING") => db!.alert.create({ data: {
+      key: `${key}-${tag}`, kind: "TEST", severity, stateful: false, productId: product.id, marketplace, title: "t", body: "b", data: {}, firstSeenAt: at, lastSeenAt: at,
+    } });
+    const before = { es: await ops.alertCounts(["AMAZON_ES", "TIKTOK_ES"]), uk: await ops.alertCounts(["AMAZON_UK", "TIKTOK_UK"]), all: await ops.alertCounts() };
+    await mk("es-own", "AMAZON_ES", "CRITICAL");
+    await mk("es-product", null, "WARNING");
+    const es = await ops.alertCounts(["AMAZON_ES", "TIKTOK_ES"]);
+    expect(es.open - before.es.open).toBe(2);
+    expect(es.critical - before.es.critical).toBe(1);
+    expect(await ops.alertCounts(["AMAZON_UK", "TIKTOK_UK"])).toEqual(before.uk);
+    expect((await ops.alertCounts()).open - before.all.open).toBe(2);
   });
 });

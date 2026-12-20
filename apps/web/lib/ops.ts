@@ -1,5 +1,6 @@
 import "server-only";
 import { createOpsRuntime, type OpsRuntime } from "@evolvix/db";
+import type { Marketplace } from "@prisma/client";
 import type { JobQueue } from "@evolvix/ops";
 import { OPS_POLICY } from "@evolvix/ops";
 
@@ -17,9 +18,9 @@ export function getQueue(): Promise<JobQueue> {
   return queue;
 }
 
-export async function alertCounts() {
+export async function alertCounts(marketplaces?: Marketplace[] | null) {
   try {
-    return await getOps().repos.ops.alertCounts();
+    return await getOps().repos.ops.alertCounts(marketplaces);
   } catch {
     return { open: 0, acknowledged: 0, critical: 0 };
   }
