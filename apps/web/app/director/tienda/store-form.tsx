@@ -11,7 +11,9 @@ const GROUPS: Array<{ label: string; items: Array<[string, string]> }> = [
   { label: "Reino Unido", items: [["AMAZON_UK", "Amazon UK"], ["TIKTOK_UK", "TikTok UK"]] },
 ];
 
-export function StoreForm({ productEur, marketplaces, niche, niches, canEdit }: { productEur: number; marketplaces: string[]; niche: string | null; niches: string[]; canEdit: boolean }) {
+/** `only` = the marketplaces of the market chosen in the switcher (a country store sells only there); null = all. */
+export function StoreForm({ productEur, marketplaces, niche, niches, canEdit, only = null }: { productEur: number; marketplaces: string[]; niche: string | null; niches: string[]; canEdit: boolean; only?: readonly string[] | null }) {
+  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter(([id]) => !only || only.includes(id)) })).filter((g) => g.items.length);
   const [state, action, pending] = useActionState<DirectorFormState, FormData>(planStoreAction, { error: null });
   const lead = marketplaces[0] ?? "AMAZON_US";
   return (
@@ -22,7 +24,7 @@ export function StoreForm({ productEur, marketplaces, niche, niches, canEdit }: 
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-ink">Marketplace principal (recibe el stock)
           <select name="lead" defaultValue={lead} className="h-9 rounded-md border border-line bg-surface px-2 text-sm text-ink">
-            {GROUPS.flatMap((g) => g.items).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            {groups.flatMap((g) => g.items).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs font-medium text-ink">Nicho de la tienda
@@ -33,7 +35,7 @@ export function StoreForm({ productEur, marketplaces, niche, niches, canEdit }: 
         </label>
       </fieldset>
       <fieldset disabled={!canEdit} className="grid gap-3 sm:grid-cols-3">
-        {GROUPS.map((g) => (
+        {groups.map((g) => (
           <div key={g.label} className="rounded-lg border border-line bg-surface-2 p-3">
             <legend className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-ink-2">{g.label}</legend>
             <div className="flex flex-wrap gap-x-4 gap-y-1.5">

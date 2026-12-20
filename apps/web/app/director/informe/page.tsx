@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, Td, Th } from "@/components/ui/table";
 import { getDirector } from "@/lib/director";
+import { currentMarket } from "@/lib/market";
+import { MarketScope } from "@/components/market-scope";
 import { RigorCard } from "../rigor-card";
 import { PrintButton } from "./print-button";
 
@@ -20,11 +22,13 @@ const STANCE = {
 } as const;
 
 export default async function DossierPage() {
-  const r = await getDirector().dossier();
+  const market = await currentMarket();
+  const r = await getDirector().dossier(market.space.key);
   if (!r) {
     return (
       <div className="flex flex-col gap-4">
         <h1 className="flex items-center gap-2 text-xl font-semibold"><FileText aria-hidden className="size-5" />Informe del nicho</h1>
+        <MarketScope market={market} />
         <p className="text-sm text-ink-2">El Director aún no ha elegido producto: no hay nicho que explicar. Vuelve a <Link className="underline" href="/director">Director</Link>.</p>
       </div>
     );
@@ -38,6 +42,7 @@ export default async function DossierPage() {
         <div>
           <Link href="/director" className="inline-flex items-center gap-1 text-xs text-ink-2 hover:underline print:hidden"><ArrowLeft aria-hidden className="size-3" />Director de Proyecto</Link>
           <h1 className="flex items-center gap-2 text-xl font-semibold" data-testid="dossier-title"><FileText aria-hidden className="size-5" />{d.title}</h1>
+          <div className="my-1 print:hidden"><MarketScope market={market} /></div>
           <p className="text-xs text-ink-2">
             {p.niche ? <>Nicho <Link className="underline" href={`/nichos/${p.niche.projectId}`}>{p.niche.name}</Link> · </> : null}
             {p.category} · {p.marketplace}{p.asin ? ` · ASIN ${p.asin}` : ""} · plan del {d.date} · {d.policyVersion}{d.mode === "SANDBOX" ? " · SANDBOX (datos de demostración)" : ""}

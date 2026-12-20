@@ -1300,9 +1300,12 @@ model DirectorPlan {
   productId               String?
   plan                    Json
   createdBy               String?
+  /// Market (country workspace) the plan was made for: GLOBAL = the CEO's decision (Amazon US); a country plans on its Amazon.
+  market                  String   @default("GLOBAL")
   createdAt               DateTime @default(now())
 
   @@index([createdAt])
+  @@index([market, createdAt])
 }
 
 /// Agente de Contacto con Proveedores: one conversation per product × factory (request for quotation, follow-ups, reply).

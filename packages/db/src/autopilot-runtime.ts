@@ -208,7 +208,12 @@ export function createAutopilotRuntime(opts: {
         const brands = w.brands.filter((b) => b.status === "PROPUESTA").length;
         // the Director de Proyecto re-plans the first investment with today's Top 5 (a failure here never fails the Top 5)
         let plan = "";
-        try { plan = ` · Director: ${(await director.run(`autopilot:${cycleId}`)).plan.status}`; }
+        // … and one plan per country with products evaluated on its Amazon (pure calculations, same read of the pipeline)
+        try {
+          const runs = await director.runAll(`autopilot:${cycleId}`);
+          plan = ` · Director: ${runs[0]!.plan.status}`;
+          if (runs.length > 1) plan += ` (por país: ${runs.slice(1).map((r) => `${r.market} ${r.plan.status}`).join(", ")})`;
+        }
         catch (e) { plan = ` · Director: no pudo planificar (${shortError(e)})`; }
         // the Analista de vendedores refreshes its daily report (a failure here never fails the Top 5)
         try { const si = (await sellerIntel.run(`autopilot:${cycleId}`)).report.summary; plan += ` · Vendedores: ${si.sellers} (${si.newSellers} nuevos, ${si.works} les funciona)`; }

@@ -4,6 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, Td, Th } from "@/components/ui/table";
 import { getDirector } from "@/lib/director";
+import { currentMarket } from "@/lib/market";
+import { MarketScope } from "@/components/market-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -20,11 +22,13 @@ function Swatch({ hex, name }: { hex: string; name: string }) {
 }
 
 export default async function StudioPage() {
-  const r = await getDirector().studio();
+  const market = await currentMarket();
+  const r = await getDirector().studio(market.space.key);
   if (!r) {
     return (
       <div className="flex flex-col gap-4">
         <h1 className="text-xl font-semibold">Estudio creativo · Marketing y Diseño</h1>
+        <MarketScope market={market} />
         <p className="text-sm text-ink-2">El Director aún no ha elegido producto (o su evaluación no está guardada): no hay lanzamiento que preparar. Vuelve a <Link className="underline" href="/director">Director</Link>.</p>
       </div>
     );
@@ -39,6 +43,7 @@ export default async function StudioPage() {
           <Link href="/director" className="mb-2 inline-flex items-center gap-1 text-xs text-ink-2 hover:text-ink"><ArrowLeft aria-hidden className="size-3" />Director de Proyecto</Link>
           <h1 className="text-2xl font-bold tracking-tight" data-testid="studio-title">Estudio creativo · «{s.product}»</h1>
           <p className="mt-1 max-w-3xl text-sm text-ink-2" data-testid="studio-headline">{s.headline}</p>
+          <div className="mt-2 print:hidden"><MarketScope market={market} /></div>
         </div>
         <Badge className={STATUS[s.status].cls}>{STATUS[s.status].label}</Badge>
       </header>

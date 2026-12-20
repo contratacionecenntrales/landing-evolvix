@@ -10,7 +10,7 @@
  */
 import { evaluatePortfolio, MARKETPLACES, type CandidateInput } from "@evolvix/gatekeeper";
 import {
-  AUTOPILOT_POLICY, DIRECTOR_POLICY, STORE_POLICY, storePlan, storeLines, creativeStudio, type CreativeStudio, directorLines, nicheDossier, type Dossier, type XrayRow, directorOrders, directorPlan, directorTeam, localClock, teamVerdict,
+  AUTOPILOT_POLICY, DIRECTOR_POLICY, MARKET_SPACES, marketSpace, marketTarget, marketplaceLabel, type MarketKey, STORE_POLICY, storePlan, storeLines, creativeStudio, type CreativeStudio, directorLines, nicheDossier, type Dossier, type XrayRow, directorOrders, directorPlan, directorTeam, localClock, teamVerdict,
   type DirectorBudget, type DirectorCandidate, type DirectorOrders, type DirectorPlan, type DirectorPolicy, type TeamFacts, type TeamProposal, type TeamVerdict,
 } from "@evolvix/ops";
 import { ORG } from "@evolvix/intelligence";
@@ -28,7 +28,7 @@ type Brief = { managerKey: string; evaluationId: string; recommendation: string;
 
 type Env = Record<string, string | undefined>;
 
-export interface DirectorRun { id: string; plan: DirectorPlan; lines: string[] }
+export interface DirectorRun { id: string; plan: DirectorPlan; lines: string[]; market: MarketKey; target: string | null }
 
 export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; clock?: () => Date; policy?: DirectorPolicy } = {}) {
   const db = opts.db ?? getPrisma();
@@ -78,9 +78,14 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     };
   }
 
-  /** The budget of the last plan (the CEO's choice), or the policy's default. */
-  async function currentBudget(): Promise<DirectorBudget> {
-    const last = await db.directorPlan.findFirst({ orderBy: { createdAt: "desc" }, select: { productEur: true, ppcCapEur: true, includeLaunchExtras: true, plan: true } });
+  /**
+   * The budget of the last plan of the market (the CEO's choice), else the last global one, else the policy's default. In a
+   * country the store sells only on that country's marketplaces, its Amazon first (it receives the stock).
+   */
+  async function currentBudget(market: MarketKey = "GLOBAL"): Promise<DirectorBudget> {
+    const pick = { productEur: true, ppcCapEur: true, includeLaunchExtras: true, plan: true } as const;
+    const last = (market !== "GLOBAL" ? await db.directorPlan.findFirst({ where: { market }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: pick }) : null)
+      ?? await db.directorPlan.findFirst({ where: { market: "GLOBAL" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: pick });
     const saved = (last?.plan as { budget?: DirectorBudget } | undefined)?.budget;
     const store = { marketplaces: saved?.marketplaces?.length ? saved.marketplaces : [...STORE_POLICY.defaultMarketplaces], niche: saved?.niche ?? null };
     return last
@@ -88,15 +93,9 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
       : { productEur: policy.budget.productEur, ppcCapEur: null, includeLaunchExtras: true, ...store };
   }
 
-  async function run(trigger: string, budget?: Partial<DirectorBudget>, createdBy?: string): Promise<DirectorRun> {
-    const now = clock();
+  /** Everything the plans read, computed once (the pipeline stressed with the policy in force, the team, today's Top 5). */
+  async function gather(now: Date) {
     const date = localClock(now.toISOString(), AUTOPILOT_POLICY.timezone).date;
-    const b = { ...(await currentBudget()), ...budget };
-    if (!(b.productEur > 0) || b.productEur > 10_000_000) throw new Error("El presupuesto de producto debe estar entre 1 € y 10.000.000 €.");
-    if (b.ppcCapEur !== null && !(b.ppcCapEur >= 0)) throw new Error("El tope de PPC no puede ser negativo.");
-    const unknown = (b.marketplaces ?? []).filter((m) => !(MARKETPLACES as readonly string[]).includes(m));
-    if (unknown.length) throw new Error(`Marketplace desconocido: ${unknown.join(", ")}.`);
-
     const gatekeeper = (await activeGatekeeperPolicy(db)).policy;
     const items = await repo.pipelineCandidates();
     const portfolio = items.length ? evaluatePortfolio(items.map((i) => ({ ...i.input, id: i.productId } as CandidateInput)), { evaluatedAt: now, policy: gatekeeper }) : null;
@@ -131,25 +130,72 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     const quoteSets = ids.length ? await db.productDataset.findMany({ where: { productId: { in: ids }, kind: "SUPPLIER_QUOTES" }, orderBy: { createdAt: "desc" }, select: { productId: true, rowCount: true } }) : [];
     const supplierQuotes: Record<string, number> = {};
     for (const q of quoteSets) if (!(q.productId in supplierQuotes)) supplierQuotes[q.productId] = q.rowCount;
+    return { date, gatekeeper, candidates, priceBias, supplierQuotes };
+  }
+  type Gathered = Awaited<ReturnType<typeof gather>>;
 
-    const plan = directorPlan({ date, budget: b, candidates, receivingDays: gatekeeper.leadTime.receivingDays, priceBias, supplierQuotes }, policy);
-    // the store: the same budget spread over several sub-niches of one niche, in the marketplaces the CEO chose
-    plan.store = storePlan({
-      date, budget: b, candidates, receivingDays: gatekeeper.leadTime.receivingDays, priceBias, supplierQuotes,
-      settings: { marketplaces: (b.marketplaces ?? []) as MarketplaceId[], niche: b.niche ?? null },
-    }, STORE_POLICY, policy);
-    const row = await db.directorPlan.create({
-      data: {
-        planDate: date, trigger, mode, policyVersion: policy.version, gatekeeperPolicyVersion: gatekeeper.version, status: plan.status,
-        productEur: b.productEur, ppcCapEur: b.ppcCapEur, includeLaunchExtras: b.includeLaunchExtras, productId: plan.chosen?.productId ?? null,
-        plan: plan as unknown as Prisma.InputJsonValue, createdBy: createdBy ?? null, createdAt: now,
-      },
-    });
-    return { id: row.id, plan, lines: [...directorLines(plan), ...storeLines(plan.store)] };
+  /**
+   * Which candidates a market plans and on which marketplace. Global: every candidate, the policy's target (the CEO sells in
+   * the USA). A country: only the products evaluated on its Amazon (the stock is imported for that marketplace).
+   */
+  function scope(g: Gathered, market: MarketKey) {
+    const space = marketSpace(market) ?? marketSpace("GLOBAL")!;
+    const target = marketTarget(space, g.candidates.map((c) => c.input.markets.map((m) => m.marketplace)));
+    const candidates = target ? g.candidates.filter((c) => c.input.markets.some((m) => m.marketplace === target)) : g.candidates;
+    return { space, target, candidates };
   }
 
-  async function latest() {
-    const row = await db.directorPlan.findFirst({ orderBy: { createdAt: "desc" } });
+  async function planFor(g: Gathered, now: Date, trigger: string, market: MarketKey, budget?: Partial<DirectorBudget>, createdBy?: string): Promise<DirectorRun> {
+    const { space, target, candidates } = scope(g, market);
+    const saved = await currentBudget(market);
+    const b = { ...saved, ...budget };
+    if (!(b.productEur > 0) || b.productEur > 10_000_000) throw new Error("El presupuesto de producto debe estar entre 1 € y 10.000.000 €.");
+    if (b.ppcCapEur !== null && !(b.ppcCapEur >= 0)) throw new Error("El tope de PPC no puede ser negativo.");
+    const unknown = (b.marketplaces ?? []).filter((m) => !(MARKETPLACES as readonly string[]).includes(m));
+    if (unknown.length) throw new Error(`Marketplace desconocido: ${unknown.join(", ")}.`);
+    if (target) {
+      // a country store sells only on that country's marketplaces; its Amazon receives the stock unless the CEO chose another lead there
+      const own = (b.marketplaces ?? []).filter((m) => space.marketplaces.includes(m));
+      b.marketplaces = own.length ? own : [target];
+    }
+    const dp: DirectorPolicy = target ? { ...policy, targetMarketplace: target as MarketplaceId } : policy;
+    const input = { date: g.date, budget: b, candidates, receivingDays: g.gatekeeper.leadTime.receivingDays, priceBias: g.priceBias, supplierQuotes: g.supplierQuotes };
+    const plan = directorPlan(input, dp);
+    if (target && !candidates.length) plan.headline = `Ningún producto evaluado en ${marketplaceLabel(target)}: evalúa un nicho de ${space.name} (formulario del nicho, «Otros mercados») para planificar aquí.`;
+    // the store: the same budget spread over several sub-niches of one niche, in the marketplaces the CEO chose
+    plan.store = storePlan({ ...input, settings: { marketplaces: (b.marketplaces ?? []) as MarketplaceId[], niche: b.niche ?? null } }, STORE_POLICY, dp);
+    const row = await db.directorPlan.create({
+      data: {
+        planDate: g.date, trigger, mode, policyVersion: policy.version, gatekeeperPolicyVersion: g.gatekeeper.version, status: plan.status,
+        productEur: b.productEur, ppcCapEur: b.ppcCapEur, includeLaunchExtras: b.includeLaunchExtras, productId: plan.chosen?.productId ?? null,
+        plan: plan as unknown as Prisma.InputJsonValue, createdBy: createdBy ?? null, market: space.key, createdAt: now,
+      },
+    });
+    return { id: row.id, plan, lines: [...directorLines(plan), ...storeLines(plan.store)], market: space.key, target };
+  }
+
+  async function run(trigger: string, budget?: Partial<DirectorBudget>, createdBy?: string, market: MarketKey = "GLOBAL"): Promise<DirectorRun> {
+    const now = clock();
+    return planFor(await gather(now), now, trigger, market, budget, createdBy);
+  }
+
+  /**
+   * The global plan and one per country with products evaluated on its Amazon, from one read of the pipeline (pure
+   * calculations: the team's reviews and missions stay on the global plan, within the autopilot's caps).
+   */
+  async function runAll(trigger: string): Promise<DirectorRun[]> {
+    const now = clock();
+    const g = await gather(now);
+    const out = [await planFor(g, now, trigger, "GLOBAL")];
+    for (const s of MARKET_SPACES) {
+      if (s.key === "GLOBAL" || !scope(g, s.key).candidates.length) continue;
+      out.push(await planFor(g, now, trigger, s.key));
+    }
+    return out;
+  }
+
+  async function latest(market: MarketKey = "GLOBAL") {
+    const row = await db.directorPlan.findFirst({ where: { market }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
     return row ? read(row) : null;
   }
 
@@ -158,14 +204,14 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     return (await latest())?.plan.store?.missions ?? [];
   }
 
-  async function history(limit = 10) {
-    const rows = await db.directorPlan.findMany({ orderBy: { createdAt: "desc" }, take: limit });
+  async function history(limit = 10, market: MarketKey = "GLOBAL") {
+    const rows = await db.directorPlan.findMany({ where: { market }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: limit });
     return rows.map(read);
   }
 
-  function read(row: { id: string; planDate: string; trigger: string; mode: string; policyVersion: string; gatekeeperPolicyVersion: string; status: string; plan: unknown; createdBy: string | null; createdAt: Date }) {
+  function read(row: { id: string; market: string; planDate: string; trigger: string; mode: string; policyVersion: string; gatekeeperPolicyVersion: string; status: string; plan: unknown; createdBy: string | null; createdAt: Date }) {
     return {
-      id: row.id, planDate: row.planDate, trigger: row.trigger, mode: row.mode, policyVersion: row.policyVersion,
+      id: row.id, market: row.market as MarketKey, planDate: row.planDate, trigger: row.trigger, mode: row.mode, policyVersion: row.policyVersion,
       gatekeeperPolicyVersion: row.gatekeeperPolicyVersion, status: row.status, createdBy: row.createdBy,
       createdAt: row.createdAt.toISOString(), plan: row.plan as DirectorPlan,
     };
@@ -193,8 +239,8 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
   }
 
   /** The chosen product of the latest plan with its latest evaluation (null if none or it left the pipeline). */
-  async function chosenNow() {
-    const last = await latest();
+  async function chosenNow(market: MarketKey = "GLOBAL") {
+    const last = await latest(market);
     const c = last?.plan.chosen;
     if (!c) return null;
     const ev = (await latestEvaluations([c.productId])).get(c.productId);
@@ -214,8 +260,8 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
    * The creative studio (Head of Marketing + Head of Design) of the latest plan's chosen product: its latest evaluation input
    * and the brand the Brand Architect put it in. Pure computation over what is stored; read only.
    */
-  async function studio(): Promise<{ planId: string; studio: CreativeStudio } | null> {
-    const last = await latest();
+  async function studio(market: MarketKey = "GLOBAL"): Promise<{ planId: string; studio: CreativeStudio } | null> {
+    const last = await latest(market);
     const chosen = last?.plan.chosen;
     if (!last || !chosen) return null;
     const [evaluation, brandsRow] = await Promise.all([
@@ -228,10 +274,10 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     return { planId: last.id, studio: creativeStudio({ candidate: evaluation.input as unknown as CandidateInput, plan: chosen, brand: brand ? { codename: brand.codename, status: brand.status } : null }) };
   }
 
-  async function team() {
+  async function team(market: MarketKey = "GLOBAL") {
     const now = clock();
-    const chosen = await chosenNow();
-    const last = await latest();
+    const chosen = await chosenNow(market);
+    const last = await latest(market);
     const date = localClock(now.toISOString(), AUTOPILOT_POLICY.timezone).date;
     const said = chosen ? (await opinions([chosen.evaluationId]))(chosen.evaluationId) : null;
     const missionId = chosen ? await lastDirectorMission(now) : null;
@@ -244,7 +290,10 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     const report = winners?.picks as { picks?: Array<{ productId: string }>; screened?: Array<{ productId: string; gate: string | null }> } | null;
     const brands = (winners?.brands ?? []) as Array<{ codename: string; status: string; products: Array<{ productId: string }> }>;
     const screenedGate = chosen ? report?.screened?.find((x) => x.productId === chosen.productId) : undefined;
-    const ord = chosen ? await orders() : { review: null, mission: null, notes: [] };
+    // the autopilot runs the orders of the global plan only (AI and scraper budget); a country plan shows what the team already did
+    const ord: DirectorOrders = !chosen ? { review: null, mission: null, notes: [] }
+      : market === "GLOBAL" ? await orders()
+      : { review: null, mission: null, notes: ["Los encargos del piloto (revisiones del equipo y misiones de los scouts) siguen el plan global; aquí se ve lo que el equipo ya hizo con este producto."] };
     const facts: TeamFacts = {
       now: now.toISOString(),
       org: ORG.map((n) => ({ key: n.key, name: n.name, level: n.level, department: n.department, reportsTo: n.reportsTo })),
@@ -264,7 +313,7 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
       // plans saved before the launch desk have no `desk`
       desk: last?.plan.chosen?.desk ? { departments: last.plan.chosen.desk.departments, specialists: last.plan.chosen.desk.specialists } : null,
     };
-    const st = chosen && last?.plan.chosen?.productId === chosen.productId ? await studio().catch(() => null) : null;
+    const st = chosen && last?.plan.chosen?.productId === chosen.productId ? await studio(market).catch(() => null) : null;
     if (st) facts.studio = { departments: st.studio.departments };
     if (chosen) {
       const threads = await db.supplierThread.findMany({ where: { productId: chosen.productId }, select: { status: true, updatedAt: true } });
@@ -282,8 +331,8 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
    * evaluation, the niche's active Xray, the competitors' photos (SP-API catalog, one call per ASIN, never invented: an ASIN
    * without a photo says so) and the Brand Architect's latest brands. Read only.
    */
-  async function dossier(): Promise<{ planId: string; dossier: Dossier } | null> {
-    const last = await latest();
+  async function dossier(market: MarketKey = "GLOBAL"): Promise<{ planId: string; dossier: Dossier } | null> {
+    const last = await latest(market);
     const chosen = last?.plan.chosen;
     if (!last || !chosen) return null;
     const pid = chosen.productId;
@@ -339,7 +388,7 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     return { planId: last.id, dossier: d };
   }
 
-  return { run, latest, history, storeThemes, currentBudget, orders, team, dossier, studio, policy };
+  return { run, runAll, latest, history, storeThemes, currentBudget, orders, team, dossier, studio, policy };
 }
 
 export type DirectorRuntime = ReturnType<typeof createDirectorRuntime>;

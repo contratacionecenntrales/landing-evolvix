@@ -4,6 +4,10 @@ import { revalidatePath } from "next/cache";
 import { guard } from "@/lib/guard";
 import { getDirector } from "@/lib/director";
 import { getAutopilot } from "@/lib/autopilot";
+import { currentMarket } from "@/lib/market";
+
+/** The market in force (the switcher, validated against the user's countries): each country has its own plan. */
+const marketKey = async () => (await currentMarket()).space.key;
 
 export interface DirectorFormState { error: string | null }
 
@@ -24,7 +28,7 @@ export async function planDirectorAction(_prev: DirectorFormState, form: FormDat
   if (productEur === null || !Number.isFinite(productEur) || productEur <= 0) return { error: "Indica el presupuesto de producto en euros (por ejemplo 6000)." };
   if (ppcCapEur !== null && (!Number.isFinite(ppcCapEur) || ppcCapEur < 0)) return { error: "El tope de PPC debe ser un número en euros o quedar vacío." };
   try {
-    await getDirector().run("web", { productEur, ppcCapEur, includeLaunchExtras }, user.name);
+    await getDirector().run("web", { productEur, ppcCapEur, includeLaunchExtras }, user.name, await marketKey());
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
@@ -35,7 +39,7 @@ export async function planDirectorAction(_prev: DirectorFormState, form: FormDat
 /** Recompute the plan with the current budget (the autopilot does it every day after the Top 5). */
 export async function replanDirectorAction(): Promise<void> {
   const user = await guard("replanDirectorAction", "OPERATOR", []);
-  await getDirector().run("web", undefined, user.name);
+  await getDirector().run("web", undefined, user.name, await marketKey());
   revalidatePath("/director");
 }
 
@@ -44,6 +48,8 @@ export async function teamNowAction(): Promise<void> {
   await guard("teamNowAction", "OPERATOR", []);
   await getAutopilot().cycle("web:director");
   await getDirector().run("web:equipo");
+  const mk = await marketKey();
+  if (mk !== "GLOBAL") await getDirector().run("web:equipo", undefined, undefined, mk);
   revalidatePath("/director");
 }
 
@@ -57,7 +63,7 @@ export async function planStoreAction(_prev: DirectorFormState, form: FormData):
   if (!lead) return { error: "Elige el marketplace principal: es el que recibe el stock." };
   if (productEur !== null && (!Number.isFinite(productEur) || productEur <= 0)) return { error: "Indica el presupuesto de stock en euros (por ejemplo 6000)." };
   try {
-    await getDirector().run("web:tienda", { ...(productEur !== null ? { productEur } : {}), marketplaces: [lead, ...others], niche }, user.name);
+    await getDirector().run("web:tienda", { ...(productEur !== null ? { productEur } : {}), marketplaces: [lead, ...others], niche }, user.name, await marketKey());
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }

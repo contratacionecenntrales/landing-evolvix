@@ -4,7 +4,7 @@
  * the orders that ran. The autopilot calls `think` before running a cycle and `record` after it.
  */
 import {
-  BRAIN_POLICY, brainThink, directorMissionQuery, localClock, AUTOPILOT_POLICY,
+  BRAIN_POLICY, brainThink, marketSpace, productInMarket, type MarketKey, directorMissionQuery, localClock, AUTOPILOT_POLICY,
   type BrainExec, type BrainFacts, type BrainMemory, type BrainPolicy, type BrainThought, type KrKey,
 } from "@evolvix/ops";
 import type { CandidateInput } from "@evolvix/gatekeeper";
@@ -38,17 +38,24 @@ export function createBrainRuntime(opts: { db?: PrismaClient; env?: Env; clock?:
     }));
   }
 
-  async function facts(now: Date): Promise<BrainFacts> {
-    const [setting, last, winners, activeProducts, lastMission, inFlight, spent, mem] = await Promise.all([
+  /**
+   * What the brain perceives. In a country (market ≠ GLOBAL) it reads that country's Director plan and counts only that
+   * country's products; missions, spend and memory are the company's (one autopilot works for every market).
+   */
+  async function facts(now: Date, market: MarketKey = "GLOBAL"): Promise<BrainFacts> {
+    const space = marketSpace(market) ?? marketSpace("GLOBAL")!;
+    const [setting, last, winners, allActive, lastMission, inFlight, spent, mem] = await Promise.all([
       db.autopilotSetting.findUnique({ where: { id: "autopilot" }, select: { paused: true, themes: true } }),
-      director.latest(),
+      director.latest(space.key),
       db.winnersReport.findFirst({ orderBy: { reportDate: "desc" }, select: { picks: true } }),
-      db.product.findMany({ where: { stage: { in: [...AUTOPILOT_POLICY.activeStages] as never } }, select: { id: true, evaluations: { orderBy: { evaluatedAt: "desc" }, take: 1, select: { verdict: true } } } }),
+      db.product.findMany({ where: { stage: { in: [...AUTOPILOT_POLICY.activeStages] as never } }, select: { id: true, primaryMarketplace: true, listings: { select: { marketplace: true } }, evaluations: { orderBy: { evaluatedAt: "desc" }, take: 1, select: { verdict: true } } } }),
       db.swarmMission.findFirst({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { createdAt: true } }),
       db.swarmMission.count({ where: { status: { in: ["QUEUED", "RUNNING"] }, createdAt: { gte: new Date(now.getTime() - LOST_MISSION_MS) } } }),
       spend.today(),
       memory(),
     ]);
+    const activeProducts = allActive.filter((p) => productInMarket(space, p));
+    const inScope = new Set(activeProducts.map((p) => p.id));
     const chosen = last?.plan.chosen ?? null;
     const evaluation = chosen ? await db.gatekeeperEvaluation.findFirst({ where: { productId: chosen.productId }, orderBy: { evaluatedAt: "desc" }, select: { id: true, evaluatedAt: true, input: true } }) : null;
     const [quotesSet, threads] = chosen ? await Promise.all([
@@ -57,7 +64,8 @@ export function createBrainRuntime(opts: { db?: PrismaClient; env?: Env; clock?:
     ]) : [null, [] as Array<{ status: string; _count: { _all: number } }>];
     const th = (...s: string[]) => threads.filter((t) => s.includes(t.status)).reduce((n, t) => n + t._count._all, 0);
     const sentThreads = chosen ? await db.supplierThread.count({ where: { productId: chosen.productId, lastSentAt: { not: null } } }) : 0;
-    const screened = ((winners?.picks as { screened?: Array<{ gate: string | null }> } | null)?.screened ?? []);
+    const screened = ((winners?.picks as { screened?: Array<{ productId: string; gate: string | null }> } | null)?.screened ?? [])
+      .filter((x) => space.key === "GLOBAL" || inScope.has(x.productId));
     const base = chosen?.scenarios.find((s) => s.key === "BASE");
     const cons = chosen?.scenarios.find((s) => s.key === "CONSERVADOR");
     const input = evaluation?.input as CandidateInput | undefined;
@@ -93,8 +101,10 @@ export function createBrainRuntime(opts: { db?: PrismaClient; env?: Env; clock?:
   }
 
   /** The current thought (nothing recorded). */
-  async function think(now: Date = clock()): Promise<BrainThought> {
-    return brainThink(await facts(now), policy);
+  async function think(now: Date = clock(), market: MarketKey = "GLOBAL"): Promise<BrainThought> {
+    const t = brainThink(await facts(now, market), policy);
+    // the memory is the autopilot's (global plan): a country's progress is not comparable with it, so no change is shown
+    return market === "GLOBAL" ? t : { ...t, delta: null };
   }
 
   /** Records a thought and which of its orders ran (an order runs when its action succeeded; outreach runs every cycle). */
@@ -115,11 +125,11 @@ export function createBrainRuntime(opts: { db?: PrismaClient; env?: Env; clock?:
     });
   }
 
-  /** The room: the thought now, the last recorded cycles and the progress curve. */
-  async function overview(limit = 48) {
+  /** The room: the thought now (for the market chosen), the last recorded cycles (the autopilot's, global) and the progress curve. */
+  async function overview(limit = 48, market: MarketKey = "GLOBAL") {
     const now = clock();
     const [thought, rows] = await Promise.all([
-      think(now),
+      think(now, market),
       db.brainCycle.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: limit }),
     ]);
     const history = rows.map((r) => ({
@@ -127,7 +137,7 @@ export function createBrainRuntime(opts: { db?: PrismaClient; env?: Env; clock?:
       orders: (r.orders ?? []) as unknown as Array<BrainThought["orders"][number] & { ran?: boolean }>,
       thoughts: (r.thoughts ?? []) as unknown as BrainThought["thoughts"],
     }));
-    return { thought, history, mode, policy, localDate: localClock(now.toISOString(), AUTOPILOT_POLICY.timezone).date };
+    return { thought, history, mode, policy, market, localDate: localClock(now.toISOString(), AUTOPILOT_POLICY.timezone).date };
   }
 
   return { facts, think, record, overview, memory, policy };

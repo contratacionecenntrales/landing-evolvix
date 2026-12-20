@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedMarkets, inMarket, marketCards, marketFilter, marketSpace, normalizeMarkets, productInMarket, resolveMarket } from "../src/markets.js";
+import { allowedMarkets, inMarket, marketCards, marketFilter, marketplaceLabel, marketSpace, marketTarget, normalizeMarkets, productInMarket, resolveMarket } from "../src/markets.js";
 
 describe("mercados", () => {
   it("el propietario y los usuarios sin restricción ven todo, con la vista global primero", () => {
@@ -39,5 +39,16 @@ describe("mercados", () => {
     expect(gl).toMatchObject({ niches: 2, products: 2, pass: 1, alerts: 2, best: 81 });
     expect(us).toMatchObject({ niches: 1, products: 2, launched: 1, critical: 1, alerts: 1, state: "1 lanzado(s)" });
     expect(es).toMatchObject({ niches: 1, products: 1, pass: 0, review: 1, alerts: 1, best: 60, state: "En investigación" });
+  });
+  it("el Director planifica cada país en su Amazon (la UE, donde hay más candidatos evaluados)", () => {
+    expect(marketTarget(marketSpace("GLOBAL")!, [["AMAZON_US"]])).toBeNull();
+    expect(marketTarget(marketSpace("UK")!, [])).toBe("AMAZON_UK");
+    expect(marketTarget(marketSpace("ES")!, [["AMAZON_US"]])).toBe("AMAZON_ES");
+    // EU: the Amazon with most candidates evaluated; ties keep the preference order (DE, FR, IT, ES)
+    expect(marketTarget(marketSpace("EU")!, [])).toBe("AMAZON_DE");
+    expect(marketTarget(marketSpace("EU")!, [["AMAZON_ES", "AMAZON_FR"], ["AMAZON_ES"], ["AMAZON_ES", "AMAZON_DE"], ["AMAZON_FR"]])).toBe("AMAZON_ES");
+    expect(marketTarget(marketSpace("EU")!, [["AMAZON_FR"], ["AMAZON_IT"]])).toBe("AMAZON_FR");
+    expect(marketplaceLabel("AMAZON_DE")).toBe("Amazon Alemania");
+    expect(marketplaceLabel("TIKTOK_US")).toBe("TikTok Shop EE. UU.");
   });
 });

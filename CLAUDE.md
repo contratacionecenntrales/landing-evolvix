@@ -69,6 +69,9 @@ que ganan) que intenta batirlo (`/director/anuncios`). Graba, monta y publica un
 **Mercados por país** (2026-12-20): como las subcuentas de una agencia, el menú tiene un **selector de mercado** (Todos, EE. UU., Reino Unido,
 Unión Europea, España, Alemania, Francia, Italia): un clic y Nichos, Productos, Alertas y Top 5 muestran solo ese país. `/mercados` enseña una
 tarjeta por país con sus cifras. Cada usuario puede quedar limitado a unos países (`/usuarios`); el propietario los ve todos.
+**Director y Cerebro por país** (2026-12-20): con un país elegido, el Director planifica la primera inversión **en ese país** (su Amazon, su
+aduana, su IVA y su oficina de marcas: USPTO, UK IPO o EUIPO) solo con productos evaluados allí, con su propio presupuesto y su tienda; el
+Cerebro piensa con ese plan. «Todos los mercados» sigue siendo el plan del CEO en EE. UU. y el único que manda al piloto.
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -140,7 +143,7 @@ pnpm ops:brain [--json]` |
 | Analista de vendedores (2026-12-12 ✅) | `@evolvix/ops` `sellerIntel` + `mergeSameNiches` + `sellerLines` (puros, `evolvix-sellers-2026.12`: vendedor por marca normalizada, nuevos < 12 meses o recién llegados al top 10, inversión por canal con nivel 0-3 o sin dato, FUNCIONA/NO_FUNCIONA/ESTABLE/SIN_SEÑAL por señales entre exports, 11 rasgos con efecto y confianza por el grupo menor, playbook de los nuevos, competencia del nicho (concentración, foso de reseñas, Amazon, anuncios, secuestro, guerra de precios, puerta cerrada; ALTA ≥ 60), productos disputados del pipeline y del escáner, anunciantes de fuera del top, notas de datos) · nichos con la misma primera página fusionados (solapamiento ≥ 0,6) · Xray con `createdAt`/`sellerAgeMonths`/`reviewVelocity` opcionales · `@evolvix/db` `createSellerIntelRuntime` + `SellerIntelReport` (uno por día local; migración `seller_intel`) · acción `WINNERS` del piloto y subida de Xray · nodo `SELLER_ANALYST` (43) · salas `/vendedores` y `/vendedores/[key]` · `pnpm ops:sellers [--json]` |
 | Cerebro de anuncios (2026-12-19 ✅) | `@evolvix/ops` `planAdRound` + `analyzeAdRound` + `nextAdRound` + `adResultsFromRows` + `sandboxAdResults` (puros, `evolvix-adbrain-2026.12`: ganchos por plantilla sobre datos medidos (keywords con volumen, defectos corregibles, medidas, precio, cupón), 3 cuerpos, 3 llamadas, ids `H07-M2-C1`, tasas con contracción a la media, intervalo de Wilson, control y retadores con z ≥ 1,96 en compras por impresión, CPA frente al beneficio por unidad) · `@evolvix/db` `createAdBrainRuntime` + `AdBrainRound` (migración `ad_brain`) · sala `/director/anuncios` (hoja CSV para el editor, subida del export, demostración SANDBOX, siguiente ronda) · `pnpm ops:ads` |
 | Capacidad del servidor (2026-12-19 ✅) | `@evolvix/ops` `capacityPlan` + `queueConcurrency` + `capacityLines` (puros, `evolvix-capacity-2026.12`: copias de la web (1 por 2 vCPU, máx. 8), concurrencia por cola, heap de Node, pool de Prisma por proceso (`EVOLVIX_DB_POOL` → `connection_limit`, `pooled`), Postgres (25 %/75 % de su memoria, paralelismo, SSD, WAL, `max_connections`), Redis `noeviction`) · `docker-compose.prod.yml` con réplicas de la web, parámetros `PG_*` y `REDIS_MAXMEMORY` · `deploy/Caddyfile` (zstd/gzip, HTTP/3, reparto `least_conn` entre réplicas por DNS, SSE sin búfer, caché de `/_next/static`) · `deploy/aws/potencia.sh` (detecta la máquina, escribe `.env`/`.env.production` y reinicia; el instalador lo ejecuta) · `pnpm ops:capacity` |
-| Mercados por país (2026-12-20 ✅) | `@evolvix/ops` `MARKET_SPACES` + `allowedMarkets` + `resolveMarket` + `inMarket`/`productInMarket` + `marketCards` (puros, `evolvix-markets-2026.12`: 8 espacios con sus marketplaces, divisa y aduana; propietario o lista vacía = todos) · `User.markets` (migración `user_markets`) · `@evolvix/db` `createMarketsRuntime` (recuentos exactos por mercado) · `OpsRepo.alerts({ marketplaces })` y `alertCounts(marketplaces)` (contador del menú) · cookie `evx-market` validada en el servidor (`lib/market.ts` `currentMarket`) · `MarketSwitcher` en la barra lateral y en ⌘K · `MarketScope` en las salas filtradas · sala `/mercados` · casillas de países en `/usuarios` |
+| Mercados por país (2026-12-20 ✅) | `@evolvix/ops` `MARKET_SPACES` + `allowedMarkets` + `resolveMarket` + `inMarket`/`productInMarket` + `marketCards` (puros, `evolvix-markets-2026.12`: 8 espacios con sus marketplaces, divisa y aduana; propietario o lista vacía = todos) · `User.markets` (migración `user_markets`) · `@evolvix/db` `createMarketsRuntime` (recuentos exactos por mercado) · `OpsRepo.alerts({ marketplaces })` y `alertCounts(marketplaces)` (contador del menú) · cookie `evx-market` validada en el servidor (`lib/market.ts` `currentMarket`) · `MarketSwitcher` en la barra lateral y en ⌘K · `MarketScope` en las salas filtradas · sala `/mercados` · casillas de países en `/usuarios` · **Director y Cerebro por país**: `MARKET_TARGETS` + `marketTarget` + `marketplaceLabel` (puros) · `DirectorPlan.market` (migración `director_market`) · `createDirectorRuntime` `run(…, market)`, `runAll` (global + un plan por país con productos evaluados en su Amazon, una sola lectura del pipeline), `latest`/`history`/`currentBudget`/`team`/`studio`/`dossier` por mercado · `createBrainRuntime` `facts`/`think`/`overview` por mercado · `pnpm ops:director --mercado=DE` · `pnpm ops:brain --mercado=UK` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -327,7 +330,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel · ad_brain · user_markets
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel · ad_brain · user_markets · director_market
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -461,7 +464,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - **Escáner** `CatalogScan` (barrido: palabras clave, marketplaces, estado, progreso, barridos por palabra × marketplace, resumen y cobertura, hash) ·
   `CatalogProduct` (cada producto con su análisis completo, puesto, veredicto, puntuación y margen; único por barrido × clave; migración `catalog_scan`)
 - **Vendedores** `SellerIntelReport` (uno por fecha local: informe completo de `sellerIntel`, resumen, hash del input, versión de política; migración `seller_intel`)
-- **Mercados** `User.markets` (claves de país que ve: US, UK, EU, ES, DE, FR, IT; vacío = todos; migración `user_markets`)
+- **Mercados** `User.markets` (claves de país que ve: US, UK, EU, ES, DE, FR, IT; vacío = todos; migración `user_markets`) · `DirectorPlan.market`
+  (GLOBAL = el plan del CEO en EE. UU.; un país = su plan en su Amazon; índice `market, createdAt`; migración `director_market`)
 - **Anuncios** `AdBrainRound` (producto × ronda: plan completo, resultados leídos con sus errores por fila, análisis, control, fuente DEMO o archivo; migración `ad_brain`)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
@@ -1381,6 +1385,17 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     ve siempre todos. El servidor valida la cookie contra los países permitidos (quien edita la cookie cae en su primer país).
   - **Contador de alertas del menú** por país (`OpsRepo.alertCounts(marketplaces)`, mismo criterio que la sala Alertas); el título dice el país.
   - 3 tests de integración + 4 del motor.
+  - **Director y Cerebro por país** (2026-12-20; el CEO: «Que el Director y el Cerebro también trabajen por país»):
+    - Cada país tiene su **plan del Director**: solo productos evaluados en su Amazon (EE. UU. → Amazon US, Reino Unido → Amazon UK, España, Alemania,
+      Francia, Italia → su Amazon; la UE, el Amazon de la UE con más candidatos evaluados), con la economía, la aduana, el IVA y la oficina de marcas de
+      ese país (USPTO 350 $, UK IPO 170 £, EUIPO 850 €), su propio presupuesto (si no lo cambia nadie, el del plan global) y una tienda que vende solo en
+      los marketplaces de ese país. Sin productos evaluados allí, el plan lo dice y pide evaluar un nicho de ese país.
+    - El piloto, tras el Top 5, calcula el plan global y el de cada país con productos evaluados en su Amazon (`runAll`, una lectura del pipeline).
+    - **El Cerebro** de un país lee su plan y cuenta solo sus productos; misiones, gasto y memoria son de la empresa (no muestra «cambio» frente a la memoria
+      global). Las salas `/director` (y tienda, informe y estudio) y `/cerebro` siguen el selector con la etiqueta del mercado; la tienda solo ofrece los
+      marketplaces del país.
+    - **Error corregido**: dos planes con el mismo instante salían en orden arbitrario en «último plan» (ahora desempata por id).
+    - El test del piloto (F15) contaba todos los planes del ciclo; ahora cuenta el global. 1 test del motor + 1 de integración.
 
 ### Estado del sistema (2026-12-12)
 
@@ -1778,8 +1793,10 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
 - **Capacidad**: el plan es de reglas fijas (proporciones habituales de Postgres y Node), no una medición de carga; si una sala pesa, se mide antes de
   subir números. Las réplicas de la web no comparten memoria: los límites de intentos de acceso y las cachés en proceso son por réplica (deuda: Redis
   si hiciera falta). Sin Caddy, cada réplica publica su propio puerto del rango `EVOLVIX_WEB_PORTS`.
-- **Mercados por país**: filtran lo que se **ve**, no lo que el sistema hace: el piloto, el Director, el Cerebro, el enjambre y el resto de salas
-  trabajan para toda la empresa. Un producto está en un mercado si su marketplace principal o uno de sus listings está allí; una alerta, por su
+- **Mercados por país**: filtran lo que se **ve**, no lo que el sistema hace: el piloto, el enjambre y el resto de salas trabajan para toda la
+  empresa. **Excepción: Director y Cerebro** tienen un plan y un pensamiento por país, pero **solo el plan global manda**: los encargos del equipo
+  (revisiones de Jarvis y los agentes, misiones de los scouts), el contacto con proveedores y las órdenes del Cerebro siguen el plan global, porque
+  gastan IA y scrapers y hay un único piloto. Los planes por país son cálculos puros sobre lo ya evaluado. El estudio creativo sigue en inglés. Un producto está en un mercado si su marketplace principal o uno de sus listings está allí; una alerta, por su
   marketplace o el del producto. El cambio de mercado es una cookie del navegador (no una server action) para que también un lector pueda cambiar;
   el servidor la valida en cada página. La restricción es de visualización en esas salas, no un aislamiento de datos por país en la BD.
 - **Cerebro de anuncios**: prepara, lee y decide qué probar; nunca graba, publica ni paga anuncios. Los ganchos son plantillas deterministas sobre datos

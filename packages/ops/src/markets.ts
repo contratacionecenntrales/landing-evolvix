@@ -129,3 +129,38 @@ export function marketCards(spaces: readonly MarketSpace[], f: MarketFacts): Mar
     return card;
   });
 }
+
+/**
+ * Where the Director sells the first investment in each market: its Amazon marketplaces in preference order. The global
+ * view keeps the CEO's decision (the Director policy: Amazon US). The EU group sells where most candidates are evaluated.
+ */
+export const MARKET_TARGETS: Readonly<Record<Exclude<MarketKey, "GLOBAL">, readonly string[]>> = {
+  US: ["AMAZON_US"], UK: ["AMAZON_UK"],
+  EU: ["AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES"],
+  ES: ["AMAZON_ES"], DE: ["AMAZON_DE"], FR: ["AMAZON_FR"], IT: ["AMAZON_IT"],
+};
+
+/**
+ * The marketplace the Director plans on in a market: null in the global view (the policy decides), otherwise the market's
+ * Amazon marketplace with the most candidates evaluated there (ties: preference order). `evaluated` = the marketplaces
+ * each candidate is evaluated in.
+ */
+export function marketTarget(space: MarketSpace, evaluated: readonly (readonly string[])[]): string | null {
+  if (space.key === "GLOBAL") return null;
+  const options = MARKET_TARGETS[space.key];
+  let best = options[0]!;
+  let bestN = -1;
+  for (const mp of options) {
+    const n = evaluated.filter((e) => e.includes(mp)).length;
+    if (n > bestN) { best = mp; bestN = n; }
+  }
+  return best;
+}
+
+/** Human name of a marketplace for plan texts ("Amazon Alemania"). */
+export function marketplaceLabel(mp: string): string {
+  const [channel, cc] = mp.split("_");
+  const country: Record<string, string> = { US: "EE. UU.", UK: "Reino Unido", DE: "Alemania", FR: "Francia", IT: "Italia", ES: "España" };
+  const ch: Record<string, string> = { AMAZON: "Amazon", TIKTOK: "TikTok Shop", WALMART: "Walmart" };
+  return `${ch[channel ?? ""] ?? channel} ${country[cc ?? ""] ?? cc}`;
+}

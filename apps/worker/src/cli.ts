@@ -29,7 +29,7 @@ import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
 import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, parseKeywords, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
-import { capacityLines, capacityPlan, improvementDigest, InlineQueue, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
+import { capacityLines, capacityPlan, improvementDigest, InlineQueue, marketSpace, type MarketKey, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const useQueue = rest.includes("--queue");
@@ -315,7 +315,10 @@ try {
     if (num("ppc") !== undefined) budget.ppcCapEur = num("ppc") === "none" ? null : Number(num("ppc")!.replace(",", "."));
     if (rest.includes("--sin-extras")) budget.includeLaunchExtras = false;
     const dr = createDirectorRuntime({ db: rt.db });
-    const d = await dr.run("cli", budget);
+    const market = (num("mercado") ?? "GLOBAL").toUpperCase();
+    if (!marketSpace(market)) throw new Error(`Mercado desconocido: ${market} (GLOBAL, US, UK, EU, ES, DE, FR, IT).`);
+    const d = await dr.run("cli", budget, undefined, market as MarketKey);
+    if (d.target) console.log(`Mercado ${d.market}: se planifica en ${d.target}.`);
     if (rest.includes("--json")) console.log(JSON.stringify(d.plan, null, 2));
     else {
       console.log(d.lines.join("\n"));
@@ -330,14 +333,16 @@ try {
       }
       for (const s of d.plan.skipped.slice(0, 8)) console.log(`  · ${s.name}: ${s.reason}`);
       // the whole team works for the project: what each node does and what the Director orders for the next cycle
-      const team = await dr.team();
+      const team = await dr.team(d.market);
       const orders = await dr.orders();
       console.log(`\nEquipo (${team.working}/${team.members.length} en el proyecto): ${team.summary}`);
       for (const m of team.members) console.log(`  ${m.status.padEnd(9)} ${m.name}${m.verdict ? ` · ${m.verdict}` : ""} — ${m.note}`);
       for (const o of [orders.review?.reason, orders.mission?.reason]) if (o) console.log(`  → ${o}`);
     }
   } else if (cmd === "brain") {
-    const t = await createBrainRuntime({ db: rt.db }).think();
+    const bm = (rest.find((x) => x.startsWith("--mercado="))?.slice(10) ?? "GLOBAL").toUpperCase();
+    if (!marketSpace(bm)) throw new Error(`Mercado desconocido: ${bm} (GLOBAL, US, UK, EU, ES, DE, FR, IT).`);
+    const t = await createBrainRuntime({ db: rt.db }).think(undefined, bm as MarketKey);
     if (rest.includes("--json")) console.log(JSON.stringify(t, null, 2));
     else {
       console.log(`El Cerebro · ${t.policyVersion} · avance ${t.progress.toFixed(1)}/100${t.delta !== null ? ` (${t.delta >= 0 ? "+" : ""}${t.delta})` : ""}`);

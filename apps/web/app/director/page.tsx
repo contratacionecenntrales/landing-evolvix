@@ -8,6 +8,8 @@ import { Table, Td, Th } from "@/components/ui/table";
 import { StatTile } from "@/components/stat-tile";
 import { CashCurve } from "@/components/charts/cash-curve";
 import { getDirector } from "@/lib/director";
+import { currentMarket } from "@/lib/market";
+import { MarketScope } from "@/components/market-scope";
 import { replanDirectorAction, teamNowAction } from "./actions";
 import { BudgetForm } from "./budget-form";
 import { DeskCard } from "./desk-card";
@@ -44,13 +46,15 @@ const STATUS = {
 
 export default async function DirectorPage() {
   const d = getDirector();
-  let latest = await d.latest();
-  // first visit: plan once with the default budget so the room is never empty
-  if (!latest) { await d.run("web:primera-visita"); latest = await d.latest(); }
-  const budget = await d.currentBudget();
-  const history = await d.history(8);
-  const team = await d.team();
-  const orders = await d.orders();
+  const market = await currentMarket();
+  const mk = market.space.key;
+  let latest = await d.latest(mk);
+  // first visit (of this market): plan once with the default budget so the room is never empty
+  if (!latest) { await d.run("web:primera-visita", undefined, undefined, mk); latest = await d.latest(mk); }
+  const budget = await d.currentBudget(mk);
+  const history = await d.history(8, mk);
+  const team = await d.team(mk);
+  const orders = market.global ? await d.orders() : { review: null, mission: null, notes: [] as string[] };
   const plan = latest!.plan;
   const c = plan.chosen;
   const st = STATUS[plan.status];
@@ -60,7 +64,9 @@ export default async function DirectorPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Director de Proyecto"
-        summary="Plan de la primera inversión: producto, lote, costes, calendario, PPC y caja en tres escenarios."
+        summary={market.global ? "Plan de la primera inversión: producto, lote, costes, calendario, PPC y caja en tres escenarios."
+          : `Plan de la primera inversión en ${market.space.name}: solo productos evaluados en su Amazon, con su aduana, su IVA y su oficina de marcas.`}
+        meta={<MarketScope market={market} />}
         info={<>{plan.mission} Recalcula el plan cada día después del Top 5 (piloto automático) o cuando cambias el presupuesto. Nunca paga, ni compra, ni publica:
           esos pasos están marcados como <span className="font-medium text-ink">CEO</span> en el plan de acción. Nadie puede garantizar las ventas; el plan dice qué
           tiene que pasar para ganar y dónde parar si no pasa.</>}

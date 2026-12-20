@@ -940,7 +940,8 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       // no second theme mission within 12 h; the Director (planned after the Top 5) orders its own, on its product's market
       expect(again.plan.actions.some((a) => a.kind === "MISSION" && !a.director)).toBe(false);
       expect(again.plan.actions.filter((a) => a.kind === "MISSION").every((a) => a.kind === "MISSION" && a.director && a.theme === -1)).toBe(true);
-      expect(await db!.directorPlan.count({ where: { trigger: `autopilot:${r.cycleId}` } })).toBe(1);
+      // one global plan per cycle (plus one per country with products evaluated on its Amazon)
+      expect(await db!.directorPlan.count({ where: { trigger: `autopilot:${r.cycleId}`, market: "GLOBAL" } })).toBe(1);
       expect(again.plan.dailyReport).toBe(false);
       expect(again.plan.actions.some((a) => a.kind === "WINNERS")).toBe(false);
       expect(again.plan.actions.some((a) => a.kind === "REVIEW" && reviewed.kind === "REVIEW" && a.evaluationId === reviewed.evaluationId)).toBe(false);

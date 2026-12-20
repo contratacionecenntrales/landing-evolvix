@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, Td, Th } from "@/components/ui/table";
 import { getDirector } from "@/lib/director";
+import { currentMarket } from "@/lib/market";
+import { MarketScope } from "@/components/market-scope";
 import { sessionUser } from "@/lib/guard";
 import { StoreForm } from "./store-form";
 
@@ -61,10 +63,12 @@ function CashCurve({ curve }: { curve: Array<{ day: number; base: number; conser
 
 export default async function StorePage() {
   const d = getDirector();
-  let latest = await d.latest();
-  if (!latest?.plan.store) { await d.run("web:tienda-primera-visita"); latest = await d.latest(); }
+  const market = await currentMarket();
+  const mk = market.space.key;
+  let latest = await d.latest(mk);
+  if (!latest?.plan.store) { await d.run("web:tienda-primera-visita", undefined, undefined, mk); latest = await d.latest(mk); }
   const s = latest!.plan.store!;
-  const budget = await d.currentBudget();
+  const budget = await d.currentBudget(mk);
   const user = await sessionUser();
   const st = STATUS[s.status];
   const tt = s.totals;
@@ -78,6 +82,7 @@ export default async function StorePage() {
         <div>
           <Link href="/director" className="inline-flex items-center gap-1 text-xs text-ink-2 hover:underline"><ArrowLeft className="size-3" /> Director de Proyecto</Link>
           <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold text-ink"><Store className="size-6 text-accent-strong" /> La tienda: un nicho, varios sub-nichos, una marca</h1>
+          <div className="mt-2"><MarketScope market={market} /></div>
           <p className="mt-1 max-w-3xl text-sm text-ink-2">
             El presupuesto de stock se reparte entre varios sub-nichos del mismo nicho, bajo una sola marca y en los marketplaces que elijas. Solo
             compra productos con PASS del Gatekeeper, uno por sub-nicho, nunca uno que pierda dinero en el caso malo, y consolida la importación
@@ -93,7 +98,7 @@ export default async function StorePage() {
           <CardDescription>Marca los marketplaces donde quieres vender; el principal recibe la importación.</CardDescription>
         </CardHeader>
         <CardContent>
-          <StoreForm productEur={budget.productEur} marketplaces={s.settings.marketplaces} niche={s.settings.niche} niches={s.niches.map((n) => n.niche)} canEdit={user?.role === "OWNER"} />
+          <StoreForm productEur={budget.productEur} marketplaces={s.settings.marketplaces} niche={s.settings.niche} niches={s.niches.map((n) => n.niche)} canEdit={user?.role === "OWNER"} only={market.global ? null : market.space.marketplaces} />
         </CardContent>
       </Card>
 

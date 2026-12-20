@@ -8,6 +8,9 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { BrainViz } from "@/components/brain-viz";
 import { CountUp } from "@/components/live-motion";
 import { getBrain } from "@/lib/brain";
+import { getDirector } from "@/lib/director";
+import { currentMarket } from "@/lib/market";
+import { MarketScope } from "@/components/market-scope";
 import { thinkNowAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +53,11 @@ function Sparkline({ points }: { points: Array<{ at: string; progress: number }>
 }
 
 export default async function BrainPage() {
-  const o = await getBrain().overview();
+  const market = await currentMarket();
+  const mk = market.space.key;
+  // a country thinks with its own Director plan: plan it once if this market has none yet
+  if (!market.global && !(await getDirector().latest(mk))) await getDirector().run("web:cerebro", undefined, undefined, mk).catch(() => null);
+  const o = await getBrain().overview(48, mk);
   const t = o.thought;
   const ordered = t.orders.filter((x) => x.status === "ORDENADA");
   const waiting = t.orders.filter((x) => x.status === "ESPERA");
@@ -68,9 +75,13 @@ export default async function BrainPage() {
       <PageHeader
         eyebrow="El Cerebro · piensa y manda 24/7"
         title="Una sola meta: que el proyecto sea rentable"
-        summary="Mide la empresa frente a su objetivo, encuentra el cuello de botella y ordena al piloto lo que toca."
+        summary={market.global ? "Mide la empresa frente a su objetivo, encuentra el cuello de botella y ordena al piloto lo que toca."
+          : `Piensa con el plan del Director para ${market.space.name}: sus resultados clave, su cuello de botella y lo que ordenaría.`}
+        meta={<MarketScope market={market} />}
         info={<>Cada 30 minutos mide la empresa frente a su objetivo, encuentra el cuello de botella, recuerda qué órdenes funcionaron, decide y
-          ordena al piloto automático lo que hay que hacer. Reglas fijas y aprendizaje medido ({o.policy.version}); nunca paga ni publica.</>}
+          ordena al piloto automático lo que hay que hacer. Reglas fijas y aprendizaje medido ({o.policy.version}); nunca paga ni publica.
+          {market.global ? null : <> En {market.space.name} lee el plan del Director de ese país y solo cuenta sus productos; un solo piloto trabaja
+          para toda la empresa, así que ejecuta las órdenes del plan global (las misiones, el gasto, la memoria y la curva son de la empresa).</>}</>}
         actions={<form action={thinkNowAction}>
           <Button type="submit" data-testid="brain-think"><Sparkles className="size-4" /> Pensar y actuar ahora</Button>
         </form>}

@@ -30,7 +30,10 @@ pnpm test && pnpm typecheck
   Un clic (o ⌘K → «Mercado: …») y Nichos, Productos, Alertas y Top 5 muestran solo ese país. El contador de alertas del menú también.
 - **Mercados** (`/mercados`): una tarjeta por país con sus cifras; pulsa una para entrar.
 - **Usuarios por país**: en «Usuarios» marca los países que ve cada persona (ninguno = todos). El propietario los ve todos.
-- El resto de salas (Director, Cerebro, enjambre…) trabajan para toda la empresa.
+- **Director y Cerebro por país**: con un país elegido, el Director planifica la primera inversión en ese país (su Amazon, aduana, IVA y oficina de
+  marcas; solo productos evaluados allí; presupuesto y tienda propios) y el Cerebro piensa con ese plan. «Todos los mercados» es el plan del CEO en
+  EE. UU. y el único que manda al piloto. En la terminal: `pnpm ops:director --mercado=DE`, `pnpm ops:brain --mercado=UK`.
+- El resto de salas (enjambre, piloto, escáner…) trabajan para toda la empresa.
 
 ## Escáner de catálogo (Amazon, Walmart, eBay, Etsy y más)
 

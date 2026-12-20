@@ -32,6 +32,7 @@ import {
 } from "@evolvix/gatekeeper";
 import type { StorePlan } from "./shop.js";
 import { RIGOR_POLICY, rigorReview, type PlanMoney, type RigorReport } from "./rigor.js";
+import { marketplaceLabel } from "./markets.js";
 
 export const DIRECTOR_POLICY = {
   version: "evolvix-director-2026.12.3", // .1: the whole team works for the project · .2: the CEO sells in the USA (Amazon US, USPTO) · .3: strict risk control (rigor)
@@ -663,7 +664,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
 /** The Director's plan: the best product for the budget, its project plan and the alternatives. */
 export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRECTOR_POLICY): DirectorPlan {
   if (!(input.budget.productEur > 0)) throw new DirectorPlanError("El presupuesto de producto debe ser mayor que 0.");
-  const mission = `Misión del Director: que la inversión de ${eurFmt(input.budget.productEur)} en producto (más el PPC aparte)${policy.targetMarketplace ? `, vendiendo en ${policy.targetMarketplace === "AMAZON_US" ? "Amazon EE. UU." : policy.targetMarketplace}` : ""}, sea un éxito: elegir el producto que mejor aguanta el caso malo, comprar el lote que cabe, lanzarlo con un plan de fechas y cifras y corregir a tiempo con los KPI.`;
+  const mission = `Misión del Director: que la inversión de ${eurFmt(input.budget.productEur)} en producto (más el PPC aparte)${policy.targetMarketplace ? `, vendiendo en ${marketplaceLabel(policy.targetMarketplace)}` : ""}, sea un éxito: elegir el producto que mejor aguanta el caso malo, comprar el lote que cabe, lanzarlo con un plan de fechas y cifras y corregir a tiempo con los KPI.`;
   const skipped: DirectorPlan["skipped"] = [];
   const eligible = input.candidates.filter((c) => {
     const reason = policy.excludedStages.includes(c.stage) ? `Etapa ${c.stage}.`
