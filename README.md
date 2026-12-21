@@ -42,6 +42,17 @@ pnpm test && pnpm typecheck
   vende allí.
 - El resto de salas (enjambre, piloto, escáner…) trabajan para toda la empresa.
 
+## Control de misión
+
+`/mision` es la pantalla de mando en directo: cada 2 segundos, sacado de las tablas del sistema (nada estimado ni aleatorio):
+
+- **Telemetría** de la última hora minuto a minuto (eventos del enjambre, pasos y ejecuciones de los agentes, tokens, datos de los scouts, evaluaciones,
+  observaciones de mercado, decisiones, alertas y fallos), con lo que sube o baja frente a la hora anterior.
+- **Lecturas clave** con su cambio: progreso del Cerebro, beneficio base, probabilidad de perder, dinero en riesgo, votos de la mesa, PASS.
+- **Todos los puestos** del organigrama y los sistemas 24/7: en curso, activo, de guardia, falló o en espera, con lo que hicieron hora a hora y su último movimiento.
+- **Votación GO / NO-GO** de los 7 responsables sobre el producto del Director, **cuentas atrás** del piloto, la mesa y el auditor, y **la salud del servidor**.
+- Botón de pantalla completa para dejarla en un monitor.
+
 ## Prudencia y mesa de responsables
 
 - **Prudencia (sala `/director`)**: el plan de la primera inversión se simula en 400 futuros posibles, con un 15 % de futuros en los que el producto no se

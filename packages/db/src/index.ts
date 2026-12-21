@@ -48,6 +48,7 @@ export { createAutopilotRuntime, CODE_AGENT_CRON, type AutopilotRuntime, type Au
 export * from "./winners-runtime.js";
 export * from "./director-runtime.js";
 export * from "./heads-runtime.js";
+export { createMissionRuntime, type MissionRuntime } from "./mission-runtime.js";
 export * from "./expansion-runtime.js";
 export { createHeartbeatRuntime, type HeartbeatRuntime } from "./heartbeat-runtime.js";
 export { createSpendRuntime, startOfLocalDay, type SpendRuntime } from "./spend-runtime.js";

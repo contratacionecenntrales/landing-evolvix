@@ -82,6 +82,9 @@ propongan cada hora sin parar qué sí y qué no»): el plan del Director se sim
 futuros de fracaso) → probabilidad de perder, de ROI ≥ 30 % y **dinero en riesgo** (CVaR 95 %) frente a lo que la empresa acepta perder (20 % del presupuesto
 o la cifra del CEO); un **lote de prueba** por avión solo si arriesga menos que el completo. Cada hora, 24/7, **7 responsables** votan SÍ / NO / DUDA sobre
 cada producto con su motivo; cada ronda se guarda (`/responsables`) y el CEO delegado no aprueba lo que la mesa rechaza.
+**Control de misión** (2026-12-21; el CEO: «una pantalla tipo la NASA con datos reales en tiempo real»): `/mision` enseña cada 2 s, sacado de las tablas,
+la telemetría de la última hora minuto a minuto frente a la anterior (sube / baja), las lecturas clave con su cambio, qué hace cada uno de los puestos del
+organigrama y los sistemas 24/7, la votación GO / NO-GO de los responsables sobre el producto del Director, cuentas atrás y la salud del servidor.
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -155,6 +158,7 @@ pnpm ops:brain [--json]` |
 | Capacidad del servidor (2026-12-19 ✅) | `@evolvix/ops` `capacityPlan` + `queueConcurrency` + `capacityLines` (puros, `evolvix-capacity-2026.12`: copias de la web (1 por 2 vCPU, máx. 8), concurrencia por cola, heap de Node, pool de Prisma por proceso (`EVOLVIX_DB_POOL` → `connection_limit`, `pooled`), Postgres (25 %/75 % de su memoria, paralelismo, SSD, WAL, `max_connections`), Redis `noeviction`) · `docker-compose.prod.yml` con réplicas de la web, parámetros `PG_*` y `REDIS_MAXMEMORY` · `deploy/Caddyfile` (zstd/gzip, HTTP/3, reparto `least_conn` entre réplicas por DNS, SSE sin búfer, caché de `/_next/static`) · `deploy/aws/potencia.sh` (detecta la máquina, escribe `.env`/`.env.production` y reinicia; el instalador lo ejecuta) · `pnpm ops:capacity` |
 | Mercados por país (2026-12-20 ✅) | `@evolvix/ops` `MARKET_SPACES` (9 espacios: Todos, EE. UU., Portugal, Reino Unido, UE, España, Alemania, Francia, Italia; foco EE. UU. y Portugal) + `allowedMarkets` + `resolveMarket` + `inMarket`/`productInMarket` + `marketCards` (puros, `evolvix-markets-2026.12`: 8 espacios con sus marketplaces, divisa y aduana; propietario o lista vacía = todos) · `User.markets` (migración `user_markets`) · `@evolvix/db` `createMarketsRuntime` (recuentos exactos por mercado) · `OpsRepo.alerts({ marketplaces })` y `alertCounts(marketplaces)` (contador del menú) · cookie `evx-market` validada en el servidor (`lib/market.ts` `currentMarket`) · `MarketSwitcher` en la barra lateral y en ⌘K · `MarketScope` en las salas filtradas · sala `/mercados` · casillas de países en `/usuarios` · **Director y Cerebro por país**: `MARKET_TARGETS` + `marketTarget` + `marketplaceLabel` (puros) · `DirectorPlan.market` (migración `director_market`) · `createDirectorRuntime` `run(…, market)`, `runAll` (global + un plan por país con productos evaluados en su Amazon, una sola lectura del pipeline), `latest`/`history`/`currentBudget`/`team`/`studio`/`dossier` por mercado · `createBrainRuntime` `facts`/`think`/`overview` por mercado · `pnpm ops:director --mercado=DE` · `pnpm ops:brain --mercado=UK` · **llevar a otro país**: `EXPAND_POLICY` + `expansionOption` + `expandCandidate` + `expansionTargets` (puros, `evolvix-expand-2026.12`) · `createExpansionRuntime` (`options`, `expand`; evaluación nueva `market:<KEY>:<origen>`, sin mover la etapa) · acción `WINNERS` del piloto (antes del Top 5) · tarjeta «Llevar productos a …» en `/director` · `pnpm ops:expand` |
 | Prudencia y responsables (2026-12-21 ✅) | `@evolvix/ops` `prudenceReview` + `simulateLot` + `testLotUnits` + `latinHypercube`/`seededRandom`/`triangular` (puros, `evolvix-prudence-2026.12`: 400 futuros por lote, 7 factores triangulares sesgados en contra, 15 % de fracasos (ventas al 5–25 %), CVaR 95 %, P(pérdida), P(ROI ≥ 30 %), caja a tiempo, histograma, sensibilidad de Spearman; lote de prueba de 45 días del conservador (100–300 uds, +15 % de fábrica, por avión) solo si arriesga menos; bloquea si el riesgo de cola supera lo aceptable o > 20 % de futuros pierden) dentro de `directorPlan` (`ProjectPlan.prudence`, `DirectorBudget.maxLossEur`, `DirectorInput.allowUnitLoss`) · `headsRound` + `headsLines` (puros, `evolvix-heads-2026.12`: 7 responsables, SÍ/NO/DUDA con motivo y datos, veto de Producto, Legal y Riesgo, cambios frente a la ronda anterior) · `@evolvix/db` `createHeadsRuntime` (`facts` desde `createDirectorRuntime().facts()`, `round`, `tick`, `due`, `latest`, `history`, `productHistory`) + `HeadsRound` (migración `heads_rounds`) · el worker vota cada hora (independiente del piloto) · CEO delegado `evolvix-delegation-2026.12.3` (`respectHeadsTable`) · salas `/responsables` y tarjeta «Prudencia» en `/director` · `pnpm ops:heads` |
+| Control de misión (2026-12-21 ✅) | `@evolvix/ops` `missionBoard` (puro, `evolvix-mission-2026.12`: 10 canales por minuto en la última hora frente a la anterior, lecturas con su cambio y si es mejor o peor, estado de cada puesto EN_CURSO/ACTIVO/GUARDIA/FALLO/ESPERA desde sus filas (`MISSION_POLICY.sources`), estado general NOMINAL/ATENCIÓN/ALERTA, votación GO/NO-GO, cuentas atrás, registro) · `@evolvix/db` `createMissionRuntime` (una foto compartida entre pantallas cada 1,5 s; latencia de la BD, carga y memoria medidas) · SSE `GET /api/mision` cada 2 s · sala `/mision` (oscura siempre: clase `.mc-dark`; pantalla completa) |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -189,6 +193,7 @@ evolvix/
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   Mejora 10: /usuarios · /auditoria (solo propietario) · /salir (POST, cierra la sesión)
 │       │   │                     #   Escáner: /escaner (barrido, cobertura, productos uno a uno) · /escaner/[id] (análisis de un producto)
+│       │   │                     #   Control de misión: /mision (todo en directo cada 2 s, pantalla completa)
 │       │   │                     #   Responsables: /responsables (sí, no o duda de los 7 jefes por producto, cada hora; rondas guardadas)
 │       │   │                     #   Mercados: /mercados (una tarjeta por país; el selector del menú filtra Nichos, Productos, Alertas y Top 5)
 │       │   │                     #   Vendedores: /vendedores (lecciones, nuevos, competencia por nicho, todos, disputados) · /vendedores/[key]
@@ -270,6 +275,7 @@ evolvix/
 │   │   ├── src/live.ts           #   centro de mando en vivo: liveBoard + binCounts (recuentos exactos por ventanas fijas), puros
 │   │   ├── src/markets.ts        #   Mercados por país: espacios, mercados permitidos por usuario, filtros y tarjetas, puros
 │   │   ├── src/prudence.ts       #   prudencia del Director: Montecarlo (hipercubo latino, semilla fija), CVaR 95 %, lote de prueba y etapas, puro
+│   │   ├── src/mission.ts        #   control de misión: telemetría por minuto, estado de cada puesto, GO/NO-GO, cuentas atrás, puro
 │   │   ├── src/heads.ts          #   mesa de responsables: 7 jefes votan SÍ / NO / DUDA por producto cada hora, con motivo y datos, puro
 │   │   ├── src/expand.ts         #   llevar un producto a otro Amazon de su aduana con el precio y las tarifas medidos del estudio de mercado, puro
 │   │   ├── src/sellers.ts        #   Analista de vendedores: sellerIntel (nuevos, inversión, qué funciona, competencia por nicho), puro
@@ -538,6 +544,7 @@ pnpm ops:catalog ["kw1, kw2"] [--mp=AMAZON_US,EBAY_US,…] [--json]   # escáner
 python3 packages/intelligence/scripts/build-catalog-fixtures.py   # regenera las grabaciones SANDBOX de eBay y Etsy
 pnpm ops:sellers [--json]  # Analista de vendedores: quién vende, quién es nuevo, en qué invierte, qué le funciona y competencia por nicho
 pnpm ops:brain [--json]   # El Cerebro: resultados clave, cuello de botella, razonamiento, órdenes y lo aprendido
+# Control de misión: abre /mision (no tiene CLI: es la vista en directo de lo mismo que ya ven los demás comandos)
 pnpm ops:heads [--json]   # mesa de responsables: una ronda ahora (7 jefes votan sí / no / duda por producto; el worker lo hace cada hora)
 pnpm ops:expand [--mercado=ES] [--ver] [--json]   # llevar productos a otro país: evaluación en su Amazon con el precio y las tarifas medidos (--ver solo enseña)
 pnpm ops:director [--budget=6000] [--ppc=2500|none] [--sin-extras] [--json]   # Director de Proyecto: plan de la primera inversión (lote, costes, plazos, PPC aparte, beneficio, plan de acción)
@@ -1460,6 +1467,24 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     hora), tarjeta «Prudencia» en `/director`, `pnpm ops:heads`.
   - Datos de demostración: 8 productos → 4 sí, 0 no, 4 en duda (Producto y compras pide 2 cotizaciones reales; el Top 5 de hoy sin calcular).
 
+- **Control de misión** (2026-12-21; el CEO: «una pantalla tipo la NASA con datos reales en tiempo real, métricas en movimiento subiendo y bajando,
+  todo súper controlado: los agentes, lo que hacen, los números»):
+  - **Motor puro** `missionBoard` (`evolvix-mission-2026.12`): 10 canales de telemetría (eventos del enjambre, pasos de los agentes, ejecuciones, tokens,
+    datos de los scouts, evaluaciones, observaciones de mercado, decisiones, alertas nuevas y fallos) minuto a minuto en la última hora y su total frente a
+    la hora anterior; 8 lecturas (Cerebro, beneficio base, probabilidad de perder, dinero en riesgo, síes y noes de la mesa, PASS en 24 h, productos en
+    estudio) frente a su valor anterior, con si el cambio es mejor o peor; cada puesto del organigrama y 6 sistemas 24/7 con su estado (en curso, activo en la
+    última hora, de guardia en 24 h, falló, en espera), lo hecho por hora en 24 h y su último movimiento. La mesa de lanzamiento, Marketing y Diseño cuentan
+    cada plan del Director (calculan dentro de él). Estado general como un director de vuelo: ALERTA si el worker no late o hay ≥ 3 fallos en la hora;
+    ATENCIÓN con 1-2 fallos, alertas críticas, worker con retraso o piloto en pausa.
+  - **Votación GO / NO-GO**: los 7 responsables sobre el producto del Director (la última ronda de la mesa). Cuentas atrás del piloto, la mesa y el auditor
+    desde su última ejecución; MET = tiempo desde que arrancó el worker.
+  - `createMissionRuntime` lee 24 h de actividad y 2 h de telemetría; varias pantallas comparten una foto (1,5 s). «Este servidor» mide la latencia de la BD
+    (`SELECT 1`), la carga y la memoria en cada envío; el navegador guarda los últimos 3 min para dibujarlas.
+  - Sala `/mision` (oscura siempre, pantalla completa); SSE `/api/mision` cada 2 s.
+  - Probado con un ciclo del piloto en marcha: 207 eventos, 55 pasos y 15 ejecuciones en la hora, 43 puestos activos; un fallo real del Agente Listing
+    (nicho sin keywords de Cerebro/Magnet: no inventa el listing).
+  - 689 tests (… · 230 ops · 46 integración · …).
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
@@ -1870,6 +1895,8 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   paga el portugués: si el vendedor activa precios sin IVA, cobraría algo más). **La demanda es la de amazon.es** (Helium 10 y Amazon no separan a los
   compradores portugueses): el plan de Portugal planifica con el ritmo de amazon.es, y lo vendido a Portugal será una parte. El stock en España sirve a los
   dos. Un marketplace portugués propio (Worten, Mirakl) sería un conector nuevo con su clave.
+- **Control de misión**: solo lee; cada cifra es un recuento, una suma o una lectura guardada. «Activo» es haber terminado algo en la última hora, no
+  estar pensando. Las cuentas atrás vencidas lo dicen («T+», vencido) en vez de suponer que algo corre. Ventanas acotadas (500 filas por fuente en 24 h).
 - **Prudencia**: las distribuciones y la probabilidad de fracaso (15 %) son referencias de la política hasta que los lanzamientos reales las calibren; los
   factores se sortean por separado (el caso en que todo va mal a la vez lo cubre el control de riesgo). 400 futuros dan P(pérdida) con ±2 pp; se simulan
   solo los mejores candidatos (hasta 4 rondas hasta encontrar uno que quepa en el riesgo). Un plan escalonado no cambia los números del plan principal

@@ -31,6 +31,7 @@ export * from "./inventory.js";
 export * from "./rigor.js";
 export * from "./prudence.js";
 export * from "./heads.js";
+export * from "./mission.js";
 export * from "./dossier.js";
 export * from "./studio.js";
 export * from "./live.js";

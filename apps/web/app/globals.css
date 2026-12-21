@@ -47,7 +47,8 @@
   --tip-bg: #0b1220;
   --tip-text: #ffffff;
 }
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+.mc-dark {
   color-scheme: dark;
   --page: #0a0b0d;
   --surface: #111316;
@@ -208,3 +209,11 @@ main table tbody tr:hover > td { background: var(--surface-2); }
   aside, [data-testid="topbar"], [data-testid="palette"] { display: none !important; }
   main { max-width: none !important; padding: 0 !important; }
 }
+
+/* Mission control (2026-12-21): lamps that blink while something runs, rows that flash when they change. */
+@keyframes mc-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes mc-flash { from { background-color: var(--accent-soft); } to { background-color: transparent; } }
+.mc-blink { animation: mc-blink 1.2s ease-in-out infinite; }
+.mc-flash { animation: mc-flash 2.4s ease-out; }
+.mc-dark :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .mc-blink, .mc-flash { animation: none; } }
