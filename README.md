@@ -33,6 +33,9 @@ pnpm test && pnpm typecheck
 - **Director y Cerebro por país**: con un país elegido, el Director planifica la primera inversión en ese país (su Amazon, aduana, IVA y oficina de
   marcas; solo productos evaluados allí; presupuesto y tienda propios) y el Cerebro piensa con ese plan. «Todos los mercados» es el plan del CEO en
   EE. UU. y el único que manda al piloto. En la terminal: `pnpm ops:director --mercado=DE`, `pnpm ops:brain --mercado=UK`.
+- **Llevar productos a otro país**: en `/director` con un país elegido, la tarjeta «Llevar productos a …» dice qué productos se pueden evaluar en ese
+  Amazon con datos medidos (precio de la Buy Box y tarifas de SP-API del estudio de mercado, arancel de la misma aduana) y por qué los demás no. Un clic
+  los evalúa y planifica el país; el piloto lo hace solo cada día. En la terminal: `pnpm ops:expand --mercado=ES` (`--ver` solo enseña).
 - El resto de salas (enjambre, piloto, escáner…) trabajan para toda la empresa.
 
 ## Escáner de catálogo (Amazon, Walmart, eBay, Etsy y más)

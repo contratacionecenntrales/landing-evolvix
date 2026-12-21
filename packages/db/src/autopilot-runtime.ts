@@ -35,6 +35,7 @@ import { createSpendRuntime } from "./spend-runtime.js";
 import { createWinnersRuntime } from "./winners-runtime.js";
 import { createSellerIntelRuntime } from "./sellers-runtime.js";
 import { createDirectorRuntime } from "./director-runtime.js";
+import { createExpansionRuntime } from "./expansion-runtime.js";
 import { createOutreachRuntime } from "./outreach-runtime.js";
 import { createBrainRuntime } from "./brain-runtime.js";
 import { commandPlan, type BrainThought } from "@evolvix/ops";
@@ -106,6 +107,7 @@ export function createAutopilotRuntime(opts: {
   const winners = createWinnersRuntime({ db, env, clock });
   const sellerIntel = createSellerIntelRuntime({ db, env, clock });
   const director = createDirectorRuntime({ db, env, clock });
+  const expansion = createExpansionRuntime({ db, clock });
   const spend = createSpendRuntime({ db, env, clock });
   const reviewMining = createReviewMiningRuntime({ db, env, clock });
   const brain = createBrainRuntime({ db, env, clock });
@@ -204,6 +206,14 @@ export function createAutopilotRuntime(opts: {
         return { kind: a.kind, target: a.name, status: "SUCCEEDED", productId: a.productId, ...(m.evaluationId ? { evaluationId: m.evaluationId } : {}), detail: m.detail };
       }
       if (a.kind === "WINNERS") {
+        // first, products with measured data in another Amazon of their customs region are evaluated there too, so the
+        // Top 5 and the plans per country see them (study price + SP-API fees; a failure here never fails the Top 5)
+        let expanded = "";
+        try {
+          const ex = await expansion.expand("GLOBAL", `autopilot:${cycleId}`);
+          const ok = ex.filter((x) => x.evaluationId);
+          if (ok.length) expanded = ` · Llevados a otros países: ${ok.map((x) => `${x.name} → ${x.added.map((m) => m.replace("AMAZON_", "")).join("/")}`).join("; ")}`;
+        } catch (e) { expanded = ` · Otros países: no se pudo comprobar (${shortError(e)})`; }
         const w = await winners.run(`autopilot:${cycleId}`);
         const brands = w.brands.filter((b) => b.status === "PROPUESTA").length;
         // the Director de Proyecto re-plans the first investment with today's Top 5 (a failure here never fails the Top 5)
@@ -218,7 +228,7 @@ export function createAutopilotRuntime(opts: {
         // the Analista de vendedores refreshes its daily report (a failure here never fails the Top 5)
         try { const si = (await sellerIntel.run(`autopilot:${cycleId}`)).report.summary; plan += ` · Vendedores: ${si.sellers} (${si.newSellers} nuevos, ${si.works} les funciona)`; }
         catch (e) { plan += ` · Vendedores: no pudo analizar (${shortError(e)})`; }
-        return { kind: a.kind, target: `Top 5 de ${w.reportDate}`, status: "SUCCEEDED", detail: `${w.report.picks.length} producto(s) en el Top 5 (${w.report.qualified} de ${w.report.evaluated} superan los filtros) · ${brands} marca(s) propuesta(s)${plan}.` };
+        return { kind: a.kind, target: `Top 5 de ${w.reportDate}`, status: "SUCCEEDED", detail: `${w.report.picks.length} producto(s) en el Top 5 (${w.report.qualified} de ${w.report.evaluated} superan los filtros) · ${brands} marca(s) propuesta(s)${plan}${expanded}.` };
       }
       const r = await (await core()).ask({ message: policy.reviewMessage, conversationId: `conv_autopilot-${cycleId}-${i}`, focusEvaluationId: a.evaluationId });
       const p = r.proposals.find((x) => x.evaluationId === a.evaluationId) ?? r.proposals[0] ?? null;

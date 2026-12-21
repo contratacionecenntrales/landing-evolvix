@@ -108,7 +108,9 @@ export function costTemplate(candidate: CandidateInput, marketplace: Marketplace
  * and operations costs of the template. Fields that belong to another marketplace (VAT override,
  * fees) are never carried over.
  */
-export function studyMarketInput(template: MarketEconomicsInput, view: AmazonMarketView, price: number): { input: MarketEconomicsInput; assumptions: string[] } {
+export interface StudyFees { referralRate: number; fulfillmentFee: number | null; sourceLabel: string }
+
+export function studyMarketInput(template: MarketEconomicsInput, view: { marketplace: MarketplaceId; fees: StudyFees | null }, price: number): { input: MarketEconomicsInput; assumptions: string[] } {
   const sameMarket = template.marketplace === view.marketplace;
   const input: MarketEconomicsInput = { marketplace: view.marketplace, sellingPrice: price, dutyRate: template.dutyRate, additionalTariffRate: template.additionalTariffRate,
     returnRate: template.returnRate, unsellableReturnShare: template.unsellableReturnShare, avgMonthsInStorage: template.avgMonthsInStorage };

@@ -72,6 +72,8 @@ tarjeta por país con sus cifras. Cada usuario puede quedar limitado a unos paí
 **Director y Cerebro por país** (2026-12-20): con un país elegido, el Director planifica la primera inversión **en ese país** (su Amazon, su
 aduana, su IVA y su oficina de marcas: USPTO, UK IPO o EUIPO) solo con productos evaluados allí, con su propio presupuesto y su tienda; el
 Cerebro piensa con ese plan. «Todos los mercados» sigue siendo el plan del CEO en EE. UU. y el único que manda al piloto.
+**Llevar productos a otro país** (2026-12-21): un producto evaluado en un Amazon se evalúa también en otro de la misma aduana **solo con datos
+medidos** (precio de la Buy Box y tarifas de SP-API del estudio de mercado + el arancel de su región); si falta algo, dice qué. El piloto lo hace cada día.
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -143,7 +145,7 @@ pnpm ops:brain [--json]` |
 | Analista de vendedores (2026-12-12 ✅) | `@evolvix/ops` `sellerIntel` + `mergeSameNiches` + `sellerLines` (puros, `evolvix-sellers-2026.12`: vendedor por marca normalizada, nuevos < 12 meses o recién llegados al top 10, inversión por canal con nivel 0-3 o sin dato, FUNCIONA/NO_FUNCIONA/ESTABLE/SIN_SEÑAL por señales entre exports, 11 rasgos con efecto y confianza por el grupo menor, playbook de los nuevos, competencia del nicho (concentración, foso de reseñas, Amazon, anuncios, secuestro, guerra de precios, puerta cerrada; ALTA ≥ 60), productos disputados del pipeline y del escáner, anunciantes de fuera del top, notas de datos) · nichos con la misma primera página fusionados (solapamiento ≥ 0,6) · Xray con `createdAt`/`sellerAgeMonths`/`reviewVelocity` opcionales · `@evolvix/db` `createSellerIntelRuntime` + `SellerIntelReport` (uno por día local; migración `seller_intel`) · acción `WINNERS` del piloto y subida de Xray · nodo `SELLER_ANALYST` (43) · salas `/vendedores` y `/vendedores/[key]` · `pnpm ops:sellers [--json]` |
 | Cerebro de anuncios (2026-12-19 ✅) | `@evolvix/ops` `planAdRound` + `analyzeAdRound` + `nextAdRound` + `adResultsFromRows` + `sandboxAdResults` (puros, `evolvix-adbrain-2026.12`: ganchos por plantilla sobre datos medidos (keywords con volumen, defectos corregibles, medidas, precio, cupón), 3 cuerpos, 3 llamadas, ids `H07-M2-C1`, tasas con contracción a la media, intervalo de Wilson, control y retadores con z ≥ 1,96 en compras por impresión, CPA frente al beneficio por unidad) · `@evolvix/db` `createAdBrainRuntime` + `AdBrainRound` (migración `ad_brain`) · sala `/director/anuncios` (hoja CSV para el editor, subida del export, demostración SANDBOX, siguiente ronda) · `pnpm ops:ads` |
 | Capacidad del servidor (2026-12-19 ✅) | `@evolvix/ops` `capacityPlan` + `queueConcurrency` + `capacityLines` (puros, `evolvix-capacity-2026.12`: copias de la web (1 por 2 vCPU, máx. 8), concurrencia por cola, heap de Node, pool de Prisma por proceso (`EVOLVIX_DB_POOL` → `connection_limit`, `pooled`), Postgres (25 %/75 % de su memoria, paralelismo, SSD, WAL, `max_connections`), Redis `noeviction`) · `docker-compose.prod.yml` con réplicas de la web, parámetros `PG_*` y `REDIS_MAXMEMORY` · `deploy/Caddyfile` (zstd/gzip, HTTP/3, reparto `least_conn` entre réplicas por DNS, SSE sin búfer, caché de `/_next/static`) · `deploy/aws/potencia.sh` (detecta la máquina, escribe `.env`/`.env.production` y reinicia; el instalador lo ejecuta) · `pnpm ops:capacity` |
-| Mercados por país (2026-12-20 ✅) | `@evolvix/ops` `MARKET_SPACES` + `allowedMarkets` + `resolveMarket` + `inMarket`/`productInMarket` + `marketCards` (puros, `evolvix-markets-2026.12`: 8 espacios con sus marketplaces, divisa y aduana; propietario o lista vacía = todos) · `User.markets` (migración `user_markets`) · `@evolvix/db` `createMarketsRuntime` (recuentos exactos por mercado) · `OpsRepo.alerts({ marketplaces })` y `alertCounts(marketplaces)` (contador del menú) · cookie `evx-market` validada en el servidor (`lib/market.ts` `currentMarket`) · `MarketSwitcher` en la barra lateral y en ⌘K · `MarketScope` en las salas filtradas · sala `/mercados` · casillas de países en `/usuarios` · **Director y Cerebro por país**: `MARKET_TARGETS` + `marketTarget` + `marketplaceLabel` (puros) · `DirectorPlan.market` (migración `director_market`) · `createDirectorRuntime` `run(…, market)`, `runAll` (global + un plan por país con productos evaluados en su Amazon, una sola lectura del pipeline), `latest`/`history`/`currentBudget`/`team`/`studio`/`dossier` por mercado · `createBrainRuntime` `facts`/`think`/`overview` por mercado · `pnpm ops:director --mercado=DE` · `pnpm ops:brain --mercado=UK` |
+| Mercados por país (2026-12-20 ✅) | `@evolvix/ops` `MARKET_SPACES` + `allowedMarkets` + `resolveMarket` + `inMarket`/`productInMarket` + `marketCards` (puros, `evolvix-markets-2026.12`: 8 espacios con sus marketplaces, divisa y aduana; propietario o lista vacía = todos) · `User.markets` (migración `user_markets`) · `@evolvix/db` `createMarketsRuntime` (recuentos exactos por mercado) · `OpsRepo.alerts({ marketplaces })` y `alertCounts(marketplaces)` (contador del menú) · cookie `evx-market` validada en el servidor (`lib/market.ts` `currentMarket`) · `MarketSwitcher` en la barra lateral y en ⌘K · `MarketScope` en las salas filtradas · sala `/mercados` · casillas de países en `/usuarios` · **Director y Cerebro por país**: `MARKET_TARGETS` + `marketTarget` + `marketplaceLabel` (puros) · `DirectorPlan.market` (migración `director_market`) · `createDirectorRuntime` `run(…, market)`, `runAll` (global + un plan por país con productos evaluados en su Amazon, una sola lectura del pipeline), `latest`/`history`/`currentBudget`/`team`/`studio`/`dossier` por mercado · `createBrainRuntime` `facts`/`think`/`overview` por mercado · `pnpm ops:director --mercado=DE` · `pnpm ops:brain --mercado=UK` · **llevar a otro país**: `EXPAND_POLICY` + `expansionOption` + `expandCandidate` + `expansionTargets` (puros, `evolvix-expand-2026.12`) · `createExpansionRuntime` (`options`, `expand`; evaluación nueva `market:<KEY>:<origen>`, sin mover la etapa) · acción `WINNERS` del piloto (antes del Top 5) · tarjeta «Llevar productos a …» en `/director` · `pnpm ops:expand` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -257,6 +259,7 @@ evolvix/
 │   │   ├── src/studio.ts         #   estudio creativo: creativeStudio (Director de Marketing + Director de Diseño), puro
 │   │   ├── src/live.ts           #   centro de mando en vivo: liveBoard + binCounts (recuentos exactos por ventanas fijas), puros
 │   │   ├── src/markets.ts        #   Mercados por país: espacios, mercados permitidos por usuario, filtros y tarjetas, puros
+│   │   ├── src/expand.ts         #   llevar un producto a otro Amazon de su aduana con el precio y las tarifas medidos del estudio de mercado, puro
 │   │   ├── src/sellers.ts        #   Analista de vendedores: sellerIntel (nuevos, inversión, qué funciona, competencia por nicho), puro
 │   │   ├── src/brain.ts          #   El Cerebro: brainThink (percibe, diagnostica, recuerda, decide, ordena) + commandPlan (manda al piloto), puros
 │   │   ├── src/outreach.ts       #   Agente de Contacto con Proveedores: planOutreach (fábricas, RFQ, seguimiento) + parseSupplierReply, puros
@@ -523,6 +526,7 @@ pnpm ops:catalog ["kw1, kw2"] [--mp=AMAZON_US,EBAY_US,…] [--json]   # escáner
 python3 packages/intelligence/scripts/build-catalog-fixtures.py   # regenera las grabaciones SANDBOX de eBay y Etsy
 pnpm ops:sellers [--json]  # Analista de vendedores: quién vende, quién es nuevo, en qué invierte, qué le funciona y competencia por nicho
 pnpm ops:brain [--json]   # El Cerebro: resultados clave, cuello de botella, razonamiento, órdenes y lo aprendido
+pnpm ops:expand [--mercado=ES] [--ver] [--json]   # llevar productos a otro país: evaluación en su Amazon con el precio y las tarifas medidos (--ver solo enseña)
 pnpm ops:director [--budget=6000] [--ppc=2500|none] [--sin-extras] [--json]   # Director de Proyecto: plan de la primera inversión (lote, costes, plazos, PPC aparte, beneficio, plan de acción)
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
 pnpm ops:connections [--probe] [OPENAI EMBEDDINGS …]   # estado de cada fuente externa (nombres de variables) y, con --probe, comprobación de solo lectura (todas o las nombradas)
@@ -1396,6 +1400,18 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
       marketplaces del país.
     - **Error corregido**: dos planes con el mismo instante salían en orden arbitrario en «último plan» (ahora desempata por id).
     - El test del piloto (F15) contaba todos los planes del ciclo; ahora cuenta el global. 1 test del motor + 1 de integración.
+  - **Llevar productos a otro país** (2026-12-21; el CEO: «Mejóralo y hazlo», tras ver España sin plan):
+    - `expansionOption` (puro, `evolvix-expand-2026.12`): un producto se evalúa en otro Amazon solo si el **estudio de mercado** (≤ 30 días) lo vende allí
+      sin Amazon Retail, con tarifas de SP-API (comisión y FBA a ese precio), la evaluación tiene un mercado de la **misma aduana** (arancel, devoluciones,
+      almacenaje) y el estudio lo da **VIABLE**. Comisión = tarifa / precio cotizado; IVA del país (nunca el de otro). Si no, el motivo: sin estudio, estudio
+      antiguo, no se vende allí, Amazon Retail, sin tarifas, sin arancel de la región, no rentable, economía incompleta. Nada se estima.
+    - `createExpansionRuntime`: una evaluación nueva por producto con todos los mercados listos (`market:<KEY>:<origen>`, sin mover la etapa; crea el listing
+      del país), un producto por nombre, 12 por pasada. El piloto lo ejecuta en la acción `WINNERS` antes del Top 5 (sin coste: no llama a ninguna API).
+    - `/director` con un país: tarjeta «Llevar productos a …» con cada producto, su estado, margen, ROI y motivo, y «Evaluar n producto(s) en …» (operador),
+      que vuelve a planificar el país. `pnpm ops:expand [--mercado=ES] [--ver]`.
+    - Datos de demostración: los contenedores de silicona pasan a Amazon España (25,99 €, margen 38,5 %, ROI 189 %; PASS 77,7). El plan de España sale
+      «Esperar»: en el caso pésimo la caja no vuelve dentro del horizonte (precio 1 € menor que en Alemania). Es el resultado, no un fallo.
+    - 2 tests del motor + 1 de integración.
 
 ### Estado del sistema (2026-12-12)
 
@@ -1799,6 +1815,9 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   gastan IA y scrapers y hay un único piloto. Los planes por país son cálculos puros sobre lo ya evaluado. El estudio creativo sigue en inglés. Un producto está en un mercado si su marketplace principal o uno de sus listings está allí; una alerta, por su
   marketplace o el del producto. El cambio de mercado es una cookie del navegador (no una server action) para que también un lector pueda cambiar;
   el servidor la valida en cada página. La restricción es de visualización en esas salas, no un aislamiento de datos por país en la BD.
+- **Llevar a otro país**: solo dentro de la misma aduana (el arancel no se cruza entre regiones, como en el estudio de mercado). El precio es la Buy Box de
+  hoy, no el nuestro: con el primer listing propio la sincronización lo sustituye. Una evaluación nueva hace que el equipo del Director vuelva a revisar su
+  producto (en LIVE gasta IA una vez por producto y país). Productos con el mismo nombre cuentan una vez.
 - **Cerebro de anuncios**: prepara, lee y decide qué probar; nunca graba, publica ni paga anuncios. Los ganchos son plantillas deterministas sobre datos
   medidos (un redactor puede escribir más de los ángulos ganadores); el CPM de 10 $ es una referencia, no un precio medido. Las ganancias de una ronda son
   correlación medida, no ley: por eso cada ronda se prueba contra el control. Los resultados de demostración existen solo en SANDBOX.

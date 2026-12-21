@@ -37,6 +37,7 @@
     "ops:improve": "pnpm --filter @evolvix/worker improve",
     "ops:winners": "pnpm --filter @evolvix/worker winners",
     "ops:director": "pnpm --filter @evolvix/worker director",
+    "ops:expand": "pnpm --filter @evolvix/worker expand",
     "ops:brain": "pnpm --filter @evolvix/worker brain",
     "ops:catalog": "pnpm --filter @evolvix/worker catalog",
     "ops:heartbeat": "pnpm --filter @evolvix/worker heartbeat",

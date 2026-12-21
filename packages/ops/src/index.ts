@@ -6,6 +6,7 @@ export * from "./store.js";
 export { OpsService, type OpsDeps, type SyncPayload, type SyncSummary, type BriefingSummary, type StudyPayload, type StudySummary, type PortfolioWatchPort, type PortfolioWatchSummary, type LaunchSalesPort, type LaunchSalesSummary, SALES_ALERT_KINDS } from "./service.js";
 export * from "./sales.js";
 export * from "./study.js";
+export * from "./expand.js";
 export { InlineQueue, jobHandlers, JOB_NAMES, type JobName, type JobQueue, type JobPayloads, type JobResults, type EnqueueResult } from "./queue.js";
 export { MemoryOpsStore } from "./memory-store.js";
 export * from "./matrix.js";

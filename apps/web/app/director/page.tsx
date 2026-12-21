@@ -14,6 +14,8 @@ import { replanDirectorAction, teamNowAction } from "./actions";
 import { BudgetForm } from "./budget-form";
 import { DeskCard } from "./desk-card";
 import { RigorCard } from "./rigor-card";
+import { ExpansionCard } from "./expansion-card";
+import { getExpansion } from "@/lib/expansion";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +57,7 @@ export default async function DirectorPage() {
   const history = await d.history(8, mk);
   const team = await d.team(mk);
   const orders = market.global ? await d.orders() : { review: null, mission: null, notes: [] as string[] };
+  const expansion = market.global ? [] : await getExpansion().options(mk);
   const plan = latest!.plan;
   const c = plan.chosen;
   const st = STATUS[plan.status];
@@ -104,6 +107,8 @@ export default async function DirectorPage() {
         ) : null}
       </div>
 
+      {!market.global ? <ExpansionCard country={market.space.name} products={expansion} /> : null}
+
       <Card data-testid="director-team">
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Users aria-hidden className="size-4" />Equipo del Director · 24/7 ({team.working} de {team.members.length} trabajan en el proyecto)</CardTitle>
@@ -142,7 +147,9 @@ export default async function DirectorPage() {
           <CardHeader><CardTitle>Por qué no hay plan</CardTitle></CardHeader>
           <CardContent className="text-sm">
             {plan.skipped.length ? <ul className="list-disc space-y-1 pl-5">{plan.skipped.slice(0, 12).map((s) => <li key={s.productId}>{s.name}: {s.reason}</li>)}</ul>
-              : <p>El pipeline está vacío. Lanza una misión en la <Link className="underline" href="/sala-de-juntas">Sala de Juntas</Link> o sube un Xray a un nicho.</p>}
+              : market.global ? <p>El pipeline está vacío. Lanza una misión en la <Link className="underline" href="/sala-de-juntas">Sala de Juntas</Link> o sube un Xray a un nicho.</p>
+              : <p>Ningún producto está evaluado en el Amazon de {market.space.name}. Llévalos aquí con la tarjeta «Llevar productos a {market.space.name}» o evalúa un
+                  nicho de este país en <Link className="underline" href="/nichos">Nichos</Link>.</p>}
           </CardContent>
         </Card>
       ) : (

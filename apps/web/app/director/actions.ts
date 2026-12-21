@@ -5,6 +5,7 @@ import { guard } from "@/lib/guard";
 import { getDirector } from "@/lib/director";
 import { getAutopilot } from "@/lib/autopilot";
 import { currentMarket } from "@/lib/market";
+import { getExpansion } from "@/lib/expansion";
 
 /** The market in force (the switcher, validated against the user's countries): each country has its own plan. */
 const marketKey = async () => (await currentMarket()).space.key;
@@ -70,4 +71,14 @@ export async function planStoreAction(_prev: DirectorFormState, form: FormData):
   revalidatePath("/director");
   revalidatePath("/director/tienda");
   return { error: null };
+}
+
+/** Evaluate in the selected country every product the market study prices there (measured Buy Box + SP-API fees), then re-plan it. */
+export async function expandMarketAction(): Promise<void> {
+  const mk = await marketKey();
+  await guard("expandMarketAction", "OPERATOR", [mk]);
+  if (mk === "GLOBAL") return;
+  await getExpansion().expand(mk, "web");
+  await getDirector().run("web:otros-paises", undefined, undefined, mk);
+  revalidatePath("/director");
 }

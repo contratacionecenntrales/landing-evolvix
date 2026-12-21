@@ -16,6 +16,7 @@
  * pnpm ops:heartbeat               — Mejora 9: external check of the worker heartbeat (host cron every 5 min): deduplicated webhook notice when it goes down or recovers; exit 1 if down.
  * pnpm ops:catalog ["kw1, kw2"] [--mp=AMAZON_US,EBAY_US,…] [--json] — escáner de catálogo: barre los marketplaces y analiza cada producto uno a uno.
  * pnpm ops:brain [--json] — El Cerebro: avance hacia el objetivo, cuello de botella, órdenes y lo aprendido (sin ejecutar: lo ejecuta cada ciclo).
+ * pnpm ops:expand [--mercado=ES] [--ver] [--json] — llevar productos a otro país: evaluación en su Amazon con el precio y las tarifas medidos del estudio de mercado.
  * pnpm ops:director [--budget=6000] [--ppc=1500|--ppc=none] [--sin-extras] [--json] — Director de Proyecto: plan de la primera inversión.
  * pnpm ops:capacity [--cpus=N --mem=MB] [--managed-db] [--env] — plan de capacidad del servidor (copias de la web, concurrencia, Postgres, Redis).
  * pnpm ops:ads [archivo.csv] [--demo] [--next] [--json] — Cerebro de anuncios: ronda de ganchos × cuerpos × llamadas del producto del Director; con un CSV de Meta/TikTok, lee los resultados.
@@ -27,9 +28,9 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, parseKeywords, type ReadinessRunOptions } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, createExpansionRuntime, parseKeywords, type ReadinessRunOptions } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
-import { capacityLines, capacityPlan, improvementDigest, InlineQueue, marketSpace, type MarketKey, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
+import { capacityLines, capacityPlan, EXPAND_STATUS_LABEL, improvementDigest, InlineQueue, marketSpace, type MarketKey, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const useQueue = rest.includes("--queue");
@@ -339,6 +340,18 @@ try {
       for (const m of team.members) console.log(`  ${m.status.padEnd(9)} ${m.name}${m.verdict ? ` · ${m.verdict}` : ""} — ${m.note}`);
       for (const o of [orders.review?.reason, orders.mission?.reason]) if (o) console.log(`  → ${o}`);
     }
+  } else if (cmd === "expand") {
+    const em = (rest.find((x) => x.startsWith("--mercado="))?.slice(10) ?? "GLOBAL").toUpperCase();
+    if (!marketSpace(em)) throw new Error(`Mercado desconocido: ${em} (GLOBAL, US, UK, EU, ES, DE, FR, IT).`);
+    const ex = createExpansionRuntime({ db: rt.db });
+    const options = await ex.options(em as MarketKey);
+    const done = rest.includes("--ver") ? [] : await ex.expand(em as MarketKey, "cli");
+    if (rest.includes("--json")) console.log(JSON.stringify({ options, done }, null, 2));
+    else {
+      for (const p of options) for (const o of p.options) if (o.status !== "ALREADY") console.log(`  ${EXPAND_STATUS_LABEL[o.status].padEnd(24)} ${p.name} → ${o.marketplace}: ${o.reason}`);
+      for (const d of done) console.log(d.evaluationId ? `✔ ${d.name}: evaluado también en ${d.added.join(", ")} → ${d.verdict} ${d.score?.toFixed(1)}/100` : `✘ ${d.name}: ${d.error}`);
+      if (!rest.includes("--ver") && !done.length) console.log("Ningún producto listo para otro país con datos medidos.");
+    }
   } else if (cmd === "brain") {
     const bm = (rest.find((x) => x.startsWith("--mercado="))?.slice(10) ?? "GLOBAL").toUpperCase();
     if (!marketSpace(bm)) throw new Error(`Mercado desconocido: ${bm} (GLOBAL, US, UK, EU, ES, DE, FR, IT).`);
@@ -402,7 +415,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|sellers|ads|capacity|winners|director|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|sellers|ads|capacity|winners|director|expand|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { allowedMarkets, marketSpace, resolveMarket } from "@evolvix/ops";
-import { createAccessRuntime, createBrainRuntime, createDirectorRuntime, createMarketsRuntime, EvaluationsRepo, OpsRepo } from "../src/index.js";
+import { evaluateCandidate, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
+import { createAccessRuntime, createBrainRuntime, createDirectorRuntime, createExpansionRuntime, createMarketsRuntime, EvaluationsRepo, OpsRepo } from "../src/index.js";
 
 const url = process.env.TEST_DATABASE_URL;
 const db = url ? new PrismaClient({ datasources: { db: { url } } }) : undefined;
@@ -93,5 +94,40 @@ describe.skipIf(!url)("Mercados (PostgreSQL integration)", () => {
     } finally {
       await db!.directorPlan.deleteMany({ where: { id: { in: [es.id, de.id] } } });
     }
+  });
+
+  it("takes a product to another country only with the market study's measured price and fees", { timeout: 30_000 }, async () => {
+    const at = new Date("2040-01-15T10:00:00Z");
+    const project = await db!.researchProject.create({ data: { name: `Llevar a España ${tag}`, marketplace: "AMAZON_US" } });
+    ids.projects.push(project.id);
+    const evaluations = new EvaluationsRepo(db!);
+    const first = await evaluations.save({ input: SILICONE_CONTAINERS, result: evaluateCandidate(SILICONE_CONTAINERS, { evaluatedAt: at }), projectId: project.id, triggeredBy: "test" });
+    const productId = first.productId!;
+    const stage = (await db!.product.findUniqueOrThrow({ where: { id: productId } })).stage;
+    const row = (marketplace: string, extra: object) => ({ marketplace, presence: "LISTED", mode: "SANDBOX", currency: "EUR", classification: "VIABLE", reasons: [], errors: [], ...extra });
+    await db!.marketStudy.create({ data: {
+      productId, asin: "B0TESTES01", generatedAt: at, policyVersion: "test", evaluationId: first.id, listed: 2, viable: 1, images: [], summary: {},
+      rows: [
+        row("AMAZON_ES", { price: 25.99, fees: { price: 25.99, referralFee: 3.9, fulfillmentFee: 3.55, totalFees: 7.45, source: "SP-API test" },
+          economics: { sellingPrice: 25.99, complete: true, missing: [], netMargin: 0.38, roi: 1.9 } }),
+        row("AMAZON_IT", { classification: "AMAZON_RETAIL", amazonRetail: true }),
+      ],
+    } });
+    const ex = createExpansionRuntime({ db: db!, clock: () => at });
+    const [p] = await ex.options("EU", [productId]);
+    expect(Object.fromEntries(p!.options.map((o) => [o.marketplace, o.status]))).toEqual({ AMAZON_DE: "ALREADY", AMAZON_FR: "NOT_LISTED", AMAZON_IT: "AMAZON_RETAIL", AMAZON_ES: "READY" });
+
+    const [done] = await ex.expand("ES", "test", [productId]);
+    expect(done).toMatchObject({ productId, added: ["AMAZON_ES"] });
+    const saved = await db!.gatekeeperEvaluation.findUniqueOrThrow({ where: { id: done!.evaluationId! } });
+    const input = saved.input as unknown as typeof SILICONE_CONTAINERS;
+    const es = input.markets.find((m) => m.marketplace === "AMAZON_ES")!;
+    expect(es).toMatchObject({ sellingPrice: 25.99, fulfillmentFee: 3.55, dutyRate: 0.065 });
+    expect(es.referralRate).toBeCloseTo(3.9 / 25.99, 12);
+    expect(saved.triggeredBy).toBe("market:ES:test");
+    // never moves the stage; the product now counts in Spain; a second run has nothing to do
+    expect((await db!.product.findUniqueOrThrow({ where: { id: productId } })).stage).toBe(stage);
+    expect(await db!.marketListing.count({ where: { productId, marketplace: "AMAZON_ES" } })).toBe(1);
+    expect(await ex.expand("ES", "test", [productId])).toEqual([]);
   });
 });
