@@ -25,11 +25,13 @@ export async function planDirectorAction(_prev: DirectorFormState, form: FormDat
   const productEur = num(form.get("productEur"));
   const ppcCapEur = num(form.get("ppcCapEur"));
   const includeLaunchExtras = form.get("includeLaunchExtras") === "on";
-  const user = await guard("planDirectorAction", "OWNER", [productEur, ppcCapEur, includeLaunchExtras]);
+  const maxLossEur = num(form.get("maxLossEur"));
+  const user = await guard("planDirectorAction", "OWNER", [productEur, ppcCapEur, includeLaunchExtras, maxLossEur]);
   if (productEur === null || !Number.isFinite(productEur) || productEur <= 0) return { error: "Indica el presupuesto de producto en euros (por ejemplo 6000)." };
   if (ppcCapEur !== null && (!Number.isFinite(ppcCapEur) || ppcCapEur < 0)) return { error: "El tope de PPC debe ser un número en euros o quedar vacío." };
+  if (maxLossEur !== null && (!Number.isFinite(maxLossEur) || maxLossEur < 0)) return { error: "La pérdida máxima aceptable debe ser un número en euros o quedar vacía." };
   try {
-    await getDirector().run("web", { productEur, ppcCapEur, includeLaunchExtras }, user.name, await marketKey());
+    await getDirector().run("web", { productEur, ppcCapEur, includeLaunchExtras, maxLossEur }, user.name, await marketKey());
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }

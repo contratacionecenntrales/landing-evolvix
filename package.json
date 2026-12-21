@@ -47,6 +47,7 @@
     "ops:demand": "pnpm --filter @evolvix/worker demand",
     "ops:autopilot": "pnpm --filter @evolvix/worker autopilot",
     "ops:sellers": "pnpm --filter @evolvix/worker sellers",
+    "ops:heads": "pnpm --filter @evolvix/worker heads",
     "ops:ads": "pnpm --filter @evolvix/worker ads",
     "ops:capacity": "pnpm --filter @evolvix/worker capacity"
   }

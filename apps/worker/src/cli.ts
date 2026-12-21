@@ -28,7 +28,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, createExpansionRuntime, parseKeywords, type ReadinessRunOptions } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, createExpansionRuntime, parseKeywords, type ReadinessRunOptions, createHeadsRuntime } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { capacityLines, capacityPlan, EXPAND_STATUS_LABEL, improvementDigest, InlineQueue, marketSpace, type MarketKey, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
@@ -285,6 +285,20 @@ try {
         for (const h of a.topHooks) console.log(`  ★ ${h.id} ${(100 * (h.rate ?? 0)).toFixed(1)} % · ${h.label}`);
         for (const l of a.lessons) console.log(`  · ${l}`);
       } else for (const h of p.hooks.slice(0, 10)) console.log(`  ${h.id} [${h.angle}] ${h.text}`);
+    }
+  } else if (cmd === "heads") {
+    const r = await createHeadsRuntime({ db: rt.db }).round("cli");
+    if (rest.includes("--json")) console.log(JSON.stringify(r.round, null, 2));
+    else {
+      console.log(r.lines.join("\n"));
+      const word = { SI: "SÍ  ", NO: "NO  ", DUDA: "DUDA" } as const;
+      console.log("\nProductos (voto de la mesa · sí/no/duda de los 7 responsables):");
+      for (const p of r.round.products.slice(0, 30)) {
+        console.log(`  ${word[p.table]} ${p.name} · ${p.yes}/${p.no}/${p.doubt} · ${p.tableReason}`);
+        for (const h of p.heads.filter((x) => x.vote !== "SI")) console.log(`         ${h.area}: ${word[h.vote].trim()} — ${h.reason}`);
+      }
+      console.log("\nPor responsable (sí / no / duda):");
+      for (const h of r.round.byHead) console.log(`  ${h.area.padEnd(24)} ${h.yes} / ${h.no} / ${h.doubt}`);
     }
   } else if (cmd === "sellers") {
     const r = await createSellerIntelRuntime({ db: rt.db }).run("cli");

@@ -33,6 +33,7 @@ import {
 import type { StorePlan } from "./shop.js";
 import { RIGOR_POLICY, rigorReview, type PlanMoney, type RigorReport } from "./rigor.js";
 import { marketplaceLabel } from "./markets.js";
+import { PRUDENCE_POLICY, prudenceLines, prudenceReview, type PrudenceReport } from "./prudence.js";
 
 export const DIRECTOR_POLICY = {
   version: "evolvix-director-2026.12.3", // .1: the whole team works for the project · .2: the CEO sells in the USA (Amazon US, USPTO) · .3: strict risk control (rigor)
@@ -150,6 +151,8 @@ export interface DirectorBudget {
   /** Optional ceiling for the PPC (EUR); null = the Director recommends it. */
   ppcCapEur: number | null;
   includeLaunchExtras: boolean;
+  /** Most the CEO accepts to lose in the bad tail (EUR); absent/null = the prudence policy's share of the product budget. */
+  maxLossEur?: number | null;
 }
 
 export interface DirectorInput {
@@ -163,6 +166,8 @@ export interface DirectorInput {
   priceBias?: number | null;
   /** Supplier quotes on file per product (rigor: the factory cost counts as measured with ≥ 2). */
   supplierQuotes?: Readonly<Record<string, number>>;
+  /** Prudence simulations only: plan a future that loses money on every unit (sold at a loss) instead of refusing it. */
+  allowUnitLoss?: boolean;
 }
 
 export interface ScenarioResult {
@@ -259,6 +264,8 @@ export interface ProjectPlan {
   success: { definition: string; met: boolean; checks: Array<{ label: string; ok: boolean; value: string }> };
   /** Strict risk control (`rigorReview`): set by the Director's choice, absent in plans before .3. */
   rigor?: RigorReport;
+  /** Probability of success, tail risk and staged investment (`prudenceReview`): set on the best candidates, absent before 2026-12-21. */
+  prudence?: PrudenceReport;
 }
 
 export type DirectorStatus = "LISTO" | "CONDICIONAL" | "ESPERAR" | "SIN_CANDIDATOS";
@@ -434,7 +441,7 @@ export function planProject(cand: DirectorCandidate, input: DirectorInput, polic
   if (!lot) throw new DirectorPlanError(`Ni una unidad cabe en ${eurFmt(goodsMoneyEur)} para mercancía.`);
   const { units, ue } = lot;
   if (!ue.complete) throw new DirectorPlanError(`Faltan tarifas para ${c.primaryMarketplace}: ${ue.missing.join(", ")}.`);
-  if (!(ue.netProfit > 0)) throw new DirectorPlanError(`Con un lote de ${units} uds pierde dinero por unidad antes de publicidad.`);
+  if (!(ue.netProfit > 0) && !input.allowUnitLoss) throw new DirectorPlanError(`Con un lote de ${units} uds pierde dinero por unidad antes de publicidad.`);
   const moqOk = units >= c.sourcing.moq;
 
   const kwCpc = c.signals.keywords.map((k) => k.cpc).filter((x) => x > 0);
@@ -684,7 +691,7 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
   const cons = (p: ProjectPlan) => p.scenarios.find((s) => s.key === "CONSERVADOR")!;
   const baseOf = (p: ProjectPlan) => p.scenarios.find((s) => s.key === "BASE")!;
   // a team veto, a blocking launch desk (a certificate not feasible, a trademark conflict, no tariff cushion) or the risk control sends it to the back
-  const vetoed = (p: ProjectPlan) => Number((p.team?.vetoed ?? false) || p.desk.status === "BLOQUEA" || p.rigor?.status === "BLOQUEA");
+  const vetoed = (p: ProjectPlan) => Number((p.team?.vetoed ?? false) || p.desk.status === "BLOQUEA" || p.rigor?.status === "BLOQUEA" || p.prudence?.status === "BLOQUEA");
   const rank = (a: ProjectPlan, b: ProjectPlan) =>
     vetoed(a) - vetoed(b)
     || Number(b.qualifiedTop5) - Number(a.qualifiedTop5)
@@ -713,11 +720,47 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
     p.success.met = p.success.checks.every((x) => x.ok);
   });
   plans.sort(rank);
+  // prudence (CEO, 2026-12-21: «poco riesgo al principio»): the best candidate is simulated in hundreds of futures; if its tail risk
+  // does not fit what the company accepts to lose, the next one is simulated (at most `candidates` + 2 rounds)
+  const planBudget = (productEur?: number) => ({ ...input, allowUnitLoss: true, budget: { ...input.budget, productEur: productEur ?? input.budget.productEur } });
+  for (let round = 0; round < PRUDENCE_POLICY.candidates + 2 && plans[0] && !plans[0].prudence; round++) {
+    const p = plans[0];
+    const cand = candOf.get(p.productId)!;
+    const mp = p.marketplace as MarketplaceId;
+    const moneyFor = (c: CandidateInput, salesFactor: number, productEur?: number) => {
+      const q = planProject({ ...cand, input: { ...c, signals: { ...c.signals, monthlyUnits: c.signals.monthlyUnits * salesFactor } } }, planBudget(productEur), policy);
+      const b = baseOf(q);
+      return { investmentEur: q.investment.totalEur, profitEur: b.eur.profit, paybackDay: b.paybackDay, units: q.lot.units };
+    };
+    const b = baseOf(p);
+    p.prudence = prudenceReview({
+      seed: `${p.productId}|${input.date}|${mp}`, candidate: cand.input, marketplace: mp, productBudgetEur: input.budget.productEur, maxLossEur: input.budget.maxLossEur,
+      full: { investmentEur: p.investment.totalEur, profitEur: b.eur.profit, paybackDay: b.paybackDay, units: p.lot.units },
+      conservativeDailyUnits: cons(p).dailyUnits, maxPaybackDays: policy.success.maxPaybackDays,
+      replan: moneyFor, budgetForUnits: (c, units) => budgetForUnits(c, units, mp, policy),
+    });
+    for (const x of p.prudence.blockers) p.conditions.push(`Prudencia · ${x}`);
+    for (const x of p.prudence.warnings) p.conditions.push(`Prudencia · ${x}`);
+    p.success.checks.push({ label: "El riesgo de cola cabe en lo que la empresa acepta perder (prudencia)", ok: p.prudence.status !== "BLOQUEA", value: `${Math.round((p.prudence.test ?? p.prudence.full).cvarEur)} € de ${Math.round(p.prudence.appetite.maxLossEur)} €` });
+    p.success.met = p.success.checks.every((x) => x.ok);
+    const stage1 = p.prudence.stages[0]!;
+    if (p.prudence.test) {
+      const po = p.timeline.find((x) => x.key === "NEGOTIATION")?.endDay ?? 0;
+      const onSale = p.timeline.find((x) => x.key === "LAUNCH")?.day ?? po;
+      const read = onSale + PRUDENCE_POLICY.testLot.readAfterDays;
+      p.actions.push(
+        { agent: "Prudencia", day: po, date: addDays(input.date, po), step: `Etapa 1: pedir solo el lote de prueba (${stage1.units} uds)`, owner: "CEO", kind: "PAGO", costEur: stage1.investmentEur, detail: stage1.release },
+        { agent: "Prudencia", day: read, date: addDays(input.date, read), step: `Etapa 2: decidir el lote completo (${p.prudence.stages[1]!.units} uds)`, owner: "SISTEMA", kind: "REVISION", costEur: null, detail: p.prudence.stages[1]!.release },
+      );
+      p.actions.sort((x, y) => x.day - y.day);
+    }
+    plans.sort(rank);
+  }
   const chosen = plans[0] ?? null;
   const alternatives = plans.slice(1, 1 + policy.alternatives).map((p) => ({
     productId: p.productId, name: p.name, qualifiedTop5: p.qualifiedTop5, units: p.lot.units, moqOk: p.lot.moqOk,
     conservativeRoi: cons(p).roi, baseRoi: baseOf(p).roi, paybackDate: baseOf(p).paybackDate,
-    reason: p.team?.vetoed ? `Vetado por el equipo: ${p.team.reasons[0]}` : p.rigor?.status === "BLOQUEA" ? `Bloqueado por el control de riesgo: ${p.rigor.blockers[0]}` : p.desk.status === "BLOQUEA" ? `Bloqueado por la mesa de lanzamiento: ${p.desk.blockers[0]}` : !p.qualifiedTop5 ? "No supera todos los filtros del Top 5." : !p.lot.moqOk ? `MOQ ${p.lot.moq} > ${p.lot.units} uds.` : `Conservador ${pct(cons(p).roi)} frente a ${pct(cons(chosen!).roi)} del elegido.`,
+    reason: p.team?.vetoed ? `Vetado por el equipo: ${p.team.reasons[0]}` : p.rigor?.status === "BLOQUEA" ? `Bloqueado por el control de riesgo: ${p.rigor.blockers[0]}` : p.prudence?.status === "BLOQUEA" ? `Bloqueado por prudencia: ${p.prudence.blockers[0]}` : p.desk.status === "BLOQUEA" ? `Bloqueado por la mesa de lanzamiento: ${p.desk.blockers[0]}` : !p.qualifiedTop5 ? "No supera todos los filtros del Top 5." : !p.lot.moqOk ? `MOQ ${p.lot.moq} > ${p.lot.units} uds.` : `Conservador ${pct(cons(p).roi)} frente a ${pct(cons(chosen!).roi)} del elegido.`,
   }));
 
   let status: DirectorStatus;
@@ -730,7 +773,8 @@ export function directorPlan(input: DirectorInput, policy: DirectorPolicy = DIRE
   } else {
     const b = baseOf(chosen);
     const money = `${chosen.lot.units} uds de «${chosen.name}» (${chosen.marketplace}) · base: ${eurFmt(b.eur.profit)} de beneficio tras PPC, caja recuperada ${b.paybackDate ?? "—"}`;
-    if (!chosen.team?.vetoed && chosen.rigor?.status === "BLOQUEA") { status = "ESPERAR"; headline = `Esperar: el control de riesgo bloquea todos los candidatos planificables (${chosen.rigor.blockers[0]}). Borrador: ${money}.`; }
+    if (!chosen.team?.vetoed && chosen.rigor?.status !== "BLOQUEA" && chosen.prudence?.status === "BLOQUEA") { status = "ESPERAR"; headline = `Esperar: ningún candidato cabe en el riesgo que la empresa acepta (${chosen.prudence.blockers[0]}). Borrador: ${money}.`; }
+    else if (!chosen.team?.vetoed && chosen.rigor?.status === "BLOQUEA") { status = "ESPERAR"; headline = `Esperar: el control de riesgo bloquea todos los candidatos planificables (${chosen.rigor.blockers[0]}). Borrador: ${money}.`; }
     else if (!chosen.team?.vetoed && chosen.desk.status === "BLOQUEA") { status = "ESPERAR"; headline = `Esperar: la mesa de lanzamiento bloquea todos los candidatos planificables (${chosen.desk.blockers[0]}). Borrador: ${money}.`; }
     else if (chosen.team?.vetoed) { status = "ESPERAR"; headline = `Esperar: el equipo veta todos los candidatos planificables (${chosen.team.reasons[0]}). Borrador: ${money}.`; }
     else if (!chosen.qualifiedTop5) { status = "ESPERAR"; headline = `Esperar: el mejor candidato aún no supera todos los filtros del Top 5. Borrador: ${money}.`; }
@@ -754,6 +798,7 @@ export function directorLines(p: DirectorPlan): string[] {
     lines.push(c.rigor.headline);
     for (const a of c.rigor.advice.slice(0, 3)) lines.push(`  Asegurar: ${a}`);
   }
+  lines.push(...prudenceLines(c.prudence));
   if (c.desk) {
     lines.push(c.desk.headline);
     const after = c.desk.tax.afterTax.find((a) => a.key === "BASE");

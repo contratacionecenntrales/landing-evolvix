@@ -87,7 +87,7 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     const last = (market !== "GLOBAL" ? await db.directorPlan.findFirst({ where: { market }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: pick }) : null)
       ?? await db.directorPlan.findFirst({ where: { market: "GLOBAL" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: pick });
     const saved = (last?.plan as { budget?: DirectorBudget } | undefined)?.budget;
-    const store = { marketplaces: saved?.marketplaces?.length ? saved.marketplaces : [...STORE_POLICY.defaultMarketplaces], niche: saved?.niche ?? null };
+    const store = { marketplaces: saved?.marketplaces?.length ? saved.marketplaces : [...STORE_POLICY.defaultMarketplaces], niche: saved?.niche ?? null, maxLossEur: saved?.maxLossEur ?? null };
     return last
       ? { productEur: last.productEur, ppcCapEur: last.ppcCapEur, includeLaunchExtras: last.includeLaunchExtras, ...store }
       : { productEur: policy.budget.productEur, ppcCapEur: null, includeLaunchExtras: true, ...store };
@@ -130,7 +130,12 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     const quoteSets = ids.length ? await db.productDataset.findMany({ where: { productId: { in: ids }, kind: "SUPPLIER_QUOTES" }, orderBy: { createdAt: "desc" }, select: { productId: true, rowCount: true } }) : [];
     const supplierQuotes: Record<string, number> = {};
     for (const q of quoteSets) if (!(q.productId in supplierQuotes)) supplierQuotes[q.productId] = q.rowCount;
-    return { date, gatekeeper, candidates, priceBias, supplierQuotes };
+    // what the heads' table reads besides the Director's facts (metric sub-scores, knockouts, economics, the briefs to Jarvis)
+    const heads = new Map(entries.map((e) => [e.candidateId, {
+      marketplace: e.primaryMarketplace as string, knockouts: e.base.knockouts, metricScores: e.metricScores, netMargin: e.base.netMargin, roi: e.base.roi,
+      briefs: evals.has(e.candidateId) ? said(evals.get(e.candidateId)!.id).briefs : [],
+    }]));
+    return { date, gatekeeper, candidates, priceBias, supplierQuotes, heads };
   }
   type Gathered = Awaited<ReturnType<typeof gather>>;
 
@@ -151,6 +156,7 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     const b = { ...saved, ...budget };
     if (!(b.productEur > 0) || b.productEur > 10_000_000) throw new Error("El presupuesto de producto debe estar entre 1 € y 10.000.000 €.");
     if (b.ppcCapEur !== null && !(b.ppcCapEur >= 0)) throw new Error("El tope de PPC no puede ser negativo.");
+    if (b.maxLossEur !== null && b.maxLossEur !== undefined && !(b.maxLossEur >= 0)) throw new Error("La pérdida máxima aceptable no puede ser negativa.");
     const unknown = (b.marketplaces ?? []).filter((m) => !(MARKETPLACES as readonly string[]).includes(m));
     if (unknown.length) throw new Error(`Marketplace desconocido: ${unknown.join(", ")}.`);
     if (target) {
@@ -388,7 +394,10 @@ export function createDirectorRuntime(opts: { db?: PrismaClient; env?: Env; cloc
     return { planId: last.id, dossier: d };
   }
 
-  return { run, runAll, latest, history, storeThemes, currentBudget, orders, team, dossier, studio, policy };
+  /** The pipeline as the Director reads it, for the heads' table (no plan is computed or stored). */
+  async function facts() { return gather(clock()); }
+
+  return { facts, run, runAll, latest, history, storeThemes, currentBudget, orders, team, dossier, studio, policy };
 }
 
 export type DirectorRuntime = ReturnType<typeof createDirectorRuntime>;

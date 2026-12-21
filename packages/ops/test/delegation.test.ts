@@ -79,6 +79,18 @@ describe("F16 · CEO delegado", () => {
     expect(planDelegatedDecisions({ ...base, topPicks: null, proposals: [proposal("d", "REJECT", "REJECT", 40)] }).decisions).toHaveLength(1);
   });
 
+  it("no aprueba lo que la mesa de responsables rechaza en su última ronda (y una duda no frena)", () => {
+    const plan = planDelegatedDecisions({
+      ...base,
+      proposals: [proposal("a", "APPROVE", "PASS", 80), proposal("b", "APPROVE", "PASS", 79)],
+      heads: { "p-a": { vote: "NO", reason: "Veto de Riesgo: se rompe con poco." }, "p-b": { vote: "DUDA", reason: "Falta convencer a: logística." } },
+    });
+    const byId = Object.fromEntries(plan.decisions.map((d) => [d.kind === "PRODUCT" ? d.evaluationId : d.kind, d]));
+    expect(byId["e-a"]).toMatchObject({ type: "HOLD" });
+    expect(byId["e-a"]!.rationale).toContain("mesa de responsables dice no: Veto de Riesgo");
+    expect(byId["e-b"]).toMatchObject({ type: "APPROVE" });
+  });
+
   it("es determinista (mismos hechos, mismas decisiones)", () => {
     const f = { ...base, proposals: [proposal("a", "APPROVE", "PASS", 80), proposal("b", "REJECT", "REJECT", 30)] };
     expect(planDelegatedDecisions(f)).toEqual(planDelegatedDecisions(structuredClone(f)));

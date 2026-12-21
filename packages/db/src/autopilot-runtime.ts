@@ -321,6 +321,9 @@ export function createAutopilotRuntime(opts: {
     const winnersRow = await db.winnersReport.findUnique({ where: { reportDate: today }, select: { picks: true } });
     const screened = (winnersRow?.picks as { screened?: Array<{ productId: string; gate: string | null }> } | null)?.screened;
     const topPicks = screened ? { date: today, screened: Object.fromEntries(screened.map((x) => [x.productId, x.gate])) } : null;
+    // the heads' table (hourly): its latest round's vote per product
+    const headsRow = await db.headsRound.findFirst({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { round: true } });
+    const heads = headsRow ? Object.fromEntries(((headsRow.round as { products?: Array<{ productId: string; table: "SI" | "NO" | "DUDA"; tableReason: string }> }).products ?? []).map((x) => [x.productId, { vote: x.table, reason: x.tableReason }])) : undefined;
     const pending = f.calibrationPending ? await db.calibrationRun.findUnique({ where: { id: f.calibrationPending.id }, select: { result: true } }) : null;
     const backtest = (pending?.result as { proposal?: { backtest?: { base: DelegationStats; proposed: DelegationStats; outOfSample?: NonNullable<DelegationFacts["calibration"]>["outOfSample"] } } } | null)?.proposal?.backtest ?? null;
     const readings = await db.salesReading.findMany({
@@ -332,7 +335,7 @@ export function createAutopilotRuntime(opts: {
     return {
       proposals: f.proposals.map((p) => ({ ...p, jarvisRunId: proposals.get(p.evaluationId)?.runId ?? null, verdict: verdicts.get(p.evaluationId) ?? null, rationale: p.rationale })),
       approvedToday,
-      topPicks,
+      topPicks, ...(heads ? { heads } : {}),
       opportunities: f.opportunities.map((o) => ({ missionId: o.missionId, key: o.key, name: o.name, score: o.score })),
       calibration: f.calibrationPending && backtest ? { id: f.calibrationPending.id, version: f.calibrationPending.version, base: backtest.base, proposed: backtest.proposed, outOfSample: backtest.outOfSample ?? null } : null,
       // the newest unconfirmed reading of each launch

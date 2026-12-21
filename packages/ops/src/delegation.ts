@@ -20,7 +20,7 @@
  */
 
 export const DELEGATION_POLICY = {
-  version: "evolvix-delegation-2026.12.2",
+  version: "evolvix-delegation-2026.12.3", // .3: the heads' table (hourly) can stop an approval
   decidedBy: "CEO delegado (piloto automático)",
   product: {
     /** APPROVE needs the Gatekeeper's PASS and at least this score (PASS starts at 70: a margin over the line). */
@@ -29,6 +29,8 @@ export const DELEGATION_POLICY = {
     maxApprovalsPerDay: 2,
     /** APPROVE also needs today's Top 5 screening: every gate of the Analista Top 5 cleared (not only the 5 shown). */
     requireTopPicksGates: true,
+    /** .3 · the heads' table (every hour) must not say NO about it: a veto of product, legal or risk, or three heads against. */
+    respectHeadsTable: true,
   },
   opportunity: {
     /** Jarvis VALIDATE with a screening score (0-1) at least this. */
@@ -52,6 +54,8 @@ export interface DelegationFacts {
   approvedToday: number;
   /** Today's Top 5 screening (F17): product id → first gate failed (null = clears every gate). null = not run yet today. */
   topPicks: null | { date: string; screened: Record<string, string | null> };
+  /** The heads' latest round (product id → the table's vote and its reason); absent = no round yet (it does not hold anything). */
+  heads?: Record<string, { vote: "SI" | "NO" | "DUDA"; reason: string }>;
   opportunities: Array<{ missionId: string; key: string; name: string; score: number }>;
   calibration: null | {
     id: string; version: string | null;
@@ -106,6 +110,11 @@ export function planDelegatedDecisions(f: DelegationFacts, policy: DelegationPol
         decisions.push({ ...base, type: "HOLD", rationale: `Gatekeeper PASS ${p.score.toFixed(1)}/100 y Jarvis propone aprobar, pero no supera el filtro del Top 5 (${gate}): solo se compromete dinero en lo que aguanta estrés, colchón y competencia.` });
         continue;
       }
+    }
+    const table = policy.product.respectHeadsTable ? f.heads?.[p.productId] : undefined;
+    if (table?.vote === "NO") {
+      decisions.push({ ...base, type: "HOLD", rationale: `Gatekeeper PASS ${p.score.toFixed(1)}/100 y Jarvis propone aprobar, pero la mesa de responsables dice no: ${table.reason}` });
+      continue;
     }
     if (approvals >= policy.product.maxApprovalsPerDay) { deferred.push(`${p.name}: aprobación aplazada a mañana (máximo ${policy.product.maxApprovalsPerDay} productos nuevos al día).`); continue; }
     approvals++;

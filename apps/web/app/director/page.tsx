@@ -14,6 +14,7 @@ import { replanDirectorAction, teamNowAction } from "./actions";
 import { BudgetForm } from "./budget-form";
 import { DeskCard } from "./desk-card";
 import { RigorCard } from "./rigor-card";
+import { PrudenceCard } from "./prudence-card";
 import { ExpansionCard } from "./expansion-card";
 import { getExpansion } from "@/lib/expansion";
 
@@ -90,7 +91,7 @@ export default async function DirectorPage() {
 
       <Card>
         <CardContent className="flex flex-col gap-3 pt-5">
-          <BudgetForm productEur={budget.productEur} ppcCapEur={budget.ppcCapEur} includeLaunchExtras={budget.includeLaunchExtras} />
+          <BudgetForm productEur={budget.productEur} ppcCapEur={budget.ppcCapEur} includeLaunchExtras={budget.includeLaunchExtras} maxLossEur={budget.maxLossEur ?? null} />
           <p className="text-xs text-ink-2">
             El presupuesto de producto paga muestras, inspección, mercancía, flete, aduanas y deja una reserva del {Math.round(d.policy.budget.reserveShare * 100)} %. El PPC va aparte:
             el Director calcula el que hace falta (o lo compara con tu tope). Solo el propietario cambia el presupuesto.
@@ -263,6 +264,7 @@ export default async function DirectorPage() {
             </CardContent>
           </Card>
 
+          {c.prudence ? <PrudenceCard prudence={c.prudence} /> : null}
           {c.rigor ? <RigorCard rigor={c.rigor} /> : null}
           {c.desk ? <DeskCard desk={c.desk} currency={c.currency} /> : null}
 

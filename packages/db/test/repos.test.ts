@@ -1052,7 +1052,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
       }
       const row = await db!.directorPlan.findUniqueOrThrow({ where: { id: first.id } });
       expect(row).toMatchObject({ planDate: "2031-03-03", productEur: 4000, ppcCapEur: 1500, includeLaunchExtras: false, createdBy: "Prueba", mode: "SANDBOX" });
-      expect(await rt.currentBudget()).toEqual({ productEur: 4000, ppcCapEur: 1500, includeLaunchExtras: false, marketplaces: ["AMAZON_US"], niche: null });
+      expect(await rt.currentBudget()).toEqual({ productEur: 4000, ppcCapEur: 1500, includeLaunchExtras: false, marketplaces: ["AMAZON_US"], niche: null, maxLossEur: null });
       expect(first.plan.store?.settings.marketplaces).toEqual(["AMAZON_US"]);
 
       // a run without a budget (autopilot) reuses the last one; the latest plan is the newest row

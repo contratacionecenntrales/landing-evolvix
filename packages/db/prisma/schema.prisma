@@ -1454,3 +1454,22 @@ model AdBrainRound {
   @@unique([productId, round])
   @@index([createdAt])
 }
+
+/// Mesa de responsables (2026-12-21): every hour each head of department votes SÍ / NO / DUDA on every active product (`headsRound`).
+/// One row per round, kept as history; what changed since the previous round goes in `round.changes`.
+model HeadsRound {
+  id            String   @id @default(cuid())
+  trigger       String
+  mode          String
+  policyVersion String
+  /// The whole round: products with the seven heads' votes, reasons and evidence; counts per head; changes.
+  round         Json
+  products      Int
+  yes           Int
+  no            Int
+  doubt         Int
+  changes       Int
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}

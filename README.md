@@ -42,6 +42,17 @@ pnpm test && pnpm typecheck
   vende allí.
 - El resto de salas (enjambre, piloto, escáner…) trabajan para toda la empresa.
 
+## Prudencia y mesa de responsables
+
+- **Prudencia (sala `/director`)**: el plan de la primera inversión se simula en 400 futuros posibles, con un 15 % de futuros en los que el producto no se
+  vende. Dice la probabilidad de perder dinero, la de ganar un 30 % o más y el **dinero en riesgo**: la pérdida media del 5 % de futuros peores. Si no
+  cabe en lo que la empresa acepta perder (por defecto el 20 % del presupuesto; pon tu cifra en «Pérdida máxima aceptable»), el Director no invierte en ese
+  producto y pasa al siguiente. Cuando un lote de prueba arriesga menos que el completo, el plan se hace por etapas: primero la prueba y el resto solo si se
+  cumplen los KPI a los 30 días.
+- **Mesa de responsables (sala `/responsables`)**: cada hora, día y noche, 7 jefes de departamento votan sí, no o duda sobre cada producto, con su motivo
+  y sus datos. Cada ronda se guarda y se ve qué cambió desde la anterior. El CEO delegado no aprueba un producto al que la mesa dice no.
+- Terminal: `pnpm ops:heads` (una ronda ahora) y `pnpm ops:director` (incluye la prudencia).
+
 ## Escáner de catálogo (Amazon, Walmart, eBay, Etsy y más)
 
 `/escaner` barre por palabra clave Amazon US y los 5 de Europa, Walmart, eBay, Etsy, TikTok Shop, Temu y AliExpress, une la misma ficha en todos y

@@ -77,6 +77,11 @@ medidos** (precio de la Buy Box y tarifas de SP-API del estudio de mercado + el 
 **Foco: EE. UU. y Portugal** (2026-12-21; el CEO: «Céntrate en USA y Portugal, que va a ser un nuevo mercado»): los dos van primero en el selector y en
 `/mercados` («Foco»). Portugal no tiene Amazon propio: los portugueses compran en amazon.es, así que su marketplace es `AMAZON_PT` = **amazon.es con el IVA
 portugués (23 %)** (mismo marketplace de SP-API que España, oficina de marcas EUIPO, ventas a distancia con OSS). TikTok Shop aún no vende en Portugal.
+**Prudencia y mesa de responsables** (2026-12-21; el CEO: «poco riesgo al principio, nos jugamos la estabilidad de la empresa» y «que los responsables
+propongan cada hora sin parar qué sí y qué no»): el plan del Director se simula en **400 futuros** (Montecarlo con hipercubo latino y semilla fija, 15 % de
+futuros de fracaso) → probabilidad de perder, de ROI ≥ 30 % y **dinero en riesgo** (CVaR 95 %) frente a lo que la empresa acepta perder (20 % del presupuesto
+o la cifra del CEO); un **lote de prueba** por avión solo si arriesga menos que el completo. Cada hora, 24/7, **7 responsables** votan SÍ / NO / DUDA sobre
+cada producto con su motivo; cada ronda se guarda (`/responsables`) y el CEO delegado no aprueba lo que la mesa rechaza.
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -149,6 +154,7 @@ pnpm ops:brain [--json]` |
 | Cerebro de anuncios (2026-12-19 ✅) | `@evolvix/ops` `planAdRound` + `analyzeAdRound` + `nextAdRound` + `adResultsFromRows` + `sandboxAdResults` (puros, `evolvix-adbrain-2026.12`: ganchos por plantilla sobre datos medidos (keywords con volumen, defectos corregibles, medidas, precio, cupón), 3 cuerpos, 3 llamadas, ids `H07-M2-C1`, tasas con contracción a la media, intervalo de Wilson, control y retadores con z ≥ 1,96 en compras por impresión, CPA frente al beneficio por unidad) · `@evolvix/db` `createAdBrainRuntime` + `AdBrainRound` (migración `ad_brain`) · sala `/director/anuncios` (hoja CSV para el editor, subida del export, demostración SANDBOX, siguiente ronda) · `pnpm ops:ads` |
 | Capacidad del servidor (2026-12-19 ✅) | `@evolvix/ops` `capacityPlan` + `queueConcurrency` + `capacityLines` (puros, `evolvix-capacity-2026.12`: copias de la web (1 por 2 vCPU, máx. 8), concurrencia por cola, heap de Node, pool de Prisma por proceso (`EVOLVIX_DB_POOL` → `connection_limit`, `pooled`), Postgres (25 %/75 % de su memoria, paralelismo, SSD, WAL, `max_connections`), Redis `noeviction`) · `docker-compose.prod.yml` con réplicas de la web, parámetros `PG_*` y `REDIS_MAXMEMORY` · `deploy/Caddyfile` (zstd/gzip, HTTP/3, reparto `least_conn` entre réplicas por DNS, SSE sin búfer, caché de `/_next/static`) · `deploy/aws/potencia.sh` (detecta la máquina, escribe `.env`/`.env.production` y reinicia; el instalador lo ejecuta) · `pnpm ops:capacity` |
 | Mercados por país (2026-12-20 ✅) | `@evolvix/ops` `MARKET_SPACES` (9 espacios: Todos, EE. UU., Portugal, Reino Unido, UE, España, Alemania, Francia, Italia; foco EE. UU. y Portugal) + `allowedMarkets` + `resolveMarket` + `inMarket`/`productInMarket` + `marketCards` (puros, `evolvix-markets-2026.12`: 8 espacios con sus marketplaces, divisa y aduana; propietario o lista vacía = todos) · `User.markets` (migración `user_markets`) · `@evolvix/db` `createMarketsRuntime` (recuentos exactos por mercado) · `OpsRepo.alerts({ marketplaces })` y `alertCounts(marketplaces)` (contador del menú) · cookie `evx-market` validada en el servidor (`lib/market.ts` `currentMarket`) · `MarketSwitcher` en la barra lateral y en ⌘K · `MarketScope` en las salas filtradas · sala `/mercados` · casillas de países en `/usuarios` · **Director y Cerebro por país**: `MARKET_TARGETS` + `marketTarget` + `marketplaceLabel` (puros) · `DirectorPlan.market` (migración `director_market`) · `createDirectorRuntime` `run(…, market)`, `runAll` (global + un plan por país con productos evaluados en su Amazon, una sola lectura del pipeline), `latest`/`history`/`currentBudget`/`team`/`studio`/`dossier` por mercado · `createBrainRuntime` `facts`/`think`/`overview` por mercado · `pnpm ops:director --mercado=DE` · `pnpm ops:brain --mercado=UK` · **llevar a otro país**: `EXPAND_POLICY` + `expansionOption` + `expandCandidate` + `expansionTargets` (puros, `evolvix-expand-2026.12`) · `createExpansionRuntime` (`options`, `expand`; evaluación nueva `market:<KEY>:<origen>`, sin mover la etapa) · acción `WINNERS` del piloto (antes del Top 5) · tarjeta «Llevar productos a …» en `/director` · `pnpm ops:expand` |
+| Prudencia y responsables (2026-12-21 ✅) | `@evolvix/ops` `prudenceReview` + `simulateLot` + `testLotUnits` + `latinHypercube`/`seededRandom`/`triangular` (puros, `evolvix-prudence-2026.12`: 400 futuros por lote, 7 factores triangulares sesgados en contra, 15 % de fracasos (ventas al 5–25 %), CVaR 95 %, P(pérdida), P(ROI ≥ 30 %), caja a tiempo, histograma, sensibilidad de Spearman; lote de prueba de 45 días del conservador (100–300 uds, +15 % de fábrica, por avión) solo si arriesga menos; bloquea si el riesgo de cola supera lo aceptable o > 20 % de futuros pierden) dentro de `directorPlan` (`ProjectPlan.prudence`, `DirectorBudget.maxLossEur`, `DirectorInput.allowUnitLoss`) · `headsRound` + `headsLines` (puros, `evolvix-heads-2026.12`: 7 responsables, SÍ/NO/DUDA con motivo y datos, veto de Producto, Legal y Riesgo, cambios frente a la ronda anterior) · `@evolvix/db` `createHeadsRuntime` (`facts` desde `createDirectorRuntime().facts()`, `round`, `tick`, `due`, `latest`, `history`, `productHistory`) + `HeadsRound` (migración `heads_rounds`) · el worker vota cada hora (independiente del piloto) · CEO delegado `evolvix-delegation-2026.12.3` (`respectHeadsTable`) · salas `/responsables` y tarjeta «Prudencia» en `/director` · `pnpm ops:heads` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -183,6 +189,7 @@ evolvix/
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   Mejora 10: /usuarios · /auditoria (solo propietario) · /salir (POST, cierra la sesión)
 │       │   │                     #   Escáner: /escaner (barrido, cobertura, productos uno a uno) · /escaner/[id] (análisis de un producto)
+│       │   │                     #   Responsables: /responsables (sí, no o duda de los 7 jefes por producto, cada hora; rondas guardadas)
 │       │   │                     #   Mercados: /mercados (una tarjeta por país; el selector del menú filtra Nichos, Productos, Alertas y Top 5)
 │       │   │                     #   Vendedores: /vendedores (lecciones, nuevos, competencia por nicho, todos, disputados) · /vendedores/[key]
 │       │   │                     #   F7: /analisis-masivo (lote CSV / pipeline → embudo, estrés, ranking, rondas, promoción)
@@ -262,6 +269,8 @@ evolvix/
 │   │   ├── src/studio.ts         #   estudio creativo: creativeStudio (Director de Marketing + Director de Diseño), puro
 │   │   ├── src/live.ts           #   centro de mando en vivo: liveBoard + binCounts (recuentos exactos por ventanas fijas), puros
 │   │   ├── src/markets.ts        #   Mercados por país: espacios, mercados permitidos por usuario, filtros y tarjetas, puros
+│   │   ├── src/prudence.ts       #   prudencia del Director: Montecarlo (hipercubo latino, semilla fija), CVaR 95 %, lote de prueba y etapas, puro
+│   │   ├── src/heads.ts          #   mesa de responsables: 7 jefes votan SÍ / NO / DUDA por producto cada hora, con motivo y datos, puro
 │   │   ├── src/expand.ts         #   llevar un producto a otro Amazon de su aduana con el precio y las tarifas medidos del estudio de mercado, puro
 │   │   ├── src/sellers.ts        #   Analista de vendedores: sellerIntel (nuevos, inversión, qué funciona, competencia por nicho), puro
 │   │   ├── src/brain.ts          #   El Cerebro: brainThink (percibe, diagnostica, recuerda, decide, ordena) + commandPlan (manda al piloto), puros
@@ -336,7 +345,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel · ad_brain · user_markets · director_market
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel · ad_brain · user_markets · director_market · amazon_pt · heads_rounds
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -529,6 +538,7 @@ pnpm ops:catalog ["kw1, kw2"] [--mp=AMAZON_US,EBAY_US,…] [--json]   # escáner
 python3 packages/intelligence/scripts/build-catalog-fixtures.py   # regenera las grabaciones SANDBOX de eBay y Etsy
 pnpm ops:sellers [--json]  # Analista de vendedores: quién vende, quién es nuevo, en qué invierte, qué le funciona y competencia por nicho
 pnpm ops:brain [--json]   # El Cerebro: resultados clave, cuello de botella, razonamiento, órdenes y lo aprendido
+pnpm ops:heads [--json]   # mesa de responsables: una ronda ahora (7 jefes votan sí / no / duda por producto; el worker lo hace cada hora)
 pnpm ops:expand [--mercado=ES] [--ver] [--json]   # llevar productos a otro país: evaluación en su Amazon con el precio y las tarifas medidos (--ver solo enseña)
 pnpm ops:director [--budget=6000] [--ppc=2500|none] [--sin-extras] [--json]   # Director de Proyecto: plan de la primera inversión (lote, costes, plazos, PPC aparte, beneficio, plan de acción)
 pnpm ops:improve [--json]  # mejora continua: audita el sistema ahora y muestra la lista priorizada (--json para el agente de código)
@@ -1425,6 +1435,31 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
       Portugal sale «Esperar» por el caso pésimo de caja (base 3.448 €), como España.
     - 1 test del motor de mercados; estudio, matriz, expansión y formulario actualizados (7 Amazon). 666 tests.
 
+- **Prudencia y mesa de responsables** (2026-12-21; el CEO: «Poco riesgo al principio ya que nos jugamos la estabilidad de la empresa. Pero que los
+  responsables también propongan, por tener guardados y por ir analizando cada hora sin parar qué sí y qué no»):
+  - **Prudencia** (`prudenceReview`, puro, `evolvix-prudence-2026.12`): el plan completo del Director (`planProject`, inyectado) se recalcula en 400 futuros
+    con hipercubo latino y semilla fija (mulberry32 sobre el producto y la fecha: mismo plan, mismos futuros). 7 factores triangulares sesgados en contra
+    (precio ×0,85…1,03, fábrica ×0,97…1,2, flete ×0,85…1,8, arancel +0…15 pp, ventas ×0,35…1,4 con moda 0,9, CPC ×0,85…1,5, conversión ×0,6…1,15) y un
+    **15 % de futuros de fracaso** (ventas al 5–25 %; lo no vendido en el horizonte se pierde). Resultado: P(pérdida), P(ROI ≥ 30 %), P(caja a tiempo),
+    percentiles 5/50/95, **CVaR 95 %** (pérdida media del 5 % de futuros peores), histograma y sensibilidad (Spearman).
+  - **Riesgo aceptado** (etapa «INICIO»): CVaR ≤ 20 % del presupuesto de producto (1.200 € de 6.000 €) o la cifra que ponga el propietario en `/director`
+    («Pérdida máxima aceptable»). Bloquea (veta como el equipo: el Director planifica el siguiente) si no cabe o si > 20 % de los futuros pierden; avisa
+    > 10 %, P(ROI ≥ 30 %) < 50 % o caja a tiempo < 80 %.
+  - **Inversión por etapas**: lote de prueba = 45 días del ritmo conservador (100–300 uds), +15 % de fábrica por pedido pequeño y por avión (referencia
+    7 $/kg y 250 $ fijos). Solo se escalona si el lote de prueba arriesga menos que el completo; si no, un solo lote y la nota dice por qué. Con
+    escalonado, el plan de acción lleva «Etapa 1: pedir solo el lote de prueba» y «Etapa 2: decidir el lote completo» a los 30 días del lanzamiento.
+  - **Hallazgos del modelo** (datos de demostración, contenedores): el lote completo pierde en el 4 % de los futuros y su CVaR es 1.108 €; el de prueba
+    arriesgaría 1.885 € porque marca, fotos y PPC de lanzamiento cuestan lo mismo con 244 uds → **un solo lote**. Un futuro que pierde en cada unidad ya no
+    cuenta como pérdida de todo lo invertido (`allowUnitLoss`): se vende a pérdida y se calcula.
+  - **Mesa de responsables** (`headsRound`, puro, `evolvix-heads-2026.12`): cada hora, 24/7 (el worker, aunque el piloto esté en pausa), Mercado (M01, M02),
+    Producto y compras (M03, M12, colchón de coste, knockouts, informe a Jarvis), Crecimiento (M09, M08), Marca y legal (M07), Logística (M06), Plataforma
+    (filtros del Top 5) y Riesgo (estrés, colchón de precio y la prudencia del plan) votan SÍ / NO / DUDA con motivo y datos. Mesa: NO con un veto de
+    Producto, Legal o Riesgo, 3 noes o Gatekeeper REJECT; SÍ con ≥ 5 síes, ningún no y PASS; DUDA el resto (dice a quién falta convencer). Cada ronda se
+    guarda (`HeadsRound`) con los cambios frente a la anterior. El CEO delegado (`2026.12.3`) no aprueba un producto al que la mesa dice no.
+  - Sala `/responsables` (votos por producto con los 7 motivos, cambios, por responsable, 24 rondas guardadas; vota al abrirse si no hay worker y pasó una
+    hora), tarjeta «Prudencia» en `/director`, `pnpm ops:heads`.
+  - Datos de demostración: 8 productos → 4 sí, 0 no, 4 en duda (Producto y compras pide 2 cotizaciones reales; el Top 5 de hoy sin calcular).
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
@@ -1835,6 +1870,12 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   paga el portugués: si el vendedor activa precios sin IVA, cobraría algo más). **La demanda es la de amazon.es** (Helium 10 y Amazon no separan a los
   compradores portugueses): el plan de Portugal planifica con el ritmo de amazon.es, y lo vendido a Portugal será una parte. El stock en España sirve a los
   dos. Un marketplace portugués propio (Worten, Mirakl) sería un conector nuevo con su clave.
+- **Prudencia**: las distribuciones y la probabilidad de fracaso (15 %) son referencias de la política hasta que los lanzamientos reales las calibren; los
+  factores se sortean por separado (el caso en que todo va mal a la vez lo cubre el control de riesgo). 400 futuros dan P(pérdida) con ±2 pp; se simulan
+  solo los mejores candidatos (hasta 4 rondas hasta encontrar uno que quepa en el riesgo). Un plan escalonado no cambia los números del plan principal
+  (son los del lote completo): las etapas dicen cuánto se compra primero y cuándo se libera el resto. El tope de pérdida es dinero del propietario.
+- **Mesa de responsables**: reglas fijas sobre los mismos datos que el Director (no el LLM); proponen, no deciden ni mueven etapas. Las rondas se guardan
+  todas (una por hora: ~8.800 filas al año con el JSON de la ronda); borrar las antiguas sería una decisión del CEO.
 - **Cerebro de anuncios**: prepara, lee y decide qué probar; nunca graba, publica ni paga anuncios. Los ganchos son plantillas deterministas sobre datos
   medidos (un redactor puede escribir más de los ángulos ganadores); el CPM de 10 $ es una referencia, no un precio medido. Las ganancias de una ronda son
   correlación medida, no ley: por eso cada ronda se prueba contra el control. Los resultados de demostración existen solo en SANDBOX.

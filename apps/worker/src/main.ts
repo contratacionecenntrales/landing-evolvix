@@ -3,7 +3,7 @@
  * Registers the scheduled jobs (daily briefing, marketplace sync; policy evolvix-ops) and runs every
  * job enqueued by the Command Center or by the schedules. Requires REDIS_URL and DATABASE_URL.
  */
-import { createAgentRuntime, createAutopilotRuntime, createHeartbeatRuntime, createImprovementRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
+import { createAgentRuntime, createAutopilotRuntime, createHeadsRuntime, createHeartbeatRuntime, createImprovementRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
 import { OPS_POLICY } from "@evolvix/ops";
 import { BullQueue, lanes, startAgentWorker, startPortfolioWorker, startSwarmWorker, startWorker } from "@evolvix/ops/bull";
 
@@ -46,6 +46,15 @@ async function improve() {
 }
 await improve();
 const improveTimer = setInterval(() => void improve(), improvement.policy.everyMinutes * 60_000);
+// Mesa de responsables (2026-12-21): every hour, 24/7 and independent of the autopilot switch, the heads vote SÍ / NO / DUDA on every product
+const heads = createHeadsRuntime({ db: rt.db });
+async function headsTick() {
+  const r = await heads.tick("schedule").catch((e: unknown) => { console.error(`mesa de responsables: ${e instanceof Error ? e.message : String(e)}`); return null; });
+  if (r) console.log(`  🗳  ${r.round.headline}`);
+}
+await headsTick();
+// checked every 5 minutes, a round only once an hour has passed (a restart does not repeat it)
+const headsTimer = setInterval(() => void headsTick(), 5 * 60_000);
 // F15: the company on autopilot — scouts, re-evaluations and Jarvis reviews with the six agents every cycle.
 // Proposes, never decides: money and irreversible steps wait in the CEO's inbox. The switch lives in Configuración.
 const autopilot = createAutopilotRuntime({ db: rt.db, runner: "worker", swarm });
@@ -65,6 +74,7 @@ console.log("  🐝 swarm-mission     cola «swarm» (misiones del enjambre)");
 console.log("  📊 portfolio-run     cola «portfolio» (análisis masivo por rondas)");
 console.log(`  ✈  piloto automático cada ${autopilot.policy.cycleEveryMinutes} min (${autopilot.policy.version}; interruptor en /configuracion)`);
 console.log(`  💓 latido           cada ${heartbeat.policy.beatEverySeconds} s (${heartbeat.policy.version}; comprobación externa: pnpm ops:heartbeat, GET /api/health)`);
+console.log(`  🗳  responsables     cada ${heads.policy.everyMinutes} min, 24/7 (${heads.policy.version}; sala /responsables)`);
 console.log(`  🔁 mejora continua  cada ${improvement.policy.everyMinutes} min (${improvement.policy.version})`);
 console.log(`  🤖 agent-run         cola «agents» (agentes y delegaciones de Jarvis, ${lanes().agents} a la vez; misiones ${lanes().swarm}, análisis ${lanes().portfolio}, operaciones ${lanes().ops})`);
 for (const c of rt.connectors()) console.log(`  ⇄  ${c.channel.padEnd(20)} ${c.mode.padEnd(12)} ${c.detail}`);
@@ -76,6 +86,7 @@ async function shutdown(signal: string) {
   await portfolioWorker.close();
   clearInterval(sweepTimer);
   clearInterval(improveTimer);
+  clearInterval(headsTimer);
   clearInterval(autopilotTimer);
   clearInterval(beatTimer);
   await agentWorker.close();
