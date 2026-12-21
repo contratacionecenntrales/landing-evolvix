@@ -53,6 +53,11 @@ pnpm test && pnpm typecheck
 - **Votación GO / NO-GO** de los 7 responsables sobre el producto del Director, **cuentas atrás** del piloto, la mesa y el auditor, y **la salud del servidor**.
 - Botón de pantalla completa para dejarla en un monitor.
 
+
+**Ventas y dinero en directo.** Debajo de las lecturas clave, el panel «Ventas y dinero» enseña, con las lecturas reales de ventas (que ahora se
+hacen cada 2 horas): ventas acumuladas, lo vendido desde la lectura anterior, beneficio antes y después de publicidad, stock en Amazon y la caja
+para reponer, por lanzamiento y en total (cada divisa aparte), junto al dinero del plan del Director y su curva de caja.
+
 ## Prudencia y mesa de responsables
 
 - **Prudencia (sala `/director`)**: el plan de la primera inversión se simula en 400 futuros posibles, con un 15 % de futuros en los que el producto no se

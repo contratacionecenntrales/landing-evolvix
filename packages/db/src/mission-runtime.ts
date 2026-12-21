@@ -7,7 +7,7 @@
  * with the number of viewers.
  */
 import os from "node:os";
-import { AUTOPILOT_POLICY, HEADS_POLICY, IMPROVEMENT_POLICY, MISSION_POLICY, missionBoard, type HeadsRound as HeadsRoundBody, type HeadVote, type MissionActivity, type MissionBoard, type MissionFacts } from "@evolvix/ops";
+import { AUTOPILOT_POLICY, HEADS_POLICY, IMPROVEMENT_POLICY, MISSION_POLICY, MONEY_POLICY, OPS_POLICY, missionBoard, type MoneyFacts, type MoneyReadingFact, type HeadsRound as HeadsRoundBody, type HeadVote, type MissionActivity, type MissionBoard, type MissionFacts } from "@evolvix/ops";
 import { ORG } from "@evolvix/intelligence";
 import type { PrismaClient } from "@prisma/client";
 import { getPrisma } from "./client.js";
@@ -19,7 +19,8 @@ const iso = (d: Date) => d.toISOString();
 
 type Chosen = {
   productId?: string; name?: string;
-  scenarios?: Array<{ key: string; eur: { profit: number } }>;
+  investment?: { productEur: number; ppcEur: number; launchExtrasEur: number; totalEur: number };
+  scenarios?: Array<{ key: string; paybackDate?: string | null; curve?: Array<{ day: number; cumulativeEur: number }>; eur: { profit: number; peakCashNeed?: number } }>;
   prudence?: { full?: { lossProbability: number; cvarEur: number } };
 } | null;
 
@@ -118,7 +119,7 @@ export function createMissionRuntime(opts: { db?: PrismaClient; env?: Env; clock
     // readings: the last value and the one before it
     const [brain2, plan2, heads2, passNow, passPrev, alertsOpen, alertsCritical, active, setting, lastCycle, lastHeads, lastAudit, health, beat] = await Promise.all([
       db.brainCycle.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 2, select: { progress: true, createdAt: true } }),
-      db.directorPlan.findMany({ where: { market: "GLOBAL" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 2, select: { plan: true, createdAt: true } }),
+      db.directorPlan.findMany({ where: { market: "GLOBAL" }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 2, select: { plan: true, createdAt: true, status: true } }),
       db.headsRound.findMany({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 2, select: { yes: true, no: true, round: true, createdAt: true } }),
       db.gatekeeperEvaluation.count({ where: { verdict: "PASS", evaluatedAt: day } }),
       db.gatekeeperEvaluation.count({ where: { verdict: "PASS", evaluatedAt: { gt: since(48), lte: since(24) } } }),
@@ -155,6 +156,7 @@ export function createMissionRuntime(opts: { db?: PrismaClient; env?: Env; clock
       heads: target.heads.map((h) => ({ key: h.key, area: h.area, vote: h.vote, reason: h.reason })),
     } : null;
 
+    const money = await moneyFacts(now, plan2[0]);
     const mem = process.memoryUsage();
     return {
       now: iso(now), mode,
@@ -167,7 +169,58 @@ export function createMissionRuntime(opts: { db?: PrismaClient; env?: Env; clock
         lastAuditAt: lastAudit ? iso(lastAudit.startedAt) : null, auditEveryMinutes: IMPROVEMENT_POLICY.everyMinutes,
       },
       alerts: { open: alertsOpen, critical: alertsCritical },
+      money,
       system: { dbMs, heapMb: mem.heapUsed / 1_048_576, rssMb: mem.rss / 1_048_576, uptimeS: process.uptime(), load1: os.loadavg()[0] ?? 0, cpus: os.cpus().length },
+    };
+  }
+
+  /** Sales readings of every followed launch (newest kept per launch) and the Director's global plan. */
+  async function moneyFacts(now: Date, plan: { plan: unknown; createdAt: Date; status?: string } | undefined): Promise<MoneyFacts> {
+    const [trackings, lastRun] = await Promise.all([
+      db.launchTracking.findMany({
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: {
+          id: true, productId: true, marketplace: true, launchedAt: true, product: { select: { name: true } },
+          readings: { orderBy: [{ readAt: "desc" }, { id: "desc" }], take: MONEY_POLICY.series + 1 },
+        },
+      }),
+      db.opsRun.findFirst({ where: { kind: "LAUNCH_SALES", status: { not: "RUNNING" } }, orderBy: [{ startedAt: "desc" }, { id: "desc" }], select: { startedAt: true } }),
+    ]);
+    type Payload = {
+      economics?: { netProfit: number; landedCost: number } | null;
+      advertising?: { spend: number | null; days: number; coversLaunch: boolean; tacos: number | null; acos: number | null } | null;
+      inventory?: { status: string; coverageDays: number | null; stockoutOn: string | null; stock: { available: number; inbound: number } | null; suggestedOrder: { cashTotal: number | null } | null } | null;
+      problems?: string[];
+    };
+    const reading = (r: (typeof trackings)[number]["readings"][number]): MoneyReadingFact => {
+      const p = (r.payload ?? {}) as Payload;
+      const inv = p.inventory;
+      return {
+        readAt: iso(r.readAt), status: r.status, observedDays: r.observedDays, units: r.units, orders: r.orders, grossRevenue: r.grossRevenue,
+        netProfitPerUnit: p.economics?.netProfit ?? null, netMargin: r.netMargin, landedCost: p.economics?.landedCost ?? null,
+        ads: p.advertising ? { spend: p.advertising.spend, days: p.advertising.days, coversLaunch: p.advertising.coversLaunch, tacos: p.advertising.tacos, acos: p.advertising.acos } : null,
+        stock: inv?.stock ? { available: inv.stock.available, inbound: inv.stock.inbound, coverageDays: inv.coverageDays, stockoutOn: inv.stockoutOn, status: inv.status, reorderCash: inv.suggestedOrder?.cashTotal ?? null } : null,
+        problems: p.problems ?? [],
+      };
+    };
+    const c = plan ? ((plan.plan as { chosen?: Chosen } | null)?.chosen ?? null) : null;
+    const sc = (k: string) => c?.scenarios?.find((s) => s.key === k);
+    return {
+      now: iso(now),
+      launches: trackings.map((t) => ({
+        trackingId: t.id, productId: t.productId, name: t.product.name, marketplace: t.marketplace,
+        currency: t.readings[0]?.currency ?? "USD", launchedAt: iso(t.launchedAt),
+        readings: [...t.readings].reverse().map(reading),
+      })),
+      plan: plan && c?.investment ? {
+        name: c.name ?? "—", status: plan.status ?? "", at: iso(plan.createdAt),
+        productEur: c.investment.productEur, ppcEur: c.investment.ppcEur, extrasEur: c.investment.launchExtrasEur, totalEur: c.investment.totalEur,
+        profitBaseEur: sc("BASE")?.eur.profit ?? null, profitConservativeEur: sc("CONSERVADOR")?.eur.profit ?? null,
+        peakCashEur: sc("BASE")?.eur.peakCashNeed ?? null, paybackDate: sc("BASE")?.paybackDate ?? null,
+        curve: sc("BASE")?.curve ?? [],
+      } : null,
+      lastReadAt: lastRun ? iso(lastRun.startedAt) : null,
+      everyMinutes: OPS_POLICY.schedule.launchSalesEveryMinutes,
     };
   }
 

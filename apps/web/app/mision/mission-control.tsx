@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Maximize2, Minimize2, Minus } from "lucide-react";
 import type { MissionBoard, MissionChannel, MissionNode, MissionReadingOut, NodeState, Tone } from "@evolvix/ops";
 import { CountUp } from "@/components/live-motion";
+import { MoneyPanel } from "./money-panel";
 
 const TZ = "Europe/Madrid";
 const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
@@ -263,6 +264,9 @@ export function MissionControl({ initial }: { initial: MissionBoard }) {
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8" data-testid="mc-readings">
         {board.readings.map((r) => <Reading key={r.key} r={r} />)}
       </div>
+
+      {/* ─── sales and money ─── */}
+      {board.money ? <MoneyPanel money={board.money} now={now ?? new Date(board.now).getTime()} /> : null}
 
       {/* ─── poll · telemetry · clocks ─── */}
       <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)_minmax(0,300px)]">

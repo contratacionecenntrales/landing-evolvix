@@ -18,7 +18,7 @@ describe.skipIf(!url)("BullMQ (Redis integration)", () => {
     expect(schedules.map((s) => s.id)).toEqual(["daily-briefing", "marketplace-sync", "market-study", "portfolio-watch", "launch-sales"]);
     const listed = await queue.schedulers();
     expect(listed.map((s) => [s.id, s.pattern, s.tz]).sort()).toEqual([
-      ["daily-briefing", "40 6 * * *", "Europe/Madrid"], ["launch-sales", "53 7 * * 1", "Europe/Madrid"], ["market-study", "23 7 * * 1", "Europe/Madrid"], ["marketplace-sync", "17 */6 * * *", "Europe/Madrid"],
+      ["daily-briefing", "40 6 * * *", "Europe/Madrid"], ["launch-sales", "53 */2 * * *", "Europe/Madrid"], ["market-study", "23 7 * * 1", "Europe/Madrid"], ["marketplace-sync", "17 */6 * * *", "Europe/Madrid"],
       ["portfolio-watch", "41 7 * * 1", "Europe/Madrid"],
     ]);
 

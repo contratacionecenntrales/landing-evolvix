@@ -41,7 +41,8 @@ export interface LaunchSalesPort {
    * Calibrate when the recorded launch results changed since the last calibration (input hash). Returns null
    * when nothing changed; `proposed` carries the version when the run left a proposal waiting for the CEO.
    */
-  calibrateIfChanged(trigger: string): Promise<{ runId: string; status: string; proposed: { version: string; changes: number } | null } | null>;
+  /** `minHours`: skip when the latest calibration is more recent (the scheduled job reads sales every 2 h). */
+  calibrateIfChanged(trigger: string, minHours?: number): Promise<{ runId: string; status: string; proposed: { version: string; changes: number } | null } | null>;
 }
 
 export interface LaunchSalesSummary {
@@ -385,7 +386,7 @@ export class OpsService {
       }
       summary.alertsResolved = await store.resolveAlerts(resolve, clock(), `ventas leídas en ${run.id}`);
 
-      summary.calibration = await port.calibrateIfChanged(`sales:${run.id}`);
+      summary.calibration = await port.calibrateIfChanged(`sales:${run.id}`, trigger === "schedule" ? this.policy.salesCalibrationEveryHours : undefined);
       if (summary.calibration?.proposed) {
         const p = summary.calibration.proposed;
         notify.push({ severity: "WARNING", title: `Calibración pendiente de tu decisión: ${p.version}`,

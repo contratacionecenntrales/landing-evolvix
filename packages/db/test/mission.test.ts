@@ -39,6 +39,16 @@ describe.skipIf(!url)("Control de misión (PostgreSQL integration)", () => {
     expect(board.system!.dbMs).toBeGreaterThanOrEqual(0);
     expect(board.log[0]!.who).toBe("Agente CFO");
 
+    // sales and money: every followed launch, totals never mixing currencies
+    const money = board.money!;
+    expect(money.everyMinutes).toBe(120);
+    expect(money.launches).toHaveLength(await db!.launchTracking.count());
+    for (const t of money.totals) {
+      const mine = money.launches.filter((l) => l.currency === t.currency);
+      expect(t.revenue).toBeCloseTo(mine.reduce((a, l) => a + (l.revenue ?? 0), 0), 6);
+    }
+    expect(board.countdowns.some((c) => c.key === "sales")).toBe(true);
+
     // screens opened at once share one snapshot
     const shared = createMissionRuntime({ db: db!, clock: () => now, shareMs: 60_000 });
     expect(shared.snapshot()).toBe(shared.snapshot());

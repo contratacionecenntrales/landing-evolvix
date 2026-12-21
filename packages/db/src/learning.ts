@@ -322,9 +322,13 @@ export function createLearningRuntime(opts: { db?: PrismaClient; env?: Env; cloc
   }
 
   /** Calibrate only when the recorded launch results changed since the latest calibration (same input hash → nothing to do). */
-  async function calibrateIfChanged(trigger: string) {
+  async function calibrateIfChanged(trigger: string, minHours?: number) {
     const recs = await records();
     if (!recs.length) return null;
+    if (minHours) {
+      const latest = await db.calibrationRun.findFirst({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { createdAt: true } });
+      if (latest && clock().getTime() - latest.createdAt.getTime() < minHours * 3_600_000) return null;
+    }
     const active = await activeGatekeeperPolicy(db);
     const probe = calibratePolicy(recs, { evaluatedAt: clock(), basePolicy: active.policy });
     const last = await db.calibrationRun.findFirst({ orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { inputHash: true } });

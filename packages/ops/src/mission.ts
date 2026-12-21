@@ -8,6 +8,7 @@
  * random: a moving number is a count, a sum or a stored reading that changed.
  */
 import type { HeadVote } from "./heads.js";
+import { moneyBoard, type MoneyBoard, type MoneyFacts } from "./money.js";
 
 export const MISSION_POLICY = {
   version: "evolvix-mission-2026.12",
@@ -133,6 +134,8 @@ export interface MissionFacts {
   alerts: { open: number; critical: number };
   /** Measured in the process that serves the screen. */
   system: { dbMs: number; heapMb: number; rssMb: number; uptimeS: number; load1: number; cpus: number } | null;
+  /** Real sales readings and the Director's plan (optional: boards before 2026-12-21 had none). */
+  money?: MoneyFacts;
 }
 
 export type Trend = "SUBE" | "BAJA" | "ESTABLE";
@@ -166,6 +169,7 @@ export interface MissionBoard {
   alerts: { open: number; critical: number };
   log: Array<MissionActivity & { who: string }>;
   system: MissionFacts["system"];
+  money: MoneyBoard | null;
 }
 
 const ms = (iso: string) => new Date(iso).getTime();
@@ -282,6 +286,7 @@ export function missionBoard(f: MissionFacts, policy: MissionPolicy = MISSION_PO
   const countdowns: MissionBoard["countdowns"] = [
     { key: "autopilot", label: "Próximo ciclo del piloto", lastAt: f.clocks.lastCycleAt, dueAt: due(f.clocks.lastCycleAt, f.clocks.cycleEveryMinutes), everyMinutes: f.clocks.cycleEveryMinutes, paused: f.clocks.autopilotPaused },
     { key: "heads", label: "Próxima votación de la mesa", lastAt: f.clocks.lastHeadsAt, dueAt: due(f.clocks.lastHeadsAt, f.clocks.headsEveryMinutes), everyMinutes: f.clocks.headsEveryMinutes },
+    ...(f.money ? [{ key: "sales", label: "Próxima lectura de ventas", lastAt: f.money.lastReadAt, dueAt: due(f.money.lastReadAt, f.money.everyMinutes), everyMinutes: f.money.everyMinutes }] : []),
     { key: "audit", label: "Próxima auditoría interna", lastAt: f.clocks.lastAuditAt, dueAt: due(f.clocks.lastAuditAt, f.clocks.auditEveryMinutes), everyMinutes: f.clocks.auditEveryMinutes },
   ];
 
@@ -306,6 +311,7 @@ export function missionBoard(f: MissionFacts, policy: MissionPolicy = MISSION_PO
     policyVersion: policy.version, now: f.now, mode: f.mode,
     status: { level, reasons },
     channels, readings, departments, states, poll, countdowns,
+    money: f.money ? moneyBoard(f.money) : null,
     met: { since: f.clocks.workerStartedAt, beatAt: f.clocks.workerBeatAt, workerStatus: f.clocks.workerStatus },
     alerts: f.alerts, log, system: f.system,
   };

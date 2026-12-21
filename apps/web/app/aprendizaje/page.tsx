@@ -108,7 +108,7 @@ export default async function LearningPage() {
           <div>
             <CardTitle>Ventas reales de los lanzamientos</CardTitle>
             <CardDescription>
-              Cada lunes ({OPS_POLICY.schedule.launchSalesCron.split(" ").slice(0, 2).reverse().join(":").replace(/^(\d):/, "0$1:")} {OPS_POLICY.schedule.timezone}) se leen las ventas de cada lanzamiento que sigues: Amazon por la Sales API de SP-API, TikTok Shop por sus liquidaciones.
+              Cada {OPS_POLICY.schedule.launchSalesEveryMinutes / 60} horas se leen las ventas de cada lanzamiento que sigues: Amazon por la Sales API de SP-API, TikTok Shop por sus liquidaciones.
               El margen sale de las tarifas reales al precio que pagaron los compradores; el coste aterrizado, las devoluciones y el almacenaje siguen siendo los de la evaluación (previsión).
               En Amazon, con la Amazon Ads API conectada, el ACOS y el TACoS de Sponsored Products llegan precargados; en TikTok Shop, con TikTok API for Business, el de las campañas que llevan el id del producto en el nombre. Sin ellas, el TACoS lo pones tú.
               En los dos casos <strong>nada se registra hasta que confirmas</strong>.

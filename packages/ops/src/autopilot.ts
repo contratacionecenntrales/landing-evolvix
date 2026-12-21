@@ -404,7 +404,7 @@ export function automationCatalog(o: { autopilot?: AutopilotPolicy; improveEvery
       does: "Imágenes, Buy Box y economía por marketplace de cada producto.", spends: "nada (APIs de solo lectura)" },
     { key: "portfolio-watch", name: "Vigilancia de la cartera bajo estrés", cadence: "lunes 07:41", cron: s.portfolioWatchCron, timezone: tz, where: "worker", record: "OPS", opsKind: "PORTFOLIO_WATCH", pausable: false,
       does: "Todo el pipeline por los 7 escenarios de estrés frente a la ronda anterior → alertas.", spends: "nada" },
-    { key: "launch-sales", name: "Ventas y publicidad reales", cadence: "lunes 07:53", cron: s.launchSalesCron, timezone: tz, where: "worker", record: "OPS", opsKind: "LAUNCH_SALES", pausable: false,
+    { key: "launch-sales", name: "Ventas y publicidad reales", cadence: "cada 2 h (:53)", cron: s.launchSalesCron, timezone: tz, where: "worker", record: "OPS", opsKind: "LAUNCH_SALES", pausable: false,
       does: "Lee ventas, tarifas y Amazon Ads de los lanzamientos; recalibra si cambian los resultados.", spends: "nada (APIs de solo lectura)" },
     { key: "improvement", name: "Auditor de mejora continua", cadence: `cada ${o.improveEveryMinutes} min`, cron: null, timezone: null, where: "worker", record: "IMPROVEMENT", pausable: false,
       does: "Lee las tablas propias y prioriza lo que falla o se desvía. Propone, nunca aplica.", spends: "nada" },
