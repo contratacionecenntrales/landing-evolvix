@@ -42,3 +42,6 @@ export * from "./sellers.js";
 export * from "./ad-brain.js";
 export * from "./capacity.js";
 export * from "./markets.js";
+export * from "./credentials.js";
+export * from "./maintenance.js";
+export * from "./squads.js";

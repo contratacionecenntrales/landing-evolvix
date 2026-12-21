@@ -64,6 +64,12 @@ write_config() {
     [[ -f .env ]] || { echo "Falta .env (POSTGRES_PASSWORD) junto a .env.production: no se puede seguir." >&2; exit 1; }
   fi
   [[ -n "$DOMAIN" ]] && set_var .env EVOLVIX_DOMAIN "$DOMAIN"
+  # Panel de claves: its own master key (the keys saved from the app are encrypted with it). Generated once, never replaced:
+  # changing it would make the stored keys unreadable.
+  if ! grep -qE '^EVOLVIX_VAULT_KEY=.{32,}' .env.production; then
+    set_var .env.production EVOLVIX_VAULT_KEY "$(rand_hex 32)"
+    echo "  EVOLVIX_VAULT_KEY generada (cifra las claves del panel /claves; no la cambies)."
+  fi
   chmod 600 .env .env.production
   mkdir -p captures backups
   chown 1000:1000 captures 2>/dev/null || true

@@ -178,8 +178,8 @@ describe("ceoInbox", () => {
 describe("automationCatalog", () => {
   it("lists every automatic task; only the autopilot is paused by the switch", () => {
     const c = automationCatalog({ improveEveryMinutes: 15, sweepEveryMinutes: 5, codeAgentCron: "11 */6 * * *" });
-    expect(c.map((e) => e.key)).toEqual(["autopilot", "winners", "briefing", "sync", "study", "portfolio-watch", "launch-sales", "improvement", "sweep", "code-agent"]);
-    expect(c.filter((e) => e.pausable).map((e) => e.key)).toEqual(["autopilot", "winners"]);
+    expect(c.map((e) => e.key)).toEqual(["autopilot", "squads", "maintenance", "winners", "briefing", "sync", "study", "portfolio-watch", "launch-sales", "improvement", "sweep", "code-agent"]);
+    expect(c.filter((e) => e.pausable).map((e) => e.key)).toEqual(["autopilot", "squads", "winners"]);
     expect(c.find((e) => e.key === "code-agent")).toMatchObject({ where: "Claude Code", timezone: "UTC" });
   });
 });

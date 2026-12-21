@@ -45,7 +45,7 @@ export function createMissionRuntime(opts: { db?: PrismaClient; env?: Env; clock
     await db.$queryRaw`SELECT 1`;
     const dbMs = performance.now() - t0;
 
-    const [runs, tasks, plans, winners, sellers, threads, heads, audits, ops, brains, cycles, evals, scans] = await Promise.all([
+    const [runs, tasks, plans, winners, sellers, threads, heads, audits, ops, brains, cycles, evals, scans, maint] = await Promise.all([
       db.agentRun.findMany({ where: { OR: [{ startedAt: day }, { status: { in: ["RUNNING", "QUEUED"] } }] }, orderBy: [{ startedAt: "desc" }, { id: "desc" }], take, select: { id: true, agent: true, status: true, task: true, startedAt: true, finishedAt: true } }),
       db.swarmTask.findMany({ where: { OR: [{ finishedAt: day }, { status: "RUNNING" }] }, orderBy: [{ id: "desc" }], take, select: { agentKey: true, status: true, message: true, startedAt: true, finishedAt: true, missionId: true } }),
       db.directorPlan.findMany({ where: { createdAt: day }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take, select: { createdAt: true, status: true, market: true, plan: true } }),
@@ -56,10 +56,14 @@ export function createMissionRuntime(opts: { db?: PrismaClient; env?: Env; clock
       db.improvementRun.findMany({ where: { startedAt: day }, orderBy: [{ startedAt: "desc" }, { id: "desc" }], take, select: { startedAt: true, status: true } }),
       db.opsRun.findMany({ where: { OR: [{ startedAt: day }, { status: "RUNNING" }] }, orderBy: [{ startedAt: "desc" }, { id: "desc" }], take, select: { kind: true, status: true, startedAt: true, finishedAt: true } }),
       db.brainCycle.findMany({ where: { createdAt: day }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take, select: { createdAt: true, progress: true, constraint: true } }),
-      db.autopilotCycle.findMany({ where: { OR: [{ startedAt: day }, { status: "RUNNING" }] }, orderBy: [{ startedAt: "desc" }, { id: "desc" }], take, select: { startedAt: true, finishedAt: true, status: true, missions: true, reevaluations: true, reviews: true, decisions: true } }),
+      db.autopilotCycle.findMany({ where: { OR: [{ startedAt: day }, { status: "RUNNING" }] }, orderBy: [{ startedAt: "desc" }, { id: "desc" }], take, select: { startedAt: true, finishedAt: true, status: true, missions: true, reevaluations: true, reviews: true, decisions: true, results: true } }),
       db.gatekeeperEvaluation.findMany({ where: { evaluatedAt: day }, orderBy: [{ evaluatedAt: "desc" }, { id: "desc" }], take, select: { evaluatedAt: true, verdict: true, totalScore: true, product: { select: { name: true } } } }),
       db.catalogScan.findMany({ where: { OR: [{ createdAt: day }, { status: "RUNNING" }] }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 50, select: { id: true, createdAt: true, finishedAt: true, status: true, keywords: true } }),
+      db.maintenanceRun.findMany({ where: { OR: [{ startedAt: day }, { status: "RUNNING" }] }, orderBy: [{ startedAt: "desc" }, { id: "desc" }], take, select: { startedAt: true, finishedAt: true, status: true, results: true } }),
     ]);
+    // Equipos por mercado: the squads' missions, from the autopilot cycles' results (one activity per mission launched)
+    const squadMissions = cycles.flatMap((c) => ((c.results ?? []) as Array<{ kind?: string; squad?: string; status?: string; target?: string; missionId?: string }>)
+      .filter((r) => r.kind === "MISSION" && r.squad).map((r) => ({ at: c.finishedAt ?? c.startedAt, r })));
 
     const okOf = (s: string) => (s === "SUCCEEDED" ? true : s === "FAILED" ? false : s === "PARTIAL" ? true : null);
     const activity: MissionActivity[] = [
@@ -86,6 +90,14 @@ export function createMissionRuntime(opts: { db?: PrismaClient; env?: Env; clock
       ...ops.map((o) => ({ source: `OPS:${o.kind}`, at: iso(o.finishedAt ?? o.startedAt), ok: okOf(o.status), running: o.status === "RUNNING", text: `${o.kind.toLowerCase().replace(/_/g, " ")}: ${o.status.toLowerCase()}`, href: "/operaciones" })),
       ...brains.map((b) => ({ source: "BRAIN", at: iso(b.createdAt), ok: null, text: `Progreso ${b.progress.toFixed(1).replace(".", ",")}/100${b.constraint ? ` · cuello de botella: ${b.constraint}` : ""}`, href: "/cerebro" })),
       ...cycles.map((c) => ({ source: "AUTOPILOT", at: iso(c.finishedAt ?? c.startedAt), ok: okOf(c.status), running: c.status === "RUNNING", text: `Ciclo: ${c.missions} misión(es), ${c.reevaluations} re-evaluación(es), ${c.reviews} revisión(es), ${c.decisions} decisión(es)`, href: "/configuracion" })),
+      ...squadMissions.map(({ at, r }) => ({ source: `SQUAD:${r.squad}`, at: iso(at), ok: r.status === "FAILED" ? false : r.status === "SUCCEEDED" ? true : null, text: `Misión del equipo: ${r.target ?? ""}`, href: r.missionId ? `/sala-de-juntas?mission=${r.missionId}` : "/sala-de-juntas" })),
+      ...maint.flatMap((m) => {
+        const res = (m.results ?? []) as Array<{ kind: string; name: string; ok: boolean | null; detail: string }>;
+        return [
+          { source: "MAINT", at: iso(m.finishedAt ?? m.startedAt), ok: okOf(m.status), running: m.status === "RUNNING", text: `Ronda de mantenimiento: ${res.length} comprobación(es)`, href: "/claves" },
+          ...res.map((x) => ({ source: x.kind === "PROBE" ? "MAINT:PROBE" : "MAINT:READINESS", at: iso(m.finishedAt ?? m.startedAt), ok: x.ok, text: `${x.name}: ${x.detail}`.slice(0, 160), href: "/claves" })),
+        ];
+      }),
       ...evals.map((e) => ({ source: "EVAL", at: iso(e.evaluatedAt), ok: null, text: `${e.product?.name ?? "Producto"}: ${e.verdict} ${Number(e.totalScore).toFixed(1).replace(".", ",")}`, href: "/nichos" })),
       ...scans.map((s) => ({ source: "CATALOG", at: iso(s.finishedAt ?? s.createdAt), ok: okOf(s.status), running: s.status === "RUNNING", text: `Barrido: ${(s.keywords as string[] | null)?.slice(0, 3).join(", ") ?? ""}`, href: `/escaner/${s.id}` })),
     ];

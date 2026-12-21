@@ -32,7 +32,8 @@
     "sellers": "tsx src/cli.ts sellers",
     "heads": "tsx src/cli.ts heads",
     "ads": "tsx src/cli.ts ads",
-    "capacity": "tsx src/cli.ts capacity"
+    "capacity": "tsx src/cli.ts capacity",
+    "maintenance": "tsx src/cli.ts maintenance"
   },
   "dependencies": {
     "@evolvix/connectors": "workspace:*",

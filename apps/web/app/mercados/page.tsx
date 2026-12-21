@@ -1,4 +1,4 @@
-import { createMarketsRuntime } from "@evolvix/db";
+import { createAutopilotRuntime, createMarketsRuntime } from "@evolvix/db";
 import { isFocusMarket, sortByFocus } from "@evolvix/ops";
 import { MARKETPLACE_LABEL } from "@/lib/format";
 import { currentMarket } from "@/lib/market";
@@ -13,6 +13,9 @@ export default async function MarketsPage() {
   const ctx = await currentMarket();
   const cards = sortByFocus(await createMarketsRuntime().cards(ctx.allowed));
   const restricted = !ctx.allowed.some((m) => m.key === "GLOBAL");
+  const squads = await createAutopilotRuntime({ runner: "web" }).squads();
+  const when = (d: string | null) => (d ? new Date(d).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Madrid" }) : "—");
+  const STATUS: Record<string, string> = { SUCCEEDED: "Completada", PARTIAL: "Parcial", FAILED: "Falló", RUNNING: "En curso", QUEUED: "En cola" };
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -59,6 +62,38 @@ export default async function MarketsPage() {
           );
         })}
       </div>
+
+      <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4" data-testid="squads">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="text-[15px] font-semibold">Equipos de investigación por mercado · 24/7</h2>
+            <p className="text-[12.5px] text-ink-2">
+              Un equipo por país (su jefe y 4 scouts: TikTok Shop, Meta Ads, fábricas de Alibaba/1688 y arbitraje) sale con una misión del enjambre solo en su mercado.
+              EE. UU. y Portugal cada {squads.squads.find((x) => x.focus)?.everyHours ?? 2} h, el resto cada {squads.squads.find((x) => !x.focus)?.everyHours ?? 8} h; uno por ciclo del piloto, dentro del tope diario de scrapers.
+            </p>
+          </div>
+          <span className="text-[12px] text-ink-2">{squads.paused ? "Piloto en pausa: los equipos esperan" : `${squads.squads.length * 5} agentes · ${squads.squads.reduce((n, x) => n + x.missions, 0)} misiones en 7 días`}</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-[12.5px]">
+            <thead className="text-left text-ink-2"><tr><th className="py-1.5 font-medium">Equipo</th><th className="font-medium">Cada</th><th className="font-medium">Última misión</th><th className="font-medium">Resultado</th><th className="font-medium">Próxima</th><th className="font-medium">Siguiente tema</th><th className="text-right font-medium">7 días</th></tr></thead>
+            <tbody className="divide-y divide-line">
+              {squads.squads.map((x) => (
+                <tr key={x.market} data-testid="squad-row" data-market={x.market}>
+                  <td className="py-2 pr-3"><span className="font-medium">{x.name}</span>{x.focus ? <span className="ml-1.5 rounded border border-line-strong px-1 text-[11px]">Foco</span> : null}{x.note ? <div className="text-[11.5px] text-ink-2">{x.note}</div> : null}</td>
+                  <td className="pr-3 tabular-nums">{x.everyHours} h</td>
+                  <td className="pr-3 tabular-nums">{x.lastMissionId ? <a className="underline" href={`/sala-de-juntas?mission=${x.lastMissionId}`}>{when(x.lastAt)}</a> : when(x.lastAt)}</td>
+                  <td className="pr-3">{x.lastStatus ? STATUS[x.lastStatus] ?? x.lastStatus : "—"}</td>
+                  <td className="pr-3 tabular-nums">{x.due ? "Le toca ya" : when(x.dueAt)}</td>
+                  <td className="pr-3">{x.nextTheme ?? "—"}</td>
+                  <td className="text-right font-mono tabular-nums">{x.missions}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {squads.notes.length ? <p className="text-[12px] text-ink-2">{squads.notes.join(" ")}</p> : null}
+      </section>
     </div>
   );
 }

@@ -11,7 +11,7 @@ export interface AgentNode {
   role: AgentRole;
   title: string;
   reportsTo: string | null;
-  department: "EXECUTIVE" | "MARKET_INTELLIGENCE" | "PRODUCT_SUPPLY" | "GROWTH" | "PLATFORM" | "IMPORT" | "LEGAL" | "TAX" | "SECTORS" | "LOGISTICS" | "QUALITY" | "MARKETING" | "DESIGN";
+  department: "EXECUTIVE" | "MARKET_INTELLIGENCE" | "PRODUCT_SUPPLY" | "GROWTH" | "PLATFORM" | "IMPORT" | "LEGAL" | "TAX" | "SECTORS" | "LOGISTICS" | "QUALITY" | "MARKETING" | "DESIGN" | "MARKETS" | "MAINTENANCE";
   /** Sources or tools the agent works with. */
   scope: string[];
   /** Active in the V2 hierarchy (stage 1: market intelligence · stage 2: product & supply · stage 3: growth & launch). */
@@ -83,6 +83,37 @@ export const ORG: AgentNode[] = [
     reportsTo: "HEAD_PLATFORM", department: "PLATFORM", scope: ["auditImprovements", "agente de código (6 h)"], swarm: false },
   { key: "COMPETITION_WATCH", name: "Vigía de competencia", level: 1, role: "ANALYST", title: "Sincronización cada 6 h y vigilancia semanal bajo estrés: Amazon Retail, precios, vendedores",
     reportsTo: "HEAD_PLATFORM", department: "PLATFORM", scope: ["SP-API / TikTok / Walmart", "portfolio-watch"], swarm: false },
+
+  // Equipos por mercado (2026-12-21; el CEO: «muchos agentes por mercados investigando 24/7») · one squad per country:
+  // its lead + the four scouts of the swarm (TikTok, Meta, Alibaba/1688, arbitrage) on a mission restricted to its market
+  { key: "HEAD_MARKETS", name: "Head of Market Research", level: 2, role: "MANAGER", title: "Un equipo de investigación por país, 24/7; EE. UU. y Portugal cada 2 h, el resto cada 8 h",
+    reportsTo: "JARVIS", department: "MARKETS", scope: ["Equipo EE. UU.", "Equipo Portugal", "Equipo Reino Unido", "Equipo España", "Equipo Alemania", "Equipo Francia", "Equipo Italia"], swarm: false },
+  { key: "SQUAD_US", name: "Equipo Estados Unidos", level: 1, role: "SCOUT", title: "Mercado foco · Misión del enjambre solo en Estados Unidos: TikTok Shop, Meta Ads, fábricas y arbitraje",
+    reportsTo: "HEAD_MARKETS", department: "MARKETS", scope: ["scouts en US"], swarm: false },
+  { key: "SQUAD_PT", name: "Equipo Portugal", level: 1, role: "SCOUT", title: "Mercado foco · Misión del enjambre solo en Portugal: TikTok Shop, Meta Ads, fábricas y arbitraje",
+    reportsTo: "HEAD_MARKETS", department: "MARKETS", scope: ["scouts en ES (amazon.es)"], swarm: false },
+  { key: "SQUAD_UK", name: "Equipo Reino Unido", level: 1, role: "SCOUT", title: "Misión del enjambre solo en Reino Unido: TikTok Shop, Meta Ads, fábricas y arbitraje",
+    reportsTo: "HEAD_MARKETS", department: "MARKETS", scope: ["scouts en UK"], swarm: false },
+  { key: "SQUAD_ES", name: "Equipo España", level: 1, role: "SCOUT", title: "Misión del enjambre solo en España: TikTok Shop, Meta Ads, fábricas y arbitraje",
+    reportsTo: "HEAD_MARKETS", department: "MARKETS", scope: ["scouts en ES"], swarm: false },
+  { key: "SQUAD_DE", name: "Equipo Alemania", level: 1, role: "SCOUT", title: "Misión del enjambre solo en Alemania: TikTok Shop, Meta Ads, fábricas y arbitraje",
+    reportsTo: "HEAD_MARKETS", department: "MARKETS", scope: ["scouts en DE"], swarm: false },
+  { key: "SQUAD_FR", name: "Equipo Francia", level: 1, role: "SCOUT", title: "Misión del enjambre solo en Francia: TikTok Shop, Meta Ads, fábricas y arbitraje",
+    reportsTo: "HEAD_MARKETS", department: "MARKETS", scope: ["scouts en FR"], swarm: false },
+  { key: "SQUAD_IT", name: "Equipo Italia", level: 1, role: "SCOUT", title: "Misión del enjambre solo en Italia: TikTok Shop, Meta Ads, fábricas y arbitraje",
+    reportsTo: "HEAD_MARKETS", department: "MARKETS", scope: ["scouts en IT"], swarm: false },
+
+  // Agentes de mantenimiento (2026-12-21) · keep keys and connections working 24/7 without anyone asking
+  { key: "HEAD_MAINTENANCE", name: "Head of Maintenance", level: 2, role: "MANAGER", title: "Claves, conexiones, formato de los datos y salud del servidor, cada 5 min",
+    reportsTo: "JARVIS", department: "MAINTENANCE", scope: ["Agente de Claves", "Agente de Conexiones", "Agente de Arranque", "Vigía del worker"], swarm: false },
+  { key: "MAINT_KEYS", name: "Agente de Claves", level: 1, role: "ANALYST", title: "Aplica las claves del panel en la web y el worker cada 30 s; avisa de las que no puede leer",
+    reportsTo: "HEAD_MAINTENANCE", department: "MAINTENANCE", scope: ["panel de claves (cifrado AES-256-GCM)"], swarm: false },
+  { key: "MAINT_CONNECTIONS", name: "Agente de Conexiones", level: 1, role: "ANALYST", title: "Comprueba cada fuente al cambiar sus claves, cada 6 h y reintenta las que fallan cada hora",
+    reportsTo: "HEAD_MAINTENANCE", department: "MAINTENANCE", scope: ["probeConnection (solo lectura)"], swarm: false },
+  { key: "MAINT_READINESS", name: "Agente de Arranque", level: 1, role: "ANALYST", title: "Pide una muestra real a cada fuente que responde y compara el formato cada 24 h",
+    reportsTo: "HEAD_MAINTENANCE", department: "MAINTENANCE", scope: ["runReadiness"], swarm: false },
+  { key: "MAINT_HEARTBEAT", name: "Vigía del worker", level: 1, role: "ANALYST", title: "Latido del worker cada minuto; aviso externo si cae (cron del servidor y /api/health)",
+    reportsTo: "HEAD_MAINTENANCE", department: "MAINTENANCE", scope: ["WorkerHeartbeat"], swarm: false },
 
   { key: "TARIFF_AGENT", name: "Agente de Aranceles", level: 1, role: "ANALYST", title: "Valor en aduana, arancel total, colchón arancelario y estrés del lote (+10/+25/+50 pp)",
     reportsTo: "HEAD_IMPORT", department: "IMPORT", scope: ["unit economics del Gatekeeper", "aranceles de la evaluación"], swarm: false },

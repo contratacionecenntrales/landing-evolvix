@@ -49,6 +49,7 @@
     "ops:sellers": "pnpm --filter @evolvix/worker sellers",
     "ops:heads": "pnpm --filter @evolvix/worker heads",
     "ops:ads": "pnpm --filter @evolvix/worker ads",
-    "ops:capacity": "pnpm --filter @evolvix/worker capacity"
+    "ops:capacity": "pnpm --filter @evolvix/worker capacity",
+    "ops:maintenance": "pnpm --filter @evolvix/worker maintenance"
   }
 }

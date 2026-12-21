@@ -284,7 +284,9 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
   });
 
   it("F6: misión del enjambre sobre Postgres (organigrama, tareas, eventos en serie, informes, brief, Hunter con Helium 10)", async () => {
-    expect(await repos.swarm.syncHierarchy()).toBe(43);
+    expect(await repos.swarm.syncHierarchy()).toBe(56);
+    const marketsHead = await db!.agentHierarchy.findUniqueOrThrow({ where: { key: "HEAD_MARKETS" }, include: { subordinates: true } });
+    expect(marketsHead.subordinates.map((s) => s.key).sort()).toEqual(["SQUAD_DE", "SQUAD_ES", "SQUAD_FR", "SQUAD_IT", "SQUAD_PT", "SQUAD_UK", "SQUAD_US"]);
     const head = await db!.agentHierarchy.findUniqueOrThrow({ where: { key: "HEAD_MARKET_INTEL" }, include: { subordinates: true } });
     expect(head).toMatchObject({ level: 2, reportsTo: "JARVIS" });
     expect(head.subordinates.map((s) => s.key).sort()).toEqual(["HUNTER", "SCOUT_ARBITRAGE", "SCOUT_FACTORY", "SCOUT_META", "SCOUT_TIKTOK", "SELLER_ANALYST"]);

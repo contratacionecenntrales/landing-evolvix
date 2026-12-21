@@ -11,7 +11,7 @@ export const ROLE_NAME: Record<SessionRole, string> = { OWNER: "Propietario", OP
 export const allows = (role: SessionRole, min: SessionRole) => ROLE_RANK[role] >= ROLE_RANK[min];
 
 /** Rooms only the owner sees. */
-export const OWNER_PATHS = ["/usuarios", "/auditoria"];
+export const OWNER_PATHS = ["/usuarios", "/auditoria", "/claves"];
 
 /**
  * Middleware decision for a signed-in request. A server action is a POST with the `Next-Action` header; an API write

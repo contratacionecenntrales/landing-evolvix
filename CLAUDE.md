@@ -87,6 +87,11 @@ la telemetría de la última hora minuto a minuto frente a la anterior (sube / b
 organigrama y los sistemas 24/7, la votación GO / NO-GO de los responsables sobre el producto del Director, cuentas atrás y la salud del servidor. **Ventas y dinero en directo**
 (2026-12-21): las ventas se leen cada 2 h (antes cada lunes) y la pantalla enseña ventas, unidades, beneficio antes y después de publicidad, lo
 vendido desde la lectura anterior, stock y caja para reponer (cada divisa por separado) junto al dinero del plan del Director.
+**Panel de claves, mantenimiento y equipos por mercado** (2026-12-21; el CEO: «un panel donde se pongan todas las claves… y luego un agente
+vaya actualizando todo; agentes de mantenimiento constante y muchos por mercados investigando 24/7»): el propietario pone y cambia en `/claves` cada
+clave de las APIs (cifrada con AES-256-GCM, nunca se vuelve a mostrar, aplicada en la web y el worker en 30 s); un **equipo de mantenimiento** (Claves,
+Conexiones, Arranque, Vigía del worker y el auditor) comprueba cada fuente al cambiar sus claves, cada 6 h y reintenta las que fallan; y **7 equipos de
+investigación por país** (jefe + 4 scouts cada uno, 35 agentes) salen por turnos con misiones del enjambre solo en su mercado (EE. UU. y Portugal cada 2 h).
 **Control de riesgo e informe del nicho** (2026-12-11): antes de un euro, cada número del plan se empuja contra el caso malo (7 imprevistos,
 caso pésimo y 128 combinaciones; calidad de cada dato) y un bloqueo hace planificar el siguiente candidato. El **informe del nicho**
 (`/director/informe`) explica con fotos por qué este nicho, la competencia, el hueco de las reseñas y las marcas y sub-nichos creados.
@@ -161,6 +166,7 @@ pnpm ops:brain [--json]` |
 | Mercados por país (2026-12-20 ✅) | `@evolvix/ops` `MARKET_SPACES` (9 espacios: Todos, EE. UU., Portugal, Reino Unido, UE, España, Alemania, Francia, Italia; foco EE. UU. y Portugal) + `allowedMarkets` + `resolveMarket` + `inMarket`/`productInMarket` + `marketCards` (puros, `evolvix-markets-2026.12`: 8 espacios con sus marketplaces, divisa y aduana; propietario o lista vacía = todos) · `User.markets` (migración `user_markets`) · `@evolvix/db` `createMarketsRuntime` (recuentos exactos por mercado) · `OpsRepo.alerts({ marketplaces })` y `alertCounts(marketplaces)` (contador del menú) · cookie `evx-market` validada en el servidor (`lib/market.ts` `currentMarket`) · `MarketSwitcher` en la barra lateral y en ⌘K · `MarketScope` en las salas filtradas · sala `/mercados` · casillas de países en `/usuarios` · **Director y Cerebro por país**: `MARKET_TARGETS` + `marketTarget` + `marketplaceLabel` (puros) · `DirectorPlan.market` (migración `director_market`) · `createDirectorRuntime` `run(…, market)`, `runAll` (global + un plan por país con productos evaluados en su Amazon, una sola lectura del pipeline), `latest`/`history`/`currentBudget`/`team`/`studio`/`dossier` por mercado · `createBrainRuntime` `facts`/`think`/`overview` por mercado · `pnpm ops:director --mercado=DE` · `pnpm ops:brain --mercado=UK` · **llevar a otro país**: `EXPAND_POLICY` + `expansionOption` + `expandCandidate` + `expansionTargets` (puros, `evolvix-expand-2026.12`) · `createExpansionRuntime` (`options`, `expand`; evaluación nueva `market:<KEY>:<origen>`, sin mover la etapa) · acción `WINNERS` del piloto (antes del Top 5) · tarjeta «Llevar productos a …» en `/director` · `pnpm ops:expand` |
 | Prudencia y responsables (2026-12-21 ✅) | `@evolvix/ops` `prudenceReview` + `simulateLot` + `testLotUnits` + `latinHypercube`/`seededRandom`/`triangular` (puros, `evolvix-prudence-2026.12`: 400 futuros por lote, 7 factores triangulares sesgados en contra, 15 % de fracasos (ventas al 5–25 %), CVaR 95 %, P(pérdida), P(ROI ≥ 30 %), caja a tiempo, histograma, sensibilidad de Spearman; lote de prueba de 45 días del conservador (100–300 uds, +15 % de fábrica, por avión) solo si arriesga menos; bloquea si el riesgo de cola supera lo aceptable o > 20 % de futuros pierden) dentro de `directorPlan` (`ProjectPlan.prudence`, `DirectorBudget.maxLossEur`, `DirectorInput.allowUnitLoss`) · `headsRound` + `headsLines` (puros, `evolvix-heads-2026.12`: 7 responsables, SÍ/NO/DUDA con motivo y datos, veto de Producto, Legal y Riesgo, cambios frente a la ronda anterior) · `@evolvix/db` `createHeadsRuntime` (`facts` desde `createDirectorRuntime().facts()`, `round`, `tick`, `due`, `latest`, `history`, `productHistory`) + `HeadsRound` (migración `heads_rounds`) · el worker vota cada hora (independiente del piloto) · CEO delegado `evolvix-delegation-2026.12.3` (`respectHeadsTable`) · salas `/responsables` y tarjeta «Prudencia» en `/director` · `pnpm ops:heads` |
 | Control de misión (2026-12-21 ✅) | `@evolvix/ops` `missionBoard` (puro, `evolvix-mission-2026.12`: 10 canales por minuto en la última hora frente a la anterior, lecturas con su cambio y si es mejor o peor, estado de cada puesto EN_CURSO/ACTIVO/GUARDIA/FALLO/ESPERA desde sus filas (`MISSION_POLICY.sources`), estado general NOMINAL/ATENCIÓN/ALERTA, votación GO/NO-GO, cuentas atrás, registro) · `@evolvix/db` `createMissionRuntime` (una foto compartida entre pantallas cada 1,5 s; latencia de la BD, carga y memoria medidas) · SSE `GET /api/mision` cada 2 s · sala `/mision` (oscura siempre: clase `.mc-dark`; pantalla completa) · **ventas y dinero**: `moneyBoard` (puro, `evolvix-money-2026.12`: lecturas acumuladas por lanzamiento → lo vendido entre dos lecturas, beneficio con la economía real por unidad, tras publicidad solo si la ventana cubre el lanzamiento, stock a coste y caja de reposición; totales por divisa, nunca mezcladas) + plan global del Director · `launch-sales` cada 2 h (`launchSalesEveryMinutes`) con recalibración como mucho cada 24 h (`salesCalibrationEveryHours`) |
+| Claves, mantenimiento y equipos por mercado (2026-12-21 ✅) | `@evolvix/ops` `credentialCatalog` + `credentialProblem` + `overlayCredentials` (puros, `evolvix-credentials-2026.12`: variables de cada `ConnectionDef` + ajustes; reservadas BD, Redis, modo, acceso, sesión y clave del panel; secretas por nombre) · `maintenancePlan` (puro, `evolvix-maintenance-2026.12`: comprobar al cambiar las claves, cada 6 h, reintento de fallos cada 60 min, formato cada 24 h, 4 + 2 por ronda; equipo con su estado) · `squadPlan` (puro, `evolvix-squads-2026.12`: 7 equipos, foco cada 2 h, resto cada 8 h, uno por ciclo, Portugal mira amazon.es) dentro de `planAutopilotCycle` (`MISSION` con `squad` y `markets`) · `@evolvix/db` `createVaultRuntime` (AES-256-GCM, `EVOLVIX_VAULT_KEY` o el secreto de sesión; `apply` sobre el entorno de arranque) + `createMaintenanceRuntime` (`tick`, `due`, `overview`) · `Credential`, `MaintenanceRun` (migración `credentials_maintenance`) · `apps/web/instrumentation.ts` y el worker aplican las claves cada 30 s; ronda de mantenimiento cada 5 min · el notificador lee el webhook en cada envío · departamentos `MARKETS` (`HEAD_MARKETS` + `SQUAD_*`) y `MAINTENANCE` (56 nodos) · sala `/claves` (solo propietario) y tabla de equipos en `/mercados` · `pnpm ops:maintenance [--plan] [--json]` |
 | Infra local | `docker-compose.yml` (pgvector/pgvector:pg16 + redis:7) |
 
 ## 4. Estructura del monorepo
@@ -195,6 +201,7 @@ evolvix/
 │       │   │                     #   F12: /puesta-en-marcha · /acceso (contraseña; middleware.ts protege todo lo demás)
 │       │   │                     #   Mejora 10: /usuarios · /auditoria (solo propietario) · /salir (POST, cierra la sesión)
 │       │   │                     #   Escáner: /escaner (barrido, cobertura, productos uno a uno) · /escaner/[id] (análisis de un producto)
+│       │   │                     #   Claves: /claves (panel de claves cifradas, equipo de mantenimiento, estado de cada fuente; solo propietario)
 │       │   │                     #   Control de misión: /mision (todo en directo cada 2 s, pantalla completa)
 │       │   │                     #   Responsables: /responsables (sí, no o duda de los 7 jefes por producto, cada hora; rondas guardadas)
 │       │   │                     #   Mercados: /mercados (una tarjeta por país; el selector del menú filtra Nichos, Productos, Alertas y Top 5)
@@ -278,6 +285,9 @@ evolvix/
 │   │   ├── src/markets.ts        #   Mercados por país: espacios, mercados permitidos por usuario, filtros y tarjetas, puros
 │   │   ├── src/prudence.ts       #   prudencia del Director: Montecarlo (hipercubo latino, semilla fija), CVaR 95 %, lote de prueba y etapas, puro
 │   │   ├── src/mission.ts        #   control de misión: telemetría por minuto, estado de cada puesto, GO/NO-GO, cuentas atrás, puro
+│   │   ├── src/credentials.ts    #   panel de claves: qué variables se editan desde la app y cómo se superponen a las del servidor, puro
+│   │   ├── src/maintenance.ts    #   agentes de mantenimiento: qué comprobar ahora (claves cambiadas, cada 6 h, reintentos, formato), puro
+│   │   ├── src/squads.ts         #   equipos de investigación por país: qué equipo sale ahora y con qué tema, puro
 │   │   ├── src/money.ts          #   ventas y dinero en directo del control de misión (lecturas reales, por divisa, plan del Director), puro
 │   │   ├── src/heads.ts          #   mesa de responsables: 7 jefes votan SÍ / NO / DUDA por producto cada hora, con motivo y datos, puro
 │   │   ├── src/expand.ts         #   llevar un producto a otro Amazon de su aduana con el precio y las tarifas medidos del estudio de mercado, puro
@@ -354,7 +364,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel · ad_brain · user_markets · director_market · amazon_pt · heads_rounds
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel · ad_brain · user_markets · director_market · amazon_pt · heads_rounds · credentials_maintenance
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -490,6 +500,8 @@ Puntuación total sobre **100** = Σ peso × sub-score.
 - **Vendedores** `SellerIntelReport` (uno por fecha local: informe completo de `sellerIntel`, resumen, hash del input, versión de política; migración `seller_intel`)
 - **Mercados** `User.markets` (claves de país que ve: US, UK, EU, ES, DE, FR, IT; vacío = todos; migración `user_markets`) · `DirectorPlan.market`
   (GLOBAL = el plan del CEO en EE. UU.; un país = su plan en su Amazon; índice `market, createdAt`; migración `director_market`)
+- **Claves** `Credential` (variable del panel cifrada: texto cifrado, IV, etiqueta GCM, huella de la clave derivada, secreta, quién y cuándo) ·
+  `MaintenanceRun` (cada ronda del equipo de mantenimiento: plan, resultados sin valores, comprobaciones, muestras, fallos; migración `credentials_maintenance`)
 - **Anuncios** `AdBrainRound` (producto × ronda: plan completo, resultados leídos con sus errores por fila, análisis, control, fuente DEMO o archivo; migración `ad_brain`)
 - **F8** `OpsJobKind.PORTFOLIO_WATCH` (vigilancia semanal; sus alertas usan `Alert` con `data.portfolioRunId` de la ronda que las detectó)
 
@@ -548,6 +560,7 @@ python3 packages/intelligence/scripts/build-catalog-fixtures.py   # regenera las
 pnpm ops:sellers [--json]  # Analista de vendedores: quién vende, quién es nuevo, en qué invierte, qué le funciona y competencia por nicho
 pnpm ops:brain [--json]   # El Cerebro: resultados clave, cuello de botella, razonamiento, órdenes y lo aprendido
 # Control de misión: abre /mision (no tiene CLI: es la vista en directo de lo mismo que ya ven los demás comandos)
+pnpm ops:maintenance [--plan] [--json]   # agentes de mantenimiento: aplica las claves del panel y hace una ronda ahora (código 1 si alguna fuente falla)
 pnpm ops:heads [--json]   # mesa de responsables: una ronda ahora (7 jefes votan sí / no / duda por producto; el worker lo hace cada hora)
 pnpm ops:expand [--mercado=ES] [--ver] [--json]   # llevar productos a otro país: evaluación en su Amazon con el precio y las tarifas medidos (--ver solo enseña)
 pnpm ops:director [--budget=6000] [--ppc=2500|none] [--sin-extras] [--json]   # Director de Proyecto: plan de la primera inversión (lote, costes, plazos, PPC aparte, beneficio, plan de acción)
@@ -1498,6 +1511,25 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     - En SANDBOX las lecturas repiten las grabaciones: lo vendido desde la anterior sale +0 (es lo real de las grabaciones, no un fallo).
     - 3 tests del motor + integración ampliada.
 
+- **Panel de claves, mantenimiento y equipos por mercado** (2026-12-21; el CEO: «Un panel donde se pongan todas las claves, actualizar APIs y demás,
+  todo manual desde allí, y luego un agente vaya actualizando todo; quiero agentes de mantenimiento constante y muchos por mercados investigando 24/7»):
+  - **Panel de claves** (`/claves`, solo propietario): todas las variables que leen los conectores (56, agrupadas por fuente, «Obligatoria» cuando sin ella la
+    fuente no funciona) y los ajustes (modelo, webhooks, topes de gasto). Se guardan con AES-256-GCM (IV nuevo por valor, clave derivada con scrypt de
+    `EVOLVIX_VAULT_KEY`; el instalador y `actualizar.sh` la generan una vez). Un secreto nunca se vuelve a mostrar (ni en la página ni en el registro de
+    auditoría, que guarda solo el nombre); un ajuste no secreto sí. Una clave del panel sustituye a la del servidor; quitarla devuelve la del servidor.
+    No se editan la base de datos, Redis, el modo, la contraseña de acceso ni las claves de sesión y del panel. Web (`instrumentation.ts`), worker y CLI
+    aplican las claves cada 30 s sobre su entorno: los conectores las leen al usarlas, sin reiniciar.
+  - **Equipo de mantenimiento** (departamento `MAINTENANCE`, ronda cada 5 min en el worker o al abrir la sala sin worker): Agente de Claves (aplica y avisa de
+    las ilegibles si cambia la clave maestra), Agente de Conexiones (comprueba cada fuente en cuanto cambian sus claves, cada 6 h y reintenta cada hora las
+    que fallan; 4 por ronda), Agente de Arranque (muestra real y formato cada 24 h; 2 por ronda), Vigía del worker y el auditor de mejora continua. Nunca
+    cambia una clave. Cada ronda en `MaintenanceRun`; las comprobaciones en `ConnectionCheck` / `ReadinessCheck` como siempre.
+  - **Equipos por mercado** (departamento `MARKETS`): 7 equipos (EE. UU., Portugal, Reino Unido, España, Alemania, Francia, Italia; jefe + 4 scouts, 35
+    agentes). Cada ciclo del piloto sale como mucho uno con una misión del enjambre restringida a su país sobre el siguiente tema (cada equipo empieza la
+    rotación en un tema distinto): foco cada 2 h, resto cada 8 h; nunca con otra misión en marcha ni pasado el tope de scrapers; el Cerebro no se la apropia
+    (si ordena otra misión, el equipo espera). Portugal mira amazon.es (España). Tabla en `/mercados`; el control de misión los cuenta (56 puestos).
+  - **Error corregido**: el notificador guardaba el webhook al arrancar el worker; ahora lo lee en cada envío (un webhook nuevo del panel llega sin reiniciar).
+  - Tests: 9 de los motores, cifrado (ida y vuelta, IV, clave equivocada, manipulación) e integración del panel y la ronda de mantenimiento sobre Postgres.
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
@@ -1908,6 +1940,12 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   paga el portugués: si el vendedor activa precios sin IVA, cobraría algo más). **La demanda es la de amazon.es** (Helium 10 y Amazon no separan a los
   compradores portugueses): el plan de Portugal planifica con el ritmo de amazon.es, y lo vendido a Portugal será una parte. El stock en España sirve a los
   dos. Un marketplace portugués propio (Worten, Mirakl) sería un conector nuevo con su clave.
+- **Panel de claves**: el panel no sustituye al gestor de secretos del servidor; lo complementa. La clave maestra vive solo en el servidor
+  (`EVOLVIX_VAULT_KEY`); sin ella, en SANDBOX se usa una de desarrollo (avisado) y en LIVE no se guarda nada. Cambiarla deja ilegibles las claves guardadas
+  (el Agente de Claves lo dice; hay que volver a ponerlas). Un proceso que leyó una variable al arrancar (p. ej. el modo) no ve cambios: por eso el modo
+  y el acceso están reservados. Borrar una clave del panel no fuerza una comprobación inmediata si el servidor tiene otra: la ronda de 6 h la cubre.
+- **Equipos por mercado**: gastan créditos de scrapers en LIVE (hasta ~39 misiones al día con la cadencia por defecto): el tope diario de scrapers manda.
+  El texto del tema puede nombrar otros países; los mercados de la misión son los del equipo. En SANDBOX solo responden los nichos grabados.
 - **Ventas y dinero en directo**: «en directo» = cada lectura nueva (cada 2 h) aparece en la pantalla en 2 s; entre lecturas las cifras no cambian:
   la Sales API se consulta en la lectura, no por minuto. TikTok cuenta pedidos liquidados (llegan días después). Los pagos reales al proveedor no
   están en el sistema (los hace una persona): el dinero del plan es lo previsto, no lo pagado.

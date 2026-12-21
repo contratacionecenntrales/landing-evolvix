@@ -3,7 +3,7 @@
  * Registers the scheduled jobs (daily briefing, marketplace sync; policy evolvix-ops) and runs every
  * job enqueued by the Command Center or by the schedules. Requires REDIS_URL and DATABASE_URL.
  */
-import { createAgentRuntime, createAutopilotRuntime, createHeadsRuntime, createHeartbeatRuntime, createImprovementRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
+import { createAgentRuntime, createAutopilotRuntime, createMaintenanceRuntime, createVaultRuntime, createHeadsRuntime, createHeartbeatRuntime, createImprovementRuntime, createOpsRuntime, createPortfolioRuntime, createSwarmRuntime } from "@evolvix/db";
 import { OPS_POLICY } from "@evolvix/ops";
 import { BullQueue, lanes, startAgentWorker, startPortfolioWorker, startSwarmWorker, startWorker } from "@evolvix/ops/bull";
 
@@ -13,6 +13,10 @@ if (!url) {
   process.exit(1);
 }
 
+// Panel de claves: the owner's keys (encrypted in the database) go on top of this process's environment before anything
+// reads them, and again every 30 s (a change in the panel reaches the worker without a restart)
+const vault = createVaultRuntime();
+await vault.apply().catch((e: unknown) => console.error(`claves del panel: ${e instanceof Error ? e.message : String(e)}`));
 const rt = createOpsRuntime();
 // Mejora 9: heartbeat every minute; the check runs outside the worker (host cron `pnpm ops:heartbeat`, GET /api/health)
 const heartbeat = createHeartbeatRuntime({ db: rt.db });
@@ -20,6 +24,15 @@ const bootAt = new Date();
 const beat = () => heartbeat.beat(bootAt).catch((e: unknown) => console.error(`latido: ${e instanceof Error ? e.message : String(e)}`));
 await beat();
 const beatTimer = setInterval(() => void beat(), heartbeat.policy.beatEverySeconds * 1000);
+const vaultTimer = setInterval(() => void vault.apply().catch((e: unknown) => console.error(`claves del panel: ${e instanceof Error ? e.message : String(e)}`)), 30_000);
+// Agentes de mantenimiento: a round every 5 min (checks each source after its keys change, every 6 h, retries failures, format checks)
+const maintenance = createMaintenanceRuntime({ db: rt.db });
+async function maintain() {
+  const r = await maintenance.tick("schedule").catch((e: unknown) => { console.error(`mantenimiento: ${e instanceof Error ? e.message : String(e)}`); return null; });
+  if (r?.results.length) console.log(`  🛠  mantenimiento: ${r.results.map((x) => `${x.name} ${x.ok === false ? "✗" : x.ok ? "✓" : "·"}`).join(" · ")}`);
+}
+await maintain();
+const maintainTimer = setInterval(() => void maintain(), maintenance.policy.tickEveryMinutes * 60_000);
 const queue = new BullQueue(url);
 const schedules = await queue.registerSchedules();
 const worker = startWorker(url, rt.ops);
@@ -75,6 +88,7 @@ console.log("  📊 portfolio-run     cola «portfolio» (análisis masivo por r
 console.log(`  ✈  piloto automático cada ${autopilot.policy.cycleEveryMinutes} min (${autopilot.policy.version}; interruptor en /configuracion)`);
 console.log(`  💓 latido           cada ${heartbeat.policy.beatEverySeconds} s (${heartbeat.policy.version}; comprobación externa: pnpm ops:heartbeat, GET /api/health)`);
 console.log(`  🗳  responsables     cada ${heads.policy.everyMinutes} min, 24/7 (${heads.policy.version}; sala /responsables)`);
+console.log(`  🔑 claves del panel  cada 30 s · 🛠 mantenimiento cada ${maintenance.policy.tickEveryMinutes} min (${maintenance.policy.version}; sala /claves)`);
 console.log(`  🔁 mejora continua  cada ${improvement.policy.everyMinutes} min (${improvement.policy.version})`);
 console.log(`  🤖 agent-run         cola «agents» (agentes y delegaciones de Jarvis, ${lanes().agents} a la vez; misiones ${lanes().swarm}, análisis ${lanes().portfolio}, operaciones ${lanes().ops})`);
 for (const c of rt.connectors()) console.log(`  ⇄  ${c.channel.padEnd(20)} ${c.mode.padEnd(12)} ${c.detail}`);
@@ -89,6 +103,8 @@ async function shutdown(signal: string) {
   clearInterval(headsTimer);
   clearInterval(autopilotTimer);
   clearInterval(beatTimer);
+  clearInterval(vaultTimer);
+  clearInterval(maintainTimer);
   await agentWorker.close();
   await queue.close();
   await rt.db.$disconnect();

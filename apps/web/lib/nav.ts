@@ -1,7 +1,7 @@
 import {
   Bell, Bot, Brain, Globe2, Cable, Compass, Factory, FileText, FlaskConical, FolderSearch, GraduationCap, Layers, LayoutDashboard, Network, Package,
   Megaphone, Palette, Radar, RefreshCw, Rocket, ScanSearch, ScrollText, Send, Settings2, Sparkles, Store, Trophy, UserSearch, Users, Vote, Workflow, Satellite,
-} from "lucide-react";
+ KeyRound } from "lucide-react";
 
 export type NavIcon = typeof Bell;
 export type NavBadgeKey = "alerts" | "learning" | "improvements" | "inbox";
@@ -73,6 +73,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/aprendizaje", label: "Aprendizaje", hint: "Resultados reales y calibración", Icon: GraduationCap, badge: "learning" },
       { href: "/mejora-continua", label: "Mejora continua", hint: "Lo que el sistema propone mejorar", Icon: RefreshCw, badge: "improvements" },
+      { href: "/claves", label: "Claves y mantenimiento", hint: "Todas las claves de las APIs y los agentes que las mantienen", Icon: KeyRound, ownerOnly: true },
       { href: "/conexiones", label: "Conexiones", hint: "Fuentes externas y comprobaciones", Icon: Cable },
       { href: "/puesta-en-marcha", label: "Puesta en marcha", hint: "Servidor y ruta al primer nicho real", Icon: Rocket },
       { href: "/configuracion", label: "Configuración", hint: "Piloto automático y bandeja del CEO", Icon: Settings2, badge: "inbox" },

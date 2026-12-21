@@ -1473,3 +1473,36 @@ model HeadsRound {
 
   @@index([createdAt])
 }
+
+/// Panel de claves (2026-12-21): a variable the owner set from the app, encrypted with AES-256-GCM (key derived from
+/// EVOLVIX_VAULT_KEY, or EVOLVIX_SESSION_SECRET). The value never leaves the server and is never shown back.
+model Credential {
+  name       String   @id
+  ciphertext String
+  iv         String
+  tag        String
+  /// Fingerprint of the derived key (not the key): says whether this row can be read with the current master key.
+  keyId      String
+  secret     Boolean
+  updatedAt  DateTime @updatedAt
+  updatedBy  String?
+  createdAt  DateTime @default(now())
+}
+
+/// Agentes de mantenimiento (2026-12-21): each round of the crew (what it checked and why; results without secrets).
+model MaintenanceRun {
+  id            String    @id @default(cuid())
+  trigger       String
+  mode          String
+  policyVersion String
+  status        String
+  plan          Json
+  results       Json
+  probes        Int       @default(0)
+  samples       Int       @default(0)
+  failed        Int       @default(0)
+  startedAt     DateTime  @default(now())
+  finishedAt    DateTime?
+
+  @@index([startedAt])
+}

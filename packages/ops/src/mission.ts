@@ -60,6 +60,13 @@ export const MISSION_POLICY = {
     BRAND_DESIGNER: ["DIRECTOR"],
     LISTING_DESIGNER: ["DIRECTOR"],
     PACKAGING_DESIGNER: ["DIRECTOR"],
+    HEAD_MARKETS: ["SQUAD:US", "SQUAD:PT", "SQUAD:UK", "SQUAD:ES", "SQUAD:DE", "SQUAD:FR", "SQUAD:IT"],
+    SQUAD_US: ["SQUAD:US"], SQUAD_PT: ["SQUAD:PT"], SQUAD_UK: ["SQUAD:UK"], SQUAD_ES: ["SQUAD:ES"], SQUAD_DE: ["SQUAD:DE"], SQUAD_FR: ["SQUAD:FR"], SQUAD_IT: ["SQUAD:IT"],
+    HEAD_MAINTENANCE: ["MAINT", "MAINT:PROBE", "MAINT:READINESS"],
+    MAINT_KEYS: ["MAINT"],
+    MAINT_CONNECTIONS: ["MAINT:PROBE"],
+    MAINT_READINESS: ["MAINT:READINESS"],
+    MAINT_HEARTBEAT: ["MAINT"],
   } as Record<string, string[]>,
   /** The machinery that is not a person in the organisation chart but works all day. */
   systems: [
@@ -84,6 +91,8 @@ export const MISSION_POLICY = {
     QUALITY: "Calidad",
     MARKETING: "Marketing",
     DESIGN: "Diseño",
+    MARKETS: "Equipos por mercado",
+    MAINTENANCE: "Mantenimiento",
     SYSTEMS: "Sistemas 24/7",
   } as Record<string, string>,
 } as const;

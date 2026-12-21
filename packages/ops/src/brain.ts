@@ -412,7 +412,7 @@ export function commandPlan(plan: AutopilotPlan, thought: BrainThought): { plan:
   for (const o of thought.orders.filter((x) => x.status === "ORDENADA" && x.kind !== "OUTREACH")) {
     const t = o.target;
     const same = (a: AutopilotAction) =>
-      (o.kind === "MISSION" && a.kind === "MISSION") || (o.kind === "REPLAN" && a.kind === "WINNERS")
+      (o.kind === "MISSION" && a.kind === "MISSION" && !a.squad) || (o.kind === "REPLAN" && a.kind === "WINNERS")
       || (t && "productId" in t && (a.kind === o.kind) && "productId" in a && a.productId === t.productId);
     const i = actions.findIndex(same);
     if (i >= 0) { front.push(tag(actions.splice(i, 1)[0]!, o)); continue; }
@@ -434,6 +434,7 @@ export function commandPlan(plan: AutopilotPlan, thought: BrainThought): { plan:
   // one mission per cycle at most
   const seenMission = { v: false };
   const final = all.filter((a) => (a.kind !== "MISSION" ? true : seenMission.v ? false : (seenMission.v = true)));
+  for (const a of all) if (a.kind === "MISSION" && a.squad && !final.includes(a)) notes.push(`Equipo de ${a.squad}: espera al siguiente ciclo (el Cerebro ordenó otra misión).`);
   final.forEach((a, i) => { if (a.brain) commanded.push({ order: a.brain, action: i }); });
   return { plan: { ...plan, actions: final, notes }, commanded };
 }

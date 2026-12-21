@@ -54,6 +54,12 @@ pnpm test && pnpm typecheck
 - Botón de pantalla completa para dejarla en un monitor.
 
 
+**Claves, mantenimiento y equipos por mercado.** En `/claves` (solo el propietario) se ponen y cambian todas las claves de las APIs: se guardan cifradas
+(AES-256-GCM con `EVOLVIX_VAULT_KEY`, que el instalador genera), nunca se vuelven a mostrar y se aplican en la web y el worker en 30 s. Un equipo de
+mantenimiento comprueba cada fuente en cuanto cambian sus claves, cada 6 h, reintenta las que fallan y compara el formato de los datos cada día
+(`pnpm ops:maintenance`). Siete equipos de investigación por país (35 agentes) salen por turnos con misiones del enjambre solo en su mercado; EE. UU. y
+Portugal cada 2 h (tabla en `/mercados`).
+
 **Ventas y dinero en directo.** Debajo de las lecturas clave, el panel «Ventas y dinero» enseña, con las lecturas reales de ventas (que ahora se
 hacen cada 2 horas): ventas acumuladas, lo vendido desde la lectura anterior, beneficio antes y después de publicidad, stock en Amazon y la caja
 para reponer, por lanzamiento y en total (cada divisa aparte), junto al dinero del plan del Director y su curva de caja.

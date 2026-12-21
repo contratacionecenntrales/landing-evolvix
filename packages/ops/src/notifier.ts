@@ -44,8 +44,12 @@ export class InAppOnlyNotifier implements Notifier {
 }
 
 export function createNotifier(env: Record<string, string | undefined>, transport?: Transport): Notifier {
-  const url = env.EVOLVIX_ALERT_WEBHOOK_URL;
-  if (env.EVOLVIX_MODE !== "LIVE") return new InAppOnlyNotifier("modo SANDBOX");
-  if (!url) return new InAppOnlyNotifier("sin EVOLVIX_ALERT_WEBHOOK_URL");
-  return new WebhookNotifier(url, transport, env.EVOLVIX_PUBLIC_URL ?? "");
+  // resolved at each use: a webhook set in the Panel de claves reaches long-lived processes (the worker) without a restart
+  const current = (): Notifier => {
+    const url = env.EVOLVIX_ALERT_WEBHOOK_URL;
+    if (env.EVOLVIX_MODE !== "LIVE") return new InAppOnlyNotifier("modo SANDBOX");
+    if (!url) return new InAppOnlyNotifier("sin EVOLVIX_ALERT_WEBHOOK_URL");
+    return new WebhookNotifier(url, transport, env.EVOLVIX_PUBLIC_URL ?? "");
+  };
+  return { get channel() { return current().channel; }, notify: (items) => current().notify(items) };
 }

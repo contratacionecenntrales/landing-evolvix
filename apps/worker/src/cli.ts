@@ -9,6 +9,7 @@
  * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; FBA stock cover and reorder point; recalibrates if results changed).
  * pnpm ops:preflight                — F12: can this server run for real (database, migrations, Redis, access, LLM) and the route to the first real niche. Exit 1 if something blocks.
  * pnpm ops:improve                  — F14: audit the system now (continuous improvement): prioritised backlog of what keeps failing or drifting. --json for the code agent.
+ * pnpm ops:maintenance [--plan] [--json] — Agentes de mantenimiento: applies the panel's keys and runs a round now (checks after key changes, every 6 h, retries, format checks); --plan only shows it.
  * pnpm ops:reviews [productId…]    — Mejora 3: competitors' 1–3★ reviews (Apify) → dataset → evaluation with M08 (default: up to 3 products without review data).
  * pnpm ops:competitors [projectId…] — Mejora 5: compare the last two Xray exports of each niche → competitor alerts.
  * pnpm ops:demand                  — Mejora 4: SP-API BSR through the niche's Xray curve vs the Helium 10 demand (estimated, read-only).
@@ -28,13 +29,15 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, createExpansionRuntime, parseKeywords, type ReadinessRunOptions, createHeadsRuntime } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createMaintenanceRuntime, createVaultRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, createExpansionRuntime, parseKeywords, type ReadinessRunOptions, createHeadsRuntime } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { capacityLines, capacityPlan, EXPAND_STATUS_LABEL, improvementDigest, InlineQueue, marketSpace, type MarketKey, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
 const [cmd, ...rest] = process.argv.slice(2);
 const useQueue = rest.includes("--queue");
 const productIds = rest.filter((a) => !a.startsWith("--"));
+// Panel de claves: the owner's keys from the app go on top of the environment before any command reads them
+await createVaultRuntime().apply().catch((e: unknown) => console.error(`claves del panel: ${e instanceof Error ? e.message : String(e)}`));
 const rt = createOpsRuntime();
 const queue = useQueue ? await rt.queue() : new InlineQueue(rt.ops);
 
@@ -224,6 +227,21 @@ try {
       console.log(`Mejora continua · ${r.found} mejora(s) · ${r.created} nueva(s) · ${r.reopened} reabierta(s) · ${r.resolved} resuelta(s) sola(s)`);
       console.log(improvementDigest(r.findings, 20));
     }
+  } else if (cmd === "maintenance") {
+    const m = createMaintenanceRuntime({ db: rt.db });
+    const json = rest.includes("--json");
+    const r = rest.includes("--plan") ? { ...(await m.plan()), results: [] as Array<{ name: string; kind: string; ok: boolean | null; detail: string }> } : await m.tick("cli");
+    if (json) console.log(JSON.stringify({ plan: r.plan, results: r.results }, null, 2));
+    else {
+      const icon = { OK: "✅", CAMBIADA: "🔄", FALLA: "🔴", DIFIERE: "🟠", SIN_COMPROBAR: "⚪", SIN_CONFIGURAR: "·", MANUAL: "✋", SIN_PRUEBA: "·" } as const;
+      console.log(`Agentes de mantenimiento · ${r.plan.policyVersion} · ${r.plan.summary.ok} bien · ${r.plan.summary.failing} con problemas · ${r.plan.summary.pending} por comprobar · ${r.plan.summary.unconfigured} sin claves`);
+      for (const c of r.plan.connections) console.log(`  ${icon[c.state]} ${c.name.padEnd(48)} ${c.state.padEnd(14)} ${c.detail}`.slice(0, 200));
+      for (const c of r.plan.crew) console.log(`  👷 ${c.name.padEnd(30)} ${c.status.padEnd(10)} ${c.detail}`);
+      for (const a of r.results) console.log(`  ${a.ok === false ? "✗" : a.ok ? "✓" : "·"} ${a.kind === "PROBE" ? "comprobación" : "formato"} · ${a.name}: ${a.detail}`.slice(0, 220));
+      if (!r.results.length && "actions" in r.plan) for (const a of r.plan.actions) console.log(`  → ${a.kind} ${a.name}: ${a.reason}`);
+      for (const n of r.plan.notes) console.log(`  ℹ ${n}`);
+    }
+    if (r.plan.summary.failing) process.exitCode = 1;
   } else if (cmd === "heartbeat") {
     const h = await createHeartbeatRuntime({ db: rt.db }).check();
     const icon = { OK: "✅", LATE: "🟠", DOWN: "🔴", NEVER: "⚪", NOT_EXPECTED: "·" }[h.status];
@@ -429,7 +447,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|spend|reviews|competitors|demand|sellers|ads|capacity|winners|director|expand|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|maintenance|spend|reviews|competitors|demand|sellers|ads|capacity|winners|director|expand|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

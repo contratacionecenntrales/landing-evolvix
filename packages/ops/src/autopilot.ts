@@ -14,6 +14,9 @@
  * Pure: the facts and the clock are injected; same facts, same plan.
  */
 import { OPS_POLICY } from "./policy.js";
+import { squadPlan, SQUADS_POLICY, type SquadFact, type SquadScoutMarket } from "./squads.js";
+import { MAINTENANCE_POLICY } from "./maintenance.js";
+import type { MarketKey } from "./markets.js";
 import type { DirectorOrders } from "./director-team.js";
 
 export const AUTOPILOT_POLICY = {
@@ -98,11 +101,13 @@ export interface AutopilotFacts {
   reviewMining?: Array<{ productId: string; evaluationId: string; name: string }>;
   /** Director de Proyecto · what it commissions for its product this cycle (`directorOrders`); undefined = no Director. */
   director?: DirectorOrders;
+  /** Equipos por mercado · when each country's squad last went out; undefined = no squads (pure tests of F15). */
+  squads?: SquadFact[];
 }
 
 /** `brain`: the key of the Cerebro's order that commanded (or prioritised) the action. */
 export type AutopilotAction =
-  | { kind: "MISSION"; query: string; theme: number; reason: string; director?: boolean; brain?: string }
+  | { kind: "MISSION"; query: string; theme: number; reason: string; director?: boolean; brain?: string; squad?: MarketKey; markets?: SquadScoutMarket[] }
   | { kind: "REEVALUATE"; productId: string; evaluationId: string; name: string; reason: string; brain?: string }
   | { kind: "MINE_REVIEWS"; productId: string; evaluationId: string; name: string; reason: string; brain?: string }
   | { kind: "REVIEW"; productId: string; evaluationId: string; name: string; reason: string; director?: boolean; brain?: string }
@@ -163,6 +168,13 @@ export function planAutopilotCycle(f: AutopilotFacts, policy: AutopilotPolicy = 
     else if (f.spendBlocked?.scrapers) notes.push("Tope diario de scrapers alcanzado: la misión del Director espera a mañana.");
     else if (f.missionInFlight) notes.push("Misión del Director: espera a que termine la misión en curso.");
     else actions.push({ kind: "MISSION", query: order.mission.query, theme: -1, reason: order.mission.reason, director: true });
+  }
+
+  // 1c · Equipos por mercado: one country's squad researches its market (focus markets more often; one mission per cycle)
+  if (f.squads) {
+    const sp = squadPlan({ now: f.now, themes, squads: f.squads, missionInFlight: f.missionInFlight, scrapersBlocked: Boolean(f.spendBlocked?.scrapers), otherMissionThisCycle: actions.some((a) => a.kind === "MISSION") });
+    notes.push(...sp.notes);
+    for (const n of sp.next) actions.push({ kind: "MISSION", query: n.query, theme: -1, reason: n.reason, squad: n.market, markets: n.scoutMarkets });
   }
 
   const active = f.products.filter((p) => policy.activeStages.includes(p.stage));
@@ -394,6 +406,10 @@ export function automationCatalog(o: { autopilot?: AutopilotPolicy; improveEvery
     { key: "autopilot", name: "Piloto automático", cadence: `cada ${a.cycleEveryMinutes} min`, cron: null, timezone: null, where: "worker", record: "AUTOPILOT", pausable: true,
       does: `Misión del enjambre (una cada ${a.missionEveryHours} h, temas en rotación), re-evaluación de lo que tiene más de ${a.reevaluateAfterDays} días y revisión de Jarvis con los 6 agentes (máx. ${a.maxReviewsPerDay}/día). Propone: nunca decide.`,
       spends: "LIVE: créditos de scrapers y uso de la IA (con topes)" },
+    { key: "squads", name: "Equipos de investigación por mercado", cadence: `EE. UU. y Portugal cada ${SQUADS_POLICY.focusEveryHours} h · resto cada ${SQUADS_POLICY.otherEveryHours} h`, cron: null, timezone: null, where: "worker", record: "AUTOPILOT", pausable: true,
+      does: `${SQUADS_POLICY.squads.length} equipos (uno por país, con 4 scouts cada uno) salen por turnos con una misión del enjambre solo en su mercado; uno por ciclo del piloto.`, spends: "LIVE: créditos de scrapers (dentro del tope diario)" },
+    { key: "maintenance", name: "Agentes de mantenimiento", cadence: `cada ${MAINTENANCE_POLICY.tickEveryMinutes} min (claves cada ${MAINTENANCE_POLICY.vaultEverySeconds} s)`, cron: null, timezone: null, where: "worker", record: "NONE", pausable: false,
+      does: `Aplican las claves del panel, comprueban cada fuente al cambiar sus claves y cada ${MAINTENANCE_POLICY.probeEveryHours} h, reintentan las que fallan y comparan el formato de los datos cada ${MAINTENANCE_POLICY.readinessEveryHours} h. Nunca cambian una clave.`, spends: "nada (comprobaciones de solo lectura)" },
     { key: "winners", name: "Top 5 diario, marcas y plan del Director (Plataforma y Resultados)", cadence: `cada día desde las ${String(a.winnersHour).padStart(2, "0")}:00`, cron: null, timezone: tz, where: "worker", record: "WINNERS", pausable: true,
       does: "Estresa todo el pipeline, elige como mucho 5 productos que superan todos los filtros con colchón y agrupa los ganadores en marcas por sector y sub-nicho; después el Director de Proyecto recalcula el plan de la primera inversión.", spends: "nada" },
     { key: "briefing", name: "Briefing diario", cadence: "cada día 06:40", cron: s.briefingCron, timezone: tz, where: "worker", record: "OPS", opsKind: "DAILY_BRIEFING", pausable: false,

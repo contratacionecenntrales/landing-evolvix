@@ -38,7 +38,7 @@ import { createDirectorRuntime } from "./director-runtime.js";
 import { createExpansionRuntime } from "./expansion-runtime.js";
 import { createOutreachRuntime } from "./outreach-runtime.js";
 import { createBrainRuntime } from "./brain-runtime.js";
-import { commandPlan, type BrainThought } from "@evolvix/ops";
+import { commandPlan, squadPlan, SQUADS_POLICY, type BrainThought, type SquadFact } from "@evolvix/ops";
 
 type Env = Record<string, string | undefined>;
 const SETTING_ID = "autopilot";
@@ -60,6 +60,8 @@ export interface ActionResult {
   evaluationId?: string;
   /** Director de Proyecto · a mission or review the Director ordered for its product. */
   director?: boolean;
+  /** Equipos por mercado · the country whose squad ran this mission. */
+  squad?: string;
   /** El Cerebro · the key of the order that commanded this action. */
   brain?: string;
   /** Mejora 3 · the product of a MINE_REVIEWS action (to avoid retrying it every cycle). */
@@ -147,6 +149,7 @@ export function createAutopilotRuntime(opts: {
     const recent = await db.autopilotCycle.findMany({ where: { startedAt: { gte: new Date(now.getTime() - REVIEW_RETRY_DAYS * 86_400_000) } }, select: { results: true } });
     const tried = new Set(recent.flatMap((c) => ((c.results ?? []) as unknown as ActionResult[]).filter((r) => r.kind === "MINE_REVIEWS" && r.productId).map((r) => r.productId!)));
     const toMine = reviewMining.unconfigured ? [] : (await reviewMining.candidates(50)).filter((c) => !tried.has(c.productId));
+    const squads = await squadFacts(now);
     // Director de Proyecto · what it commissions for its product (a failure here never stops the cycle)
     const directorOrders = await director.orders().catch(() => undefined);
     const decided = new Set((evalIds.length ? await db.decision.findMany({ where: { evaluationId: { in: evalIds } }, select: { evaluationId: true } }) : []).map((d) => d.evaluationId));
@@ -157,6 +160,7 @@ export function createAutopilotRuntime(opts: {
       lastWinnersDate: lastWinners?.reportDate ?? null,
       spendBlocked: spent.blocked,
       reviewMining: toMine,
+      squads,
       ...(directorOrders ? { director: directorOrders } : {}),
       products: products.map((p) => {
         const e = p.evaluations[0];
@@ -167,6 +171,35 @@ export function createAutopilotRuntime(opts: {
         };
       }),
     };
+  }
+
+  /** Equipos por mercado · when each country's squad last went out (missions of the last 7 days) and how it ended. */
+  async function squadFacts(now: Date): Promise<SquadFact[]> {
+    const rows = await db.autopilotCycle.findMany({ where: { startedAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } }, orderBy: { startedAt: "asc" }, select: { startedAt: true, results: true } });
+    const by = new Map<string, { lastAt: string; missions: number; missionId: string | null }>();
+    for (const c of rows) for (const r of (c.results ?? []) as unknown as ActionResult[]) {
+      if (r.kind !== "MISSION" || !r.squad) continue; // a failed launch also counts: it is retried on its own cadence, not every cycle
+      const prev = by.get(r.squad);
+      by.set(r.squad, { lastAt: c.startedAt.toISOString(), missions: (prev?.missions ?? 0) + 1, missionId: r.missionId ?? null });
+    }
+    const ids = [...by.values()].map((v) => v.missionId).filter((x): x is string => Boolean(x));
+    const missions = ids.length ? await db.swarmMission.findMany({ where: { id: { in: ids } }, select: { id: true, status: true } }) : [];
+    const status = new Map(missions.map((m) => [m.id, m.status as string]));
+    return SQUADS_POLICY.squads.map((s) => {
+      const v = by.get(s.market);
+      return { market: s.market, lastAt: v?.lastAt ?? null, missions: v?.missions ?? 0, lastMissionId: v?.missionId ?? null, lastStatus: v?.missionId ? status.get(v.missionId) ?? null : null };
+    });
+  }
+
+  /** The squads' board (Configuración, Mercados, control de misión). */
+  async function squads() {
+    const now = clock();
+    const [s, sq, inFlight, spent] = await Promise.all([
+      setting(), squadFacts(now),
+      db.swarmMission.count({ where: { status: { in: ["QUEUED", "RUNNING"] }, createdAt: { gte: new Date(now.getTime() - LOST_MISSION_MS) } } }),
+      spend.today(),
+    ]);
+    return { paused: s.paused, ...squadPlan({ now: now.toISOString(), themes: s.themes, squads: sq, missionInFlight: inFlight > 0, scrapersBlocked: spent.blocked.scrapers, otherMissionThisCycle: false }) };
   }
 
   /** Jarvis bound to the database, with its six agents in this process (the turn waits for them). */
@@ -187,9 +220,9 @@ export function createAutopilotRuntime(opts: {
   async function executeAction(a: AutopilotAction, cycleId: string, i: number, core: () => Promise<JarvisCore>): Promise<ActionResult> {
     try {
       if (a.kind === "MISSION") {
-        const { missionId, mode: m } = await swarm.launch(a.query);
+        const { missionId, mode: m } = await swarm.launch(a.query, a.markets?.length ? { markets: a.markets } : {});
         if (m === "created") await swarm.run(missionId); // CLI: run and wait
-        return { kind: a.kind, target: a.query, status: "SUCCEEDED", missionId, ...(a.director ? { director: true } : {}), detail: `${a.director ? "Encargo del Director · " : ""}${m === "queued" ? "Misión en la cola del enjambre." : "Misión desplegada."}` };
+        return { kind: a.kind, target: a.squad ? `${a.squad} · ${a.query}` : a.query, status: "SUCCEEDED", missionId, ...(a.director ? { director: true } : {}), ...(a.squad ? { squad: a.squad } : {}), detail: `${a.director ? "Encargo del Director · " : a.squad ? `Equipo de ${a.squad} · ` : ""}${m === "queued" ? "Misión en la cola del enjambre." : "Misión desplegada."}` };
       }
       if (a.kind === "REEVALUATE") {
         const prev = await db.gatekeeperEvaluation.findUnique({ where: { id: a.evaluationId }, select: { input: true, productId: true } });
@@ -239,7 +272,7 @@ export function createAutopilotRuntime(opts: {
       };
     } catch (e) {
       const target = a.kind === "MISSION" ? a.query : a.kind === "WINNERS" ? `Top 5 de ${a.date}` : a.name;
-      return { kind: a.kind, target, status: "FAILED", detail: "Falló.", ...((a.kind === "MISSION" || a.kind === "REVIEW") && a.director ? { director: true } : {}), error: shortError(e), ...(a.kind === "MINE_REVIEWS" ? { productId: a.productId } : {}), ...((e as { runId?: string }).runId ? { runId: (e as { runId: string }).runId } : {}) };
+      return { kind: a.kind, target, status: "FAILED", detail: "Falló.", ...((a.kind === "MISSION" || a.kind === "REVIEW") && a.director ? { director: true } : {}), ...(a.kind === "MISSION" && a.squad ? { squad: a.squad } : {}), error: shortError(e), ...(a.kind === "MINE_REVIEWS" ? { productId: a.productId } : {}), ...((e as { runId?: string }).runId ? { runId: (e as { runId: string }).runId } : {}) };
     }
   }
 
@@ -267,7 +300,7 @@ export function createAutopilotRuntime(opts: {
         try { teamReview.detail += ` Director: ${(await director.run(`autopilot:${row.id}:equipo`)).plan.status}.`; }
         catch (e) { teamReview.detail += ` Director: no pudo replanificar (${shortError(e)}).`; }
       }
-      const ok = (k: AutopilotAction["kind"]) => results.filter((r) => r.kind === k && r.status === "SUCCEEDED" && !(k === "MISSION" && r.director)).length;
+      const ok = (k: AutopilotAction["kind"]) => results.filter((r) => r.kind === k && r.status === "SUCCEEDED" && !(k === "MISSION" && (r.director || r.squad))).length;
       // F16 · the delegated CEO decides what waited in the inbox (if the CEO delegated it)
       const decided = (await setting()).delegated ? await decide(row.id) : { plan: null, results: [] as ActionResult[] };
       results.push(...decided.results);
@@ -535,7 +568,7 @@ export function createAutopilotRuntime(opts: {
   /** Navigation counter: decisions waiting for the CEO. */
   const notice = async () => (await inbox()).length;
 
-  return { facts: () => facts(clock()), cycle, decide, delegatedLog, revertDecision, delegationFacts: () => delegationFacts(clock()), configure, overview, inbox, dailyReport, notice, setting, policy };
+  return { facts: () => facts(clock()), squads, cycle, decide, delegatedLog, revertDecision, delegationFacts: () => delegationFacts(clock()), configure, overview, inbox, dailyReport, notice, setting, policy };
 }
 
 export type AutopilotRuntime = ReturnType<typeof createAutopilotRuntime>;
