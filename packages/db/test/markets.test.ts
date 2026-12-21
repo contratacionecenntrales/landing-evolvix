@@ -115,7 +115,7 @@ describe.skipIf(!url)("Mercados (PostgreSQL integration)", () => {
     } });
     const ex = createExpansionRuntime({ db: db!, clock: () => at });
     const [p] = await ex.options("EU", [productId]);
-    expect(Object.fromEntries(p!.options.map((o) => [o.marketplace, o.status]))).toEqual({ AMAZON_DE: "ALREADY", AMAZON_FR: "NOT_LISTED", AMAZON_IT: "AMAZON_RETAIL", AMAZON_ES: "READY" });
+    expect(Object.fromEntries(p!.options.map((o) => [o.marketplace, o.status]))).toEqual({ AMAZON_DE: "ALREADY", AMAZON_FR: "NOT_LISTED", AMAZON_IT: "AMAZON_RETAIL", AMAZON_ES: "READY", AMAZON_PT: "NOT_LISTED" });
 
     const [done] = await ex.expand("ES", "test", [productId]);
     expect(done).toMatchObject({ productId, added: ["AMAZON_ES"] });

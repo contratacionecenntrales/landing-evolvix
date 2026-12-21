@@ -263,7 +263,7 @@ describe.skipIf(!url)("repositories (PostgreSQL integration)", () => {
     expect((await repos.ops.studyTargets(productIds)).map((t) => t.asin)).toEqual(["B0C7K2M4QX", "B0CN7T5VXD", "B0BZ3QK8RM", "B0D2W4H6PJ"]);
     const s = await rt.ops.marketStudy({ trigger: "test", productIds });
     expect(s).toMatchObject({ status: "SUCCEEDED", products: 4, errors: [] });
-    expect(s.studies.map((x) => [x.listed, x.viable, x.best])).toEqual([[6, 5, "AMAZON_FR"], [6, 0, null], [4, 0, null], [2, 0, null]]);
+    expect(s.studies.map((x) => [x.listed, x.viable, x.best])).toEqual([[7, 6, "AMAZON_FR"], [7, 0, null], [5, 0, null], [2, 0, null]]);
 
     const view = await repos.ops.productStudy(productIds[0]!);
     expect(view!.study).toMatchObject({ asin: "B0C7K2M4QX", policyVersion: "evolvix-ops-2026.12" });

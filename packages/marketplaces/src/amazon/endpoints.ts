@@ -24,6 +24,8 @@ export const AMAZON_MARKETPLACES: Partial<Record<MarketplaceId, AmazonMarketplac
   AMAZON_FR: { id: "A13V1IB3VIYZZH", region: "EU", currency: "EUR", retailSellerId: "A1X6FK5RDHNB96" },
   AMAZON_IT: { id: "APJ6JRA9NG5V4", region: "EU", currency: "EUR", retailSellerId: "A11IL2PNWYJU7H" },
   AMAZON_ES: { id: "A1RKKUPIHCS9HS", region: "EU", currency: "EUR", retailSellerId: "A1AT7YVPFBWXBL" },
+  /** Portugal is served by amazon.es (same SP-API marketplace); only the VAT differs (Gatekeeper profile). */
+  AMAZON_PT: { id: "A1RKKUPIHCS9HS", region: "EU", currency: "EUR", retailSellerId: "A1AT7YVPFBWXBL" },
 };
 
 export function amazonMarketplace(m: MarketplaceId): AmazonMarketplace {

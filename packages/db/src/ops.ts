@@ -199,7 +199,7 @@ export class OpsRepo implements OpsStore {
       where: { stage: { not: "ARCHIVED" } },
       select: {
         id: true, name: true, category: true, stage: true, primaryMarketplace: true, referenceAsin: true, projectId: true,
-        listings: { where: { externalId: { not: null }, marketplace: { in: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES"] } }, select: { marketplace: true, externalId: true } },
+        listings: { where: { externalId: { not: null }, marketplace: { in: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "AMAZON_PT"] } }, select: { marketplace: true, externalId: true } },
         marketStudies: { orderBy: [{ generatedAt: "desc" }, { createdAt: "desc" }], take: 1 },
       },
       orderBy: { createdAt: "desc" },

@@ -47,7 +47,8 @@ describe("Llevar un producto a otro país (solo con datos medidos)", () => {
     expect(expansionOption(SILICONE_CONTAINERS, by("sbx-silicone-containers"), "AMAZON_ES", later).status).toBe("STALE_STUDY");
     const retail = { ...by("sbx-neck-fan") };
     expect(expansionOption({ ...NECK_FAN, markets: NECK_FAN.markets.filter((m) => m.marketplace !== "AMAZON_DE").concat([{ ...NECK_FAN.markets[1]!, marketplace: "AMAZON_FR" }]) }, retail, "AMAZON_DE", DAY2).status).toBe("AMAZON_RETAIL");
-    expect(expansionTargets("EU")).toEqual(["AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES"]);
+    expect(expansionTargets("EU")).toEqual(["AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "AMAZON_PT"]);
+    expect(expansionTargets("PT")).toEqual(["AMAZON_PT"]);
     expect(expansionTargets("GLOBAL")).toContain("AMAZON_US");
   });
 });

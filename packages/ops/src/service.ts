@@ -1,6 +1,6 @@
 import { DEFAULT_POLICY, type GatekeeperPolicy, type PortfolioResult } from "@evolvix/gatekeeper";
 import { buildBriefing, JARVIS_POLICY, type JarvisData, type JarvisPolicy } from "@evolvix/jarvis";
-import type { FeeQuote, ListingSync, MarketplaceGateway } from "@evolvix/marketplaces";
+import { AMAZON_MARKETPLACES, type AmazonMarketView, type FeeQuote, type ListingSync, type MarketplaceGateway } from "@evolvix/marketplaces";
 import {
   evaluationChangeAlerts, evaluationStateAlerts, feeAlerts, observationAlerts, reconcileAlerts, SEVERITY_RANK, syncErrorAlert,
   type DetectedAlert, type EvaluationRef,
@@ -247,7 +247,15 @@ export class OpsService {
       const summary: StudySummary = { runId: run.id, status: "SUCCEEDED", products: targets.length, apiCalls: 0, studies: [], errors: [], modes: [] };
       for (const t of targets) {
         // The six marketplaces of one product in parallel (NA and EU are separate rate-limit pools).
-        const views = await Promise.all(this.policy.study.marketplaces.map((m) => gateway.amazonMarketView(t.asin, m)));
+        // A marketplace served by the same Amazon store (Portugal → amazon.es) reuses that store's reading: no second call.
+        const reads = new Map<string, Promise<AmazonMarketView>>();
+        const views = await Promise.all(this.policy.study.marketplaces.map(async (m) => {
+          const store = AMAZON_MARKETPLACES[m]?.id ?? m;
+          const first = reads.get(store);
+          if (!first) { const p = gateway.amazonMarketView(t.asin, m); reads.set(store, p); return p; }
+          const v = await first;
+          return { ...v, marketplace: m, observation: v.observation ? { ...v.observation, marketplace: m } : null, fees: v.fees ? { ...v.fees, marketplace: m } : null, errors: [], calls: 0 };
+        }));
         const latest = await store.latestEvaluation(t.productId);
         const study = buildMarketStudy({
           productId: t.productId, productName: t.productName, asin: t.asin, views,

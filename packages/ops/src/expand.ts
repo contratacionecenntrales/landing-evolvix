@@ -63,7 +63,7 @@ export function expansionOption(candidate: CandidateInput, study: StudyLike | nu
     return out("NO_FEES", `Sin precio o sin tarifas de SP-API (comisión y FBA) en ${label}.`, { studyAt });
   }
   const template = costTemplate(candidate, marketplace);
-  if (!template) return out("NO_TEMPLATE", `La evaluación no tiene ningún mercado de la aduana de ${label}: falta el arancel de esa región (evalúa un nicho allí).`, { studyAt });
+  if (!template) return out("NO_TEMPLATE", `La evaluación no tiene ningún mercado de la aduana de ${({ US: "EE. UU.", EU: "la UE", UK: "Reino Unido" } as Record<string, string>)[MARKETPLACE_PROFILES[marketplace].region] ?? label}: falta el arancel de esa región (evalúa el producto en un marketplace de esa aduana).`, { studyAt });
   const e = row.economics;
   if (!e || !e.complete) return out("NO_ECONOMICS", `Economía incompleta en ${label}${e?.missing.length ? `: falta ${e.missing.join(", ")}` : ""}.`, { studyAt });
   if (row.classification !== "VIABLE") {

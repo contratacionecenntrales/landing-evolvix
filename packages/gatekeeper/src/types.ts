@@ -3,6 +3,8 @@ import type { Dimensions } from "./finance/units.js";
 // ─── Markets ──────────────────────────────────────────────────────────────────
 export const MARKETPLACES = [
   "AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES",
+  // Portugal has no Amazon store of its own: Portuguese buyers order on amazon.es (Amazon.es fees, Portuguese VAT).
+  "AMAZON_PT",
   "TIKTOK_US", "TIKTOK_UK", "TIKTOK_DE", "TIKTOK_FR", "TIKTOK_IT", "TIKTOK_ES",
   "WALMART_US",
 ] as const;

@@ -11,7 +11,7 @@ export const dateTime = (d: Date | string) =>
 
 export const MARKETPLACE_LABEL: Record<string, string> = {
   AMAZON_US: "Amazon US", AMAZON_UK: "Amazon UK", AMAZON_DE: "Amazon DE", AMAZON_FR: "Amazon FR",
-  AMAZON_IT: "Amazon IT", AMAZON_ES: "Amazon ES", TIKTOK_US: "TikTok Shop US", TIKTOK_UK: "TikTok Shop UK",
+  AMAZON_IT: "Amazon IT", AMAZON_ES: "Amazon ES", AMAZON_PT: "Amazon.es · Portugal", TIKTOK_US: "TikTok Shop US", TIKTOK_UK: "TikTok Shop UK",
   TIKTOK_DE: "TikTok Shop DE", TIKTOK_FR: "TikTok Shop FR", TIKTOK_IT: "TikTok Shop IT", TIKTOK_ES: "TikTok Shop ES",
   WALMART_US: "Walmart US",
 };

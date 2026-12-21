@@ -7,7 +7,7 @@ import { planStoreAction, type DirectorFormState } from "../actions";
 
 const GROUPS: Array<{ label: string; items: Array<[string, string]> }> = [
   { label: "EE. UU.", items: [["AMAZON_US", "Amazon US"], ["WALMART_US", "Walmart US"], ["TIKTOK_US", "TikTok Shop US"]] },
-  { label: "Unión Europea", items: [["AMAZON_DE", "Amazon DE"], ["AMAZON_FR", "Amazon FR"], ["AMAZON_IT", "Amazon IT"], ["AMAZON_ES", "Amazon ES"], ["TIKTOK_DE", "TikTok DE"], ["TIKTOK_FR", "TikTok FR"], ["TIKTOK_IT", "TikTok IT"], ["TIKTOK_ES", "TikTok ES"]] },
+  { label: "Unión Europea", items: [["AMAZON_DE", "Amazon DE"], ["AMAZON_FR", "Amazon FR"], ["AMAZON_IT", "Amazon IT"], ["AMAZON_ES", "Amazon ES"], ["AMAZON_PT", "Amazon.es · Portugal"], ["TIKTOK_DE", "TikTok DE"], ["TIKTOK_FR", "TikTok FR"], ["TIKTOK_IT", "TikTok IT"], ["TIKTOK_ES", "TikTok ES"]] },
   { label: "Reino Unido", items: [["AMAZON_UK", "Amazon UK"], ["TIKTOK_UK", "TikTok UK"]] },
 ];
 

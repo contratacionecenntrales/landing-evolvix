@@ -22,7 +22,7 @@ describe("Market Matrix (Amazon US/EU, Walmart, TikTok Shop)", () => {
       ],
       gatekeeper: DEFAULT_POLICY,
     });
-    expect(m.rows.map((r) => r.marketplace)).toEqual(["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "WALMART_US", "TIKTOK_US", "TIKTOK_UK"]);
+    expect(m.rows.map((r) => r.marketplace)).toEqual(["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "AMAZON_PT", "WALMART_US", "TIKTOK_US", "TIKTOK_UK"]);
 
     // Amazon: the study's classification and economics at the Buy Box (US lost the 30 % floor in the price war)
     const us = m.rows[0]!;
@@ -41,8 +41,8 @@ describe("Market Matrix (Amazon US/EU, Walmart, TikTok Shop)", () => {
     expect(tk).toMatchObject({ presence: "UNKNOWN", priceSource: "OUR_PRICE", price: 24.99 });
     expect(m.rows.find((r) => r.marketplace === "TIKTOK_UK")).toMatchObject({ status: "NO_EVALUADO", economics: null, price: null, notes: ["Sin listing ni evaluación en este canal."] });
 
-    expect(m.summary.measured).toBe(8);
-    expect(m.summary.byChannel.find((c) => c.channel === "Amazon")).toEqual({ channel: "Amazon", viable: 5, total: 6 });
+    expect(m.summary.measured).toBe(9);
+    expect(m.summary.byChannel.find((c) => c.channel === "Amazon")).toEqual({ channel: "Amazon", viable: 6, total: 7 });
     expect(m.summary.best!.netMargin).toBe(Math.max(...m.rows.filter((r) => r.status === "VIABLE").map((r) => r.economics!.netMargin)));
   });
 

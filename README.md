@@ -26,7 +26,8 @@ pnpm test && pnpm typecheck
 
 ## Mercados por país (selector tipo agencia)
 
-- Arriba del menú lateral está el **selector de mercado**: Todos, EE. UU., Reino Unido, Unión Europea, España, Alemania, Francia, Italia.
+- Arriba del menú lateral está el **selector de mercado**. Primero el **foco**: EE. UU. y Portugal (mercado nuevo); después Reino Unido, Unión
+  Europea, España, Alemania, Francia e Italia.
   Un clic (o ⌘K → «Mercado: …») y Nichos, Productos, Alertas y Top 5 muestran solo ese país. El contador de alertas del menú también.
 - **Mercados** (`/mercados`): una tarjeta por país con sus cifras; pulsa una para entrar.
 - **Usuarios por país**: en «Usuarios» marca los países que ve cada persona (ninguno = todos). El propietario los ve todos.
@@ -36,6 +37,9 @@ pnpm test && pnpm typecheck
 - **Llevar productos a otro país**: en `/director` con un país elegido, la tarjeta «Llevar productos a …» dice qué productos se pueden evaluar en ese
   Amazon con datos medidos (precio de la Buy Box y tarifas de SP-API del estudio de mercado, arancel de la misma aduana) y por qué los demás no. Un clic
   los evalúa y planifica el país; el piloto lo hace solo cada día. En la terminal: `pnpm ops:expand --mercado=ES` (`--ver` solo enseña).
+- **Portugal** no tiene Amazon propio: los portugueses compran en amazon.es. Su marketplace es «Amazon.es · Portugal» (tarifas de amazon.es, IVA
+  portugués del 23 %, mismo stock que España, marca EUIPO). La demanda es la de amazon.es: lo vendido a Portugal será una parte. TikTok Shop aún no
+  vende allí.
 - El resto de salas (enjambre, piloto, escáner…) trabajan para toda la empresa.
 
 ## Escáner de catálogo (Amazon, Walmart, eBay, Etsy y más)

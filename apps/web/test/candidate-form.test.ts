@@ -133,7 +133,7 @@ describe("evaluación multimercado (F13)", () => {
   it("the main marketplace is never offered as an extra one; the rest are grouped by region", () => {
     const groups = extraMarketplaces("AMAZON_DE");
     expect(groups.flatMap((g) => g.marketplaces)).not.toContain("AMAZON_DE");
-    expect(groups.map((g) => g.marketplaces.length)).toEqual([3, 7, 2]); // US: Amazon, TikTok, Walmart · EU: 4 Amazon + 4 TikTok − DE · UK: Amazon, TikTok
+    expect(groups.map((g) => g.marketplaces.length)).toEqual([3, 8, 2]); // US: Amazon, TikTok, Walmart · EU: 5 Amazon (con Portugal) + 4 TikTok − DE · UK: Amazon, TikTok
   });
 });
 

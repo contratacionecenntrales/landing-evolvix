@@ -135,7 +135,7 @@ export function studyMarketInput(template: MarketEconomicsInput, view: { marketp
   return { input, assumptions };
 }
 
-const ORDER: MarketplaceId[] = ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES"];
+const ORDER: MarketplaceId[] = ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "AMAZON_PT"];
 
 export function buildMarketStudy(s: StudyInput, policy: OpsPolicy = OPS_POLICY, gatekeeper: GatekeeperPolicy = DEFAULT_POLICY): MarketStudyResult {
   const { minNetMargin, minRoi } = gatekeeper.unitEconomics;

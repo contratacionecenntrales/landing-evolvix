@@ -359,6 +359,9 @@ export function launchDesk(d: DeskInput, policy: LaunchDeskPolicy = LAUNCH_DESK_
        `Beneficio base ${eur(baseAfter.profitEur)} − ${rate * 100} % de impuesto de referencia = ${eur(baseAfter.afterTaxEur)} después de impuestos.`,
        "Guarda los informes de liquidación de Amazon y las facturas del proveedor, del flete y de aduanas: son el soporte contable."]
     : ["IVA: el precio de venta lo incluye y el sistema lo descuenta; el de importación se recupera en la declaración.",
+       ...(market.marketplace === "AMAZON_PT"
+         ? ["Portugal se vende en amazon.es: con el stock en España son ventas a distancia dentro de la UE. Por encima de 10.000 € al año de esas ventas se cobra el IVA portugués (23 %, el que usa el sistema) y se declara en España por la ventanilla única (OSS); el asesor fiscal da de alta la OSS."]
+         : []),
        `Beneficio base ${eur(baseAfter.profitEur)} − ${rate * 100} % de impuesto de referencia = ${eur(baseAfter.afterTaxEur)} después de impuestos.`];
   if (us) steps.push({ day: 0, step: "Entrevista fiscal en Seller Central (W-8BEN-E)", owner: "CEO", kind: "TRAMITE", costEur: null, agent: "TAX_AGENT",
     detail: "Datos de la empresa española y su NIF; con el convenio España–EE. UU. evita retenciones. El asesor fiscal lo revisa." });

@@ -68,7 +68,9 @@ export default async function DirectorPage() {
       <PageHeader
         title="Director de Proyecto"
         summary={market.global ? "Plan de la primera inversión: producto, lote, costes, calendario, PPC y caja en tres escenarios."
-          : `Plan de la primera inversión en ${market.space.name}: solo productos evaluados en su Amazon, con su aduana, su IVA y su oficina de marcas.`}
+          : market.space.key === "PT"
+            ? "Plan de la primera inversión en Portugal: se vende en amazon.es con el IVA portugués (23 %) y el stock de España; la demanda es la de amazon.es, y Portugal será una parte."
+            : `Plan de la primera inversión en ${market.space.name}: solo productos evaluados en su Amazon, con su aduana, su IVA y su oficina de marcas.`}
         meta={<MarketScope market={market} />}
         info={<>{plan.mission} Recalcula el plan cada día después del Top 5 (piloto automático) o cuando cambias el presupuesto. Nunca paga, ni compra, ni publica:
           esos pasos están marcados como <span className="font-medium text-ink">CEO</span> en el plan de acción. Nadie puede garantizar las ventas; el plan dice qué

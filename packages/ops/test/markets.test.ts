@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { allowedMarkets, inMarket, marketCards, marketFilter, marketplaceLabel, marketSpace, marketTarget, normalizeMarkets, productInMarket, resolveMarket } from "../src/markets.js";
+import { allowedMarkets, inMarket, isFocusMarket, sortByFocus, marketCards, marketFilter, marketplaceLabel, marketSpace, marketTarget, normalizeMarkets, productInMarket, resolveMarket } from "../src/markets.js";
 
 describe("mercados", () => {
   it("el propietario y los usuarios sin restricción ven todo, con la vista global primero", () => {
     expect(allowedMarkets({ role: "OWNER", markets: ["ES"] }).map((m) => m.key)[0]).toBe("GLOBAL");
-    expect(allowedMarkets({ role: "OPERATOR", markets: [] })).toHaveLength(8);
+    expect(allowedMarkets({ role: "OPERATOR", markets: [] })).toHaveLength(9);
   });
   it("un usuario restringido solo ve sus países y no puede abrir otro aunque lo pida", () => {
     const allowed = allowedMarkets({ role: "OPERATOR", markets: ["DE", "ES", "XX", "ES"] });
@@ -50,5 +50,16 @@ describe("mercados", () => {
     expect(marketTarget(marketSpace("EU")!, [["AMAZON_FR"], ["AMAZON_IT"]])).toBe("AMAZON_FR");
     expect(marketplaceLabel("AMAZON_DE")).toBe("Amazon Alemania");
     expect(marketplaceLabel("TIKTOK_US")).toBe("TikTok Shop EE. UU.");
+  });
+  it("foco en EE. UU. y Portugal: Portugal compra en amazon.es con IVA portugués y va delante en el menú", () => {
+    const pt = marketSpace("PT")!;
+    expect(pt).toMatchObject({ name: "Portugal", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_PT"] });
+    expect(marketTarget(pt, [["AMAZON_ES"]])).toBe("AMAZON_PT");
+    expect(inMarket(marketSpace("EU")!, "AMAZON_PT")).toBe(true);
+    expect(inMarket(marketSpace("ES")!, "AMAZON_PT")).toBe(false);
+    expect(marketplaceLabel("AMAZON_PT")).toBe("Amazon.es (Portugal)");
+    expect(isFocusMarket("US") && isFocusMarket("PT") && !isFocusMarket("ES")).toBe(true);
+    expect(sortByFocus(allowedMarkets({ role: "OWNER" })).map((m) => m.key).slice(0, 3)).toEqual(["GLOBAL", "US", "PT"]);
+    expect(sortByFocus(allowedMarkets({ role: "OPERATOR", markets: ["ES", "PT"] })).map((m) => m.key)).toEqual(["PT", "ES"]);
   });
 });

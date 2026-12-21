@@ -50,11 +50,11 @@ export const OPS_POLICY: OpsPolicy = {
     costCushionDropPts: 0.05,
   },
   study: {
-    marketplaces: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES"],
+    marketplaces: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "AMAZON_PT"],
     /** Every product gets a study (rejected ones included: markets change); archived ones do not. */
     excludeStages: ["ARCHIVED"],
   },
-  matrix: { marketplaces: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "WALMART_US", "TIKTOK_US", "TIKTOK_UK"] },
+  matrix: { marketplaces: ["AMAZON_US", "AMAZON_UK", "AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "AMAZON_PT", "WALMART_US", "TIKTOK_US", "TIKTOK_UK"] },
   sync: { excludeStages: ["REJECTED", "ARCHIVED"] },
   agents: {
     /** Agent runs the worker executes at once (each is a tool loop; LIVE runs wait on the Claude API). */

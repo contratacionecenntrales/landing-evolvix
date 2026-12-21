@@ -99,7 +99,7 @@ try {
     else {
       const s = r.result;
       console.log(`Estudio de mercado ${s.runId}: ${s.status} · ${s.products} productos × 6 marketplaces de Amazon · ${s.apiCalls} llamadas (${s.modes.join("/") || "—"})`);
-      for (const x of s.studies) console.log(`  ${x.asin} · listado en ${x.listed}/6 · viable en ${x.viable}${x.best ? ` · mejor ${x.best}` : ""}`);
+      for (const x of s.studies) console.log(`  ${x.asin} · listado en ${x.listed} marketplaces · viable en ${x.viable}${x.best ? ` · mejor ${x.best}` : ""}`);
       for (const e of s.errors) console.log(`    ✗ ${e.marketplace} ${e.step}: ${e.message}`);
     }
   } else if (cmd === "watch") {

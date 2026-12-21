@@ -16,7 +16,7 @@ import { CommandPalette } from "@/components/shell/command-palette";
 import type { NavBadgeKey } from "@/lib/nav";
 import { currentMarket } from "@/lib/market";
 import type { SwitcherMarket } from "@/components/shell/market-switcher";
-import type { MarketSpace } from "@evolvix/ops";
+import { isFocusMarket, sortByFocus, type MarketSpace } from "@evolvix/ops";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
   const market = await currentMarket();
   const [counts, learning, improvements, inbox] = await Promise.all([alertCounts(market.filter), learningNotice(), improvementNotice(), autopilotNotice()]);
-  const sw = (m: MarketSpace): SwitcherMarket => ({ key: m.key, name: m.name, code: m.code, currency: m.currency, stripes: m.stripes, marketplaces: m.marketplaces.length });
+  const sw = (m: MarketSpace): SwitcherMarket => ({ key: m.key, name: m.name, code: m.code, currency: m.currency, stripes: m.stripes, marketplaces: m.marketplaces.length, focus: isFocusMarket(m.key) });
   const learningPending = (learning?.pendingCalibration ? 1 : 0) + (learning?.awaitingTacos.length ?? 0);
   const mode = process.env.EVOLVIX_MODE === "LIVE" ? "LIVE" : "SANDBOX";
   const badges: Partial<Record<NavBadgeKey, SidebarBadge>> = {
@@ -60,7 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-screen">
         <div className="flex min-h-screen">
           <Sidebar mode={mode} who={{ name: who.name, role: who.role, roleName: ROLE_NAME[who.role] }} badges={badges} canLogout={access.enabled}
-            market={sw(market.space)} markets={market.allowed.map(sw)} />
+            market={sw(market.space)} markets={sortByFocus(market.allowed).map(sw)} />
           <div className="min-w-0 flex-1">
             <Topbar mode={mode} theme={theme} />
             <main className="mx-auto max-w-[1440px] px-5 py-7 md:px-8">{children}</main>

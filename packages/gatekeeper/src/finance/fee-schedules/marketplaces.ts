@@ -56,6 +56,8 @@ export const MARKETPLACE_PROFILES: Record<MarketplaceId, MarketplaceProfile> = {
   AMAZON_FR: amazonEu("AMAZON_FR", 0.2, 0.03),
   AMAZON_IT: amazonEu("AMAZON_IT", 0.22, 0.03),
   AMAZON_ES: amazonEu("AMAZON_ES", 0.21, 0.03),
+  /** Sales to Portugal on amazon.es: Amazon.es fees (Spanish DST on them) and the Portuguese standard VAT (OSS, destination). */
+  AMAZON_PT: amazonEu("AMAZON_PT", 0.23, 0.03),
   TIKTOK_US: tiktok("TIKTOK_US", "US", "USD", 0),
   TIKTOK_UK: tiktok("TIKTOK_UK", "UK", "GBP", 0.2),
   TIKTOK_DE: tiktok("TIKTOK_DE", "EU", "EUR", 0.19),

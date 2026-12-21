@@ -6,7 +6,7 @@ import { Check, ChevronsUpDown, Globe2, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { rememberMarket } from "@/lib/market-cookie";
 
-export interface SwitcherMarket { key: string; name: string; code: string; currency: string; stripes: readonly string[]; marketplaces: number }
+export interface SwitcherMarket { key: string; name: string; code: string; currency: string; stripes: readonly string[]; marketplaces: number; focus?: boolean }
 
 /** Flag-like badge from the national colours (vertical stripes; the global view shows a globe). */
 export function MarketBadge({ m, size = 28 }: { m: Pick<SwitcherMarket, "key" | "code" | "stripes">; size?: number }) {
@@ -60,13 +60,18 @@ export function MarketSwitcher({ current, markets }: { current: SwitcherMarket; 
               className="h-9 flex-1 bg-transparent text-[12.5px] placeholder:text-ink-2/70" data-testid="market-search" />
           </div>
           <div className="max-h-[50vh] overflow-y-auto p-1">
-            {shown.map((m) => (
+            {shown.map((m, i) => (
+              <div key={m.key}>
+              {m.focus && !shown.slice(0, i).some((x) => x.focus) ? <p className="px-2 pt-1.5 pb-0.5 text-[10.5px] font-medium tracking-wide text-ink-2 uppercase">Foco</p> : null}
+              {!m.focus && m.key !== "GLOBAL" && shown.slice(0, i).some((x) => x.focus) && !shown.slice(0, i).some((x) => !x.focus && x.key !== "GLOBAL")
+                ? <p className="mt-1 border-t border-line px-2 pt-2 pb-0.5 text-[10.5px] font-medium tracking-wide text-ink-2 uppercase">Otros mercados</p> : null}
               <button key={m.key} type="button" role="option" aria-selected={m.key === current.key} data-testid="market-option" data-market={m.key} onClick={() => pick(m.key)}
                 className="flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left hover:bg-[var(--hover)]">
                 <MarketBadge m={m} size={24} />
                 <span className="min-w-0 flex-1 truncate text-[12.5px]">{m.name}</span>
                 {m.key === current.key ? <Check aria-hidden className="size-3.5 text-accent-strong" /> : <span className="font-mono text-[10.5px] text-ink-2">{m.currency}</span>}
               </button>
+              </div>
             ))}
             {shown.length === 0 ? <p className="px-2 py-3 text-center text-[12px] text-ink-2">Ningún mercado coincide.</p> : null}
           </div>

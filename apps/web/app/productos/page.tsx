@@ -12,7 +12,7 @@ import { MarketScope } from "@/components/market-scope";
 export const dynamic = "force-dynamic";
 
 const STAGE: Record<string, string> = { DISCOVERED: "Descubierto", SCREENING: "En análisis", REVIEW: "Pendiente", APPROVED: "Aprobado", SOURCING: "Sourcing", COMPLIANCE: "Compliance", LISTING: "Listing", LAUNCHED: "Lanzado", REJECTED: "Rechazado", ARCHIVED: "Archivado" };
-const SHORT: Record<string, string> = { AMAZON_US: "US", AMAZON_UK: "UK", AMAZON_DE: "DE", AMAZON_FR: "FR", AMAZON_IT: "IT", AMAZON_ES: "ES" };
+const SHORT: Record<string, string> = { AMAZON_US: "US", AMAZON_UK: "UK", AMAZON_DE: "DE", AMAZON_FR: "FR", AMAZON_IT: "IT", AMAZON_ES: "ES", AMAZON_PT: "PT" };
 const DOT: Record<string, string> = { VIABLE: "bg-good", MARGEN_INSUFICIENTE: "bg-critical", AMAZON_RETAIL: "bg-critical", SIN_PRESENCIA: "bg-line", SIN_ECONOMIA: "bg-warning", SIN_DATOS: "bg-critical" };
 
 export default async function ProductsPage() {

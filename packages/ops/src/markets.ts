@@ -7,9 +7,14 @@ export const MARKETS_POLICY = {
   version: "evolvix-markets-2026.12",
   /** Key of the all-markets view; only users without a country restriction can open it. */
   global: "GLOBAL",
+  /**
+   * Markets the company focuses on (CEO, 2026-12-21: «céntrate en USA y Portugal, que va a ser un nuevo mercado»): they come
+   * first in the switcher and in /mercados, marked «Foco». The rest stay available, under «Otros mercados».
+   */
+  focus: ["US", "PT"] as readonly string[],
 } as const;
 
-export type MarketKey = "GLOBAL" | "US" | "UK" | "EU" | "ES" | "DE" | "FR" | "IT";
+export type MarketKey = "GLOBAL" | "US" | "PT" | "UK" | "EU" | "ES" | "DE" | "FR" | "IT";
 
 export interface MarketSpace {
   key: MarketKey;
@@ -27,14 +32,17 @@ export interface MarketSpace {
 const ALL = [
   "AMAZON_US", "WALMART_US", "TIKTOK_US",
   "AMAZON_UK", "TIKTOK_UK",
-  "AMAZON_DE", "TIKTOK_DE", "AMAZON_FR", "TIKTOK_FR", "AMAZON_IT", "TIKTOK_IT", "AMAZON_ES", "TIKTOK_ES",
+  "AMAZON_DE", "TIKTOK_DE", "AMAZON_FR", "TIKTOK_FR", "AMAZON_IT", "TIKTOK_IT", "AMAZON_ES", "TIKTOK_ES", "AMAZON_PT",
 ] as const;
 
 export const MARKET_SPACES: readonly MarketSpace[] = [
   { key: "GLOBAL", name: "Todos los mercados", code: "GL", currency: "—", customs: "—", marketplaces: ALL, stripes: ["#0b1220", "#0d9488"] },
   { key: "US", name: "Estados Unidos", code: "US", currency: "USD", customs: "US", marketplaces: ["AMAZON_US", "WALMART_US", "TIKTOK_US"], stripes: ["#b22234", "#ffffff", "#3c3b6e"] },
+  // Portugal has no Amazon store of its own: Portuguese buyers order on amazon.es (AMAZON_PT = Amazon.es fees, Portuguese VAT).
+  // TikTok Shop does not sell in Portugal yet. Same customs as the rest of the EU: stock imported into Spain serves it.
+  { key: "PT", name: "Portugal", code: "PT", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_PT"], stripes: ["#046a38", "#da291c"] },
   { key: "UK", name: "Reino Unido", code: "UK", currency: "GBP", customs: "UK", marketplaces: ["AMAZON_UK", "TIKTOK_UK"], stripes: ["#012169", "#ffffff", "#c8102e"] },
-  { key: "EU", name: "Unión Europea", code: "EU", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_DE", "TIKTOK_DE", "AMAZON_FR", "TIKTOK_FR", "AMAZON_IT", "TIKTOK_IT", "AMAZON_ES", "TIKTOK_ES"], stripes: ["#003399", "#ffcc00"] },
+  { key: "EU", name: "Unión Europea", code: "EU", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_DE", "TIKTOK_DE", "AMAZON_FR", "TIKTOK_FR", "AMAZON_IT", "TIKTOK_IT", "AMAZON_ES", "TIKTOK_ES", "AMAZON_PT"], stripes: ["#003399", "#ffcc00"] },
   { key: "ES", name: "España", code: "ES", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_ES", "TIKTOK_ES"], stripes: ["#aa151b", "#f1bf00", "#aa151b"] },
   { key: "DE", name: "Alemania", code: "DE", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_DE", "TIKTOK_DE"], stripes: ["#000000", "#dd0000", "#ffce00"] },
   { key: "FR", name: "Francia", code: "FR", currency: "EUR", customs: "EU", marketplaces: ["AMAZON_FR", "TIKTOK_FR"], stripes: ["#002395", "#ffffff", "#ed2939"] },
@@ -135,8 +143,8 @@ export function marketCards(spaces: readonly MarketSpace[], f: MarketFacts): Mar
  * view keeps the CEO's decision (the Director policy: Amazon US). The EU group sells where most candidates are evaluated.
  */
 export const MARKET_TARGETS: Readonly<Record<Exclude<MarketKey, "GLOBAL">, readonly string[]>> = {
-  US: ["AMAZON_US"], UK: ["AMAZON_UK"],
-  EU: ["AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES"],
+  US: ["AMAZON_US"], PT: ["AMAZON_PT"], UK: ["AMAZON_UK"],
+  EU: ["AMAZON_DE", "AMAZON_FR", "AMAZON_IT", "AMAZON_ES", "AMAZON_PT"],
   ES: ["AMAZON_ES"], DE: ["AMAZON_DE"], FR: ["AMAZON_FR"], IT: ["AMAZON_IT"],
 };
 
@@ -157,8 +165,20 @@ export function marketTarget(space: MarketSpace, evaluated: readonly (readonly s
   return best;
 }
 
+/** Is the market one of the company's focus markets? */
+export function isFocusMarket(key: string): boolean {
+  return MARKETS_POLICY.focus.includes(key);
+}
+
+/** Focus markets first (policy order), then the rest in their usual order; the global view stays on top. */
+export function sortByFocus<T extends { key: string }>(spaces: readonly T[]): T[] {
+  const rank = (k: string) => (k === "GLOBAL" ? -1 : isFocusMarket(k) ? MARKETS_POLICY.focus.indexOf(k) : 100);
+  return spaces.map((s, i) => ({ s, i })).sort((a, b) => rank(a.s.key) - rank(b.s.key) || a.i - b.i).map((x) => x.s);
+}
+
 /** Human name of a marketplace for plan texts ("Amazon Alemania"). */
 export function marketplaceLabel(mp: string): string {
+  if (mp === "AMAZON_PT") return "Amazon.es (Portugal)";
   const [channel, cc] = mp.split("_");
   const country: Record<string, string> = { US: "EE. UU.", UK: "Reino Unido", DE: "Alemania", FR: "Francia", IT: "Italia", ES: "España" };
   const ch: Record<string, string> = { AMAZON: "Amazon", TIKTOK: "TikTok Shop", WALMART: "Walmart" };
