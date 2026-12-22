@@ -32,6 +32,17 @@ y una política de **copia diaria del disco** (Data Lifecycle Manager, 7 días).
 cifradas (SecureString) en Parameter Store; ninguna pasa por la línea de comandos ni por los registros. Consola del servidor: EC2 →
 Instancias → evolvix → Conectar → **Session Manager**. Registro del arranque: `/var/log/evolvix-lanzar.log`.
 
+## Actualizar arrastrando el zip
+
+El servidor mira cada 5 minutos el bucket privado `evolvix-despliegue-<cuenta>-<región>` (`deploy/aws/auto-actualizar.sh`, cron
+`/etc/cron.d/evolvix-auto-actualizar`). Para actualizar: consola de AWS → **S3** → ese bucket → **arrastra `evolvix-app.zip`** (mismo nombre,
+sustituye al anterior) → **Cargar**. En ≤ 5 minutos lo instala solo: copia de seguridad, descomprime en `/opt` (conserva `.env`,
+`.env.production`, la base de datos y `backups/`), reconstruye, migra y comprueba. Un zip que no sea el paquete de Evolvix no se instala.
+Resultado en `/var/log/evolvix-auto.log` y en `bash lanzar.sh --estado`.
+
+Los servidores creados con `lanzar.sh` desde el 2026-12-22 lo traen activado. En uno anterior, una sola vez (Session Manager):
+`sudo bash /opt/evolvix-commerce-os/deploy/aws/auto-actualizar.sh --instalar` después de haber descomprimido un zip que lo incluya.
+
 ## Servidor potente: usar toda la máquina
 
 Con una instancia grande (por ejemplo **EC2 m7i.4xlarge**: 16 vCPU y 64 GB; o el plan más alto de Lightsail), el sistema se adapta solo:

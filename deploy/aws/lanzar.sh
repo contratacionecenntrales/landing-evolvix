@@ -235,6 +235,9 @@ if key="\$(aws ssm get-parameter --name /evolvix/openai/api-key --with-decryptio
   unset key
 fi
 
+step="actualización automática"
+bash deploy/aws/auto-actualizar.sh --instalar
+
 step="final"
 estado "LISTO"
 USERDATA

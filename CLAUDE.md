@@ -181,7 +181,7 @@ evolvix/
 ├── docs/mejora-continua.md       # F14: protocolo del agente de código (cada 6 h, una mejora por pasada en su rama)
 ├── Dockerfile · docker-compose.prod.yml · .env.production.example   # F12·E3: servidor (web, worker, migraciones, HTTPS)
 ├── deploy/Caddyfile              # HTTPS, compresión y reparto entre las copias de la web
-├── deploy/aws/                   # README.md (Lightsail + RDS, paso a paso; servidor potente) · lanzar.sh (EC2 en un comando desde CloudShell: S3, rol, IP fija, 80/443, instalación sin preguntas, copia diaria del disco) · potencia.sh (usa toda la máquina) · migrar-a-rds.sh (Docker → RDS con comprobación de filas y vuelta atrás automática)
+├── deploy/aws/                   # README.md (Lightsail + RDS, paso a paso; servidor potente) · lanzar.sh (EC2 en un comando desde CloudShell: S3, rol, IP fija, 80/443, instalación sin preguntas, copia diaria del disco) · potencia.sh (usa toda la máquina) · migrar-a-rds.sh (Docker → RDS con comprobación de filas y vuelta atrás automática) · auto-actualizar.sh (arrastrar el zip al bucket S3 → el servidor se actualiza solo en ≤ 5 min)
 ├── deploy/hostalia/              # db.sh (funciones de base de datos: Docker o externa) · instalar.sh (Docker, cortafuegos, secretos generados en el servidor, HTTPS, copia diaria) · ia.sh (clave de OpenAI y modelos) · actualizar.sh · copia.sh · captura.sh (F12·E2) · guía
 ├── .env.example
 ├── apps/
