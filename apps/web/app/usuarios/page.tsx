@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { createAccessRuntime, MIN_USER_PASSWORD, ROLES } from "@evolvix/db";
+import { createAccessRuntime, MIN_USER_PASSWORD, normalizeAreas, ROLES, USER_AREAS } from "@evolvix/db";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +26,20 @@ function MarketChecks({ value = [] }: { value?: readonly string[] }) {
   );
 }
 
+/** Area checkboxes (menu groups): none ticked = every area of the role. The owner always opens everything. */
+function AreaChecks({ value = [] }: { value?: readonly string[] }) {
+  return (
+    <fieldset className="flex flex-wrap items-center gap-1.5" data-testid="user-areas">
+      <legend className="sr-only">Áreas</legend>
+      {USER_AREAS.map((a) => (
+        <label key={a} className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-line px-1.5 py-1 text-[12px] has-[:checked]:border-accent has-[:checked]:bg-surface-2">
+          <input type="checkbox" name="areas" value={a} defaultChecked={value.includes(a)} className="size-3.5 accent-[var(--accent)]" />{a}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 export const dynamic = "force-dynamic";
 
 const ROLE_HINT = {
@@ -43,7 +57,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-semibold">Usuarios y roles</h1>
+        <h1 className="text-xl font-semibold">Usuarios y permisos</h1>
         <p className="max-w-3xl text-sm text-ink-2">
           Cada persona entra con su correo y su contraseña, y cada acción queda en el <Link className="underline" href="/auditoria">registro de auditoría</Link> con
           su nombre. La contraseña compartida del equipo sigue funcionando como propietario (deja el correo vacío al entrar). Las contraseñas se guardan
@@ -75,6 +89,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
             <Label>Contraseña (≥ {MIN_USER_PASSWORD})<Input name="password" type="password" required minLength={MIN_USER_PASSWORD} autoComplete="new-password" /></Label>
             <div className="flex items-end"><Button type="submit">Crear usuario</Button></div>
             <div className="flex flex-col gap-1 md:col-span-5"><span className="text-[12.5px] text-ink-2">Mercados que ve (ninguno marcado = todos; el propietario siempre los ve todos)</span><MarketChecks /></div>
+            <div className="flex flex-col gap-1 md:col-span-5"><span className="text-[12.5px] text-ink-2">Áreas del menú que puede abrir (ninguna marcada = todas las de su rol; el propietario las abre todas)</span><AreaChecks /></div>
           </form>
         </CardContent>
       </Card>
@@ -91,6 +106,7 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
               </div>
               <Badge>{ROLE_NAME[u.role]}</Badge>
               <Badge data-testid="user-market-badge">{u.role === "OWNER" || !u.markets.length ? "Todos los mercados" : normalizeMarkets(u.markets).join(" · ")}</Badge>
+              <Badge data-testid="user-area-badge">{u.role === "OWNER" || !u.areas.length ? "Todas las áreas" : normalizeAreas(u.areas).join(" · ")}</Badge>
               {!u.active && <Badge className="border-critical text-critical">Desactivado</Badge>}
               <form action={updateUserAction.bind(null, "ROLE")} className="flex items-center gap-2">
                 <input type="hidden" name="userId" value={u.id} />
@@ -105,6 +121,11 @@ export default async function UsuariosPage({ searchParams }: { searchParams: Pro
                 <input type="hidden" name="userId" value={u.id} />
                 <MarketChecks value={normalizeMarkets(u.markets)} />
                 <Button type="submit" variant="outline">Guardar mercados</Button>
+              </form>
+              <form action={updateUserAction.bind(null, "AREAS")} className="flex flex-wrap items-center gap-2" data-testid="user-areas-form">
+                <input type="hidden" name="userId" value={u.id} />
+                <AreaChecks value={normalizeAreas(u.areas)} />
+                <Button type="submit" variant="outline">Guardar áreas</Button>
               </form>
               <form action={updateUserAction.bind(null, "PASSWORD")} className="flex items-center gap-2">
                 <input type="hidden" name="userId" value={u.id} />

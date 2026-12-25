@@ -364,7 +364,7 @@ evolvix/
 │   │   ├── scripts/build-bulk-fixture.ts # genera fixtures/bulk/candidatos-sandbox.csv (15 arquetipos × 4 + 3 filas rotas)
 │   │   └── fixtures/helium10/    #   exports realistas Xray, Cerebro, Magnet, Black Box
 │   └── db/                       # F1-F2 ✅ Prisma (PostgreSQL + pgvector)
-│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel · ad_brain · user_markets · director_market · amazon_pt · heads_rounds · credentials_maintenance
+│       ├── prisma/migrations/    #   init · research_projects_imports · agent_runs_trace · jarvis_core · ops_alerts · market_study · swarm_intelligence · opportunity_decisions · portfolio_runs · portfolio_watch · connection_checks · learning_loop · launch_sales · readiness_checks · continuous_improvement · autopilot · ceo_delegation · winners · worker_heartbeat · competitor_watch · users_audit · director_plans · supplier_outreach · brain · catalog_scan · seller_intel · ad_brain · user_markets · director_market · amazon_pt · heads_rounds · credentials_maintenance · user_areas
 │       └── src/                  #   Projects/Imports/Evaluations/AgentRuns/Datasets/Decisions repos,
 │                                 #   MemoryRepo (pgvector), JarvisDataRepo, OpsRepo, ops-runtime.ts, seed.ts
 │                                 #   F7: PortfolioRepo (portfolio.ts) · portfolio-runtime.ts (start, fromPipeline, newRound, promote, pipelineRound)
@@ -561,6 +561,8 @@ pnpm ops:sellers [--json]  # Analista de vendedores: quién vende, quién es nue
 pnpm ops:brain [--json]   # El Cerebro: resultados clave, cuello de botella, razonamiento, órdenes y lo aprendido
 # Control de misión: abre /mision (no tiene CLI: es la vista en directo de lo mismo que ya ven los demás comandos)
 pnpm ops:maintenance [--plan] [--json]   # agentes de mantenimiento: aplica las claves del panel y hace una ronda ahora (código 1 si alguna fuente falla)
+sudo bash deploy/hostalia/usuario.sh [--cambiar]   # crear un usuario (o cambiar su contraseña) desde el servidor: pide la contraseña oculta
+pnpm ops:user --correo=… [--nombre=…] [--rol=OWNER] [--cambiar]   # lo que usa usuario.sh (contraseña en EVOLVIX_NEW_USER_PASSWORD, nunca en la línea de comandos)
 pnpm ops:heads [--json]   # mesa de responsables: una ronda ahora (7 jefes votan sí / no / duda por producto; el worker lo hace cada hora)
 pnpm ops:expand [--mercado=ES] [--ver] [--json]   # llevar productos a otro país: evaluación en su Amazon con el precio y las tarifas medidos (--ver solo enseña)
 pnpm ops:director [--budget=6000] [--ppc=2500|none] [--sin-extras] [--json]   # Director de Proyecto: plan de la primera inversión (lote, costes, plazos, PPC aparte, beneficio, plan de acción)
@@ -1529,6 +1531,17 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
     (si ordena otra misión, el equipo espera). Portugal mira amazon.es (España). Tabla en `/mercados`; el control de misión los cuenta (56 puestos).
   - **Error corregido**: el notificador guardaba el webhook al arrancar el worker; ahora lo lee en cada envío (un webhook nuevo del panel llega sin reiniciar).
   - Tests: 9 de los motores, cifrado (ida y vuelta, IV, clave equivocada, manipulación) e integración del panel y la ronda de mantenimiento sobre Postgres.
+
+- **Permisos por área y alta de usuarios desde el servidor** (2026-12-25; el CEO: «un login con opciones a crear usuarios y permisos»):
+  - El login con correo y contraseña, los roles y los mercados por usuario ya existían (mejora 10, mercados). Nuevo: **áreas del menú** por usuario
+    (`User.areas`, migración `user_areas`; Mando, Proyecto, Inteligencia, Operación, Sistema; ninguna marcada = todas las de su rol; el propietario
+    las abre todas). El menú y ⌘K enseñan solo sus áreas; el layout (con la ruta que pasa el middleware en `x-evx-path`) muestra «Sin permiso» en una
+    sala de otra área y `guard` deniega (y registra) una acción lanzada desde ella. `areaOf`/`areaAllowed` en `lib/nav.ts`; `USER_AREAS` en `@evolvix/db`
+    (un test comprueba que coinciden con los grupos del menú).
+  - **Alta desde el servidor** sin dejar la contraseña en el código ni en la línea de comandos: `deploy/hostalia/usuario.sh` (pide la contraseña oculta y la
+    pasa por variable de entorno al contenedor `tools`) → `pnpm ops:user` → `ensureUser` (crea, o con `--cambiar` pone contraseña y rol nuevos).
+  - Tests: áreas (web) e integración del alta y las áreas sobre Postgres; probado en el navegador (propietario entra, contraseña mala no, un operador
+    con Mando + Proyecto no abre Inteligencia).
 
 ### Estado del sistema (2026-12-12)
 

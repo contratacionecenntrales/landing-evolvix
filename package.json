@@ -50,6 +50,7 @@
     "ops:heads": "pnpm --filter @evolvix/worker heads",
     "ops:ads": "pnpm --filter @evolvix/worker ads",
     "ops:capacity": "pnpm --filter @evolvix/worker capacity",
-    "ops:maintenance": "pnpm --filter @evolvix/worker maintenance"
+    "ops:maintenance": "pnpm --filter @evolvix/worker maintenance",
+    "ops:user": "pnpm --filter @evolvix/worker user"
   }
 }

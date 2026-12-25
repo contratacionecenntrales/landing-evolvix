@@ -9,6 +9,8 @@
  * pnpm ops:sales [--queue]            — F11: read the sales of the followed launches now (drafts with the Amazon Ads TACoS or for the CEO to type; FBA stock cover and reorder point; recalibrates if results changed).
  * pnpm ops:preflight                — F12: can this server run for real (database, migrations, Redis, access, LLM) and the route to the first real niche. Exit 1 if something blocks.
  * pnpm ops:improve                  — F14: audit the system now (continuous improvement): prioritised backlog of what keeps failing or drifting. --json for the code agent.
+ * pnpm ops:user --correo=… --nombre=… [--rol=OWNER|OPERATOR|VIEWER] [--cambiar] — creates a user from the server (the password comes
+ *   from EVOLVIX_NEW_USER_PASSWORD, never from the command line; deploy/hostalia/usuario.sh asks for it hidden). --cambiar sets a new password.
  * pnpm ops:maintenance [--plan] [--json] — Agentes de mantenimiento: applies the panel's keys and runs a round now (checks after key changes, every 6 h, retries, format checks); --plan only shows it.
  * pnpm ops:reviews [productId…]    — Mejora 3: competitors' 1–3★ reviews (Apify) → dataset → evaluation with M08 (default: up to 3 products without review data).
  * pnpm ops:competitors [projectId…] — Mejora 5: compare the last two Xray exports of each niche → competitor alerts.
@@ -29,7 +31,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { parseBulkCandidates, readSandboxLaunchFixtures } from "@evolvix/connectors";
-import { createAutopilotRuntime, createConnectionsRuntime, createMaintenanceRuntime, createVaultRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, createExpansionRuntime, parseKeywords, type ReadinessRunOptions, createHeadsRuntime } from "@evolvix/db";
+import { createAutopilotRuntime, createConnectionsRuntime, createMaintenanceRuntime, createVaultRuntime, createGoLiveRuntime, createHeartbeatRuntime, createImprovementRuntime, createLearningRuntime, createOpsRuntime, createDemandRuntime, createCompetitorWatchRuntime, createPortfolioRuntime, createReviewMiningRuntime, createSpendRuntime, createSwarmRuntime, createWinnersRuntime, createDirectorRuntime, createBrainRuntime, createCatalogRuntime, createSellerIntelRuntime, createAdBrainRuntime, createExpansionRuntime, parseKeywords, type ReadinessRunOptions, createHeadsRuntime, createAccessRuntime, ROLES, type Role } from "@evolvix/db";
 import { parseCaptureFile, type CaptureFile } from "@evolvix/marketplaces";
 import { capacityLines, capacityPlan, EXPAND_STATUS_LABEL, improvementDigest, InlineQueue, marketSpace, type MarketKey, READINESS_KEYS, type ConnectionKey, type ReadinessSamples } from "@evolvix/ops";
 
@@ -226,6 +228,24 @@ try {
     else {
       console.log(`Mejora continua · ${r.found} mejora(s) · ${r.created} nueva(s) · ${r.reopened} reabierta(s) · ${r.resolved} resuelta(s) sola(s)`);
       console.log(improvementDigest(r.findings, 20));
+    }
+  } else if (cmd === "user") {
+    const arg = (k: string) => rest.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3).trim() ?? "";
+    const email = arg("correo"), name = arg("nombre") || email.split("@")[0] || "", r = (arg("rol") || "OWNER").toUpperCase() as Role;
+    const password = process.env.EVOLVIX_NEW_USER_PASSWORD ?? "";
+    if (!email || !ROLES.includes(r) || !password) {
+      console.error("Uso: EVOLVIX_NEW_USER_PASSWORD=… pnpm ops:user --correo=<correo> [--nombre=<nombre>] [--rol=OWNER|OPERATOR|VIEWER] [--cambiar]");
+      process.exitCode = 2;
+    } else {
+      try {
+        const res = await createAccessRuntime({ db: rt.db }).ensureUser({ email, name, role: r, password }, rest.includes("--cambiar"), "servidor (ops:user)");
+        console.log(res.created ? `Usuario ${res.user.email} creado (${r}). Ya puede entrar en /acceso con su correo y su contraseña.`
+          : rest.includes("--cambiar") ? `Contraseña y rol de ${res.user.email} actualizados (${r}).`
+          : `${res.user.email} ya existía: no se ha tocado (usa --cambiar para poner una contraseña nueva).`);
+      } catch (e) {
+        console.error(e instanceof Error ? e.message : String(e));
+        process.exitCode = 1;
+      }
     }
   } else if (cmd === "maintenance") {
     const m = createMaintenanceRuntime({ db: rt.db });
@@ -447,7 +467,7 @@ try {
       if (r.status === "FAILED") process.exitCode = 1;
     }
   } else {
-    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|maintenance|spend|reviews|competitors|demand|sellers|ads|capacity|winners|director|expand|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
+    console.error("Uso: cli.ts sync|briefing|study|swarm|portfolio|watch|sales|connections|readiness|calibrate|preflight|improve|heartbeat|maintenance|user|spend|reviews|competitors|demand|sellers|ads|capacity|winners|director|expand|brain|catalog|autopilot [--queue|--probe|--sandbox|--delegate|--no-delegate|--record|--replay=<carpeta>] [productId…|projectId…|archivo.csv]");
     process.exitCode = 1;
   }
 } finally {

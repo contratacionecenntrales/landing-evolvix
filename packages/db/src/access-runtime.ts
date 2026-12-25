@@ -16,6 +16,14 @@ export const ROLES = ["OWNER", "OPERATOR", "VIEWER"] as const;
 export type Role = (typeof ROLES)[number];
 export const ROLE_LABEL: Record<Role, string> = { OWNER: "Propietario", OPERATOR: "Operador", VIEWER: "Lector" };
 export const MIN_USER_PASSWORD = 12;
+/** Permisos por área: the groups of the menu (apps/web/lib/nav.ts keeps the same labels, a test checks it). */
+export const USER_AREAS = ["Mando", "Proyecto", "Inteligencia", "Operación", "Sistema"] as const;
+export type UserArea = (typeof USER_AREAS)[number];
+/** Known areas in menu order, without repeats; empty = every area. */
+export function normalizeAreas(areas: readonly string[] | null | undefined): UserArea[] {
+  const set = new Set((areas ?? []).map((a) => a.trim()));
+  return USER_AREAS.filter((a) => set.has(a));
+}
 
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, keylen: 32 };
 const b64 = (b: Buffer) => b.toString("base64url");
@@ -88,16 +96,16 @@ export function createAccessRuntime(opts: { db?: PrismaClient; clock?: () => Dat
   const db = opts.db ?? getPrisma();
   const clock = opts.clock ?? (() => new Date());
   const normEmail = (e: string) => e.trim().toLowerCase();
-  const select = { id: true, email: true, name: true, role: true, active: true, markets: true, lastLoginAt: true, createdAt: true, createdBy: true } as const;
+  const select = { id: true, email: true, name: true, role: true, active: true, markets: true, areas: true, lastLoginAt: true, createdAt: true, createdBy: true } as const;
 
-  async function createUser(input: { email: string; name: string; role: Role; password: string; markets?: string[] }, by: string) {
+  async function createUser(input: { email: string; name: string; role: Role; password: string; markets?: string[]; areas?: string[] }, by: string) {
     const email = normEmail(input.email);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Correo no válido.");
     if (!input.name.trim()) throw new Error("Falta el nombre.");
     if (!ROLES.includes(input.role)) throw new Error("Rol no válido.");
     if (input.password.length < MIN_USER_PASSWORD) throw new Error(`La contraseña necesita al menos ${MIN_USER_PASSWORD} caracteres.`);
     if (await db.user.findUnique({ where: { email } })) throw new Error("Ya existe un usuario con ese correo.");
-    return db.user.create({ data: { email, name: input.name.trim().slice(0, 80), role: input.role as UserRole, markets: normalizeMarkets(input.markets), passwordHash: await hashPassword(input.password), createdBy: by }, select });
+    return db.user.create({ data: { email, name: input.name.trim().slice(0, 80), role: input.role as UserRole, markets: normalizeMarkets(input.markets), areas: normalizeAreas(input.areas), passwordHash: await hashPassword(input.password), createdBy: by }, select });
   }
 
   /** The user for these credentials, or null (unknown, inactive or wrong password: the same answer). */
@@ -111,13 +119,14 @@ export function createAccessRuntime(opts: { db?: PrismaClient; clock?: () => Dat
 
   /** Current role of an active user (a session is re-checked on each action: deactivating cuts access at once). */
   async function current(id: string) {
-    const u = await db.user.findUnique({ where: { id }, select: { id: true, name: true, role: true, active: true, markets: true } });
-    return u && u.active ? { id: u.id, name: u.name, role: u.role as Role, markets: normalizeMarkets(u.markets) } : null;
+    const u = await db.user.findUnique({ where: { id }, select: { id: true, name: true, role: true, active: true, markets: true, areas: true } });
+    return u && u.active ? { id: u.id, name: u.name, role: u.role as Role, markets: normalizeMarkets(u.markets), areas: normalizeAreas(u.areas) } : null;
   }
 
-  async function update(id: string, change: { role?: Role; active?: boolean; password?: string; markets?: string[] }) {
+  async function update(id: string, change: { role?: Role; active?: boolean; password?: string; markets?: string[]; areas?: string[] }) {
     const data: Prisma.UserUpdateInput = {};
     if (change.markets !== undefined) data.markets = normalizeMarkets(change.markets);
+    if (change.areas !== undefined) data.areas = normalizeAreas(change.areas);
     if (change.role) { if (!ROLES.includes(change.role)) throw new Error("Rol no válido."); data.role = change.role as UserRole; }
     if (change.active !== undefined) data.active = change.active;
     if (change.password !== undefined) {
@@ -125,6 +134,18 @@ export function createAccessRuntime(opts: { db?: PrismaClient; clock?: () => Dat
       data.passwordHash = await hashPassword(change.password);
     }
     return db.user.update({ where: { id }, data, select });
+  }
+
+  /**
+   * First owner from the server (deploy/hostalia/usuario.sh or EVOLVIX_OWNER_* at seed time): creates the account, or with
+   * `reset` sets a new password on an existing one. The password never leaves the server and is stored only as a scrypt hash.
+   */
+  async function ensureUser(input: { email: string; name: string; role: Role; password: string }, reset: boolean, by: string) {
+    const email = normEmail(input.email);
+    const found = await db.user.findUnique({ where: { email } });
+    if (!found) return { created: true, user: await createUser({ ...input, email }, by) };
+    if (!reset) return { created: false, user: found };
+    return { created: false, user: await update(found.id, { password: input.password, role: input.role, active: true }) };
   }
 
   const list = () => db.user.findMany({ orderBy: [{ active: "desc" }, { createdAt: "asc" }, { id: "asc" }], select });
@@ -151,7 +172,7 @@ export function createAccessRuntime(opts: { db?: PrismaClient; clock?: () => Dat
     });
   }
 
-  return { createUser, authenticate, current, update, list, count, record, trail };
+  return { ensureUser, createUser, authenticate, current, update, list, count, record, trail };
 }
 export type AccessRuntime = ReturnType<typeof createAccessRuntime>;
 

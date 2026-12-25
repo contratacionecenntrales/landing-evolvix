@@ -10,11 +10,13 @@ import { MarketSwitcher, type SwitcherMarket } from "./market-switcher";
 export interface SidebarBadge { count: number; tone: "critical" | "warning" | "neutral"; title: string; testId: string }
 
 /** The company map: compact rows, one accent for where you are, counters only where something waits for you. */
-export function Sidebar({ mode, who, badges, canLogout, market, markets }: {
+export function Sidebar({ mode, who, areas, badges, canLogout, market, markets }: {
   mode: "LIVE" | "SANDBOX";
   market: SwitcherMarket;
   markets: SwitcherMarket[];
   who: { name: string; role: string; roleName: string };
+  /** Permisos por área: the menu groups this user may open (empty = all). */
+  areas?: string[];
   badges: Partial<Record<NavBadgeKey, SidebarBadge>>;
   canLogout: boolean;
 }) {
@@ -42,7 +44,7 @@ export function Sidebar({ mode, who, badges, canLogout, market, markets }: {
       </div>
       <nav className="flex-1 overflow-y-auto px-3 pt-2 pb-4" aria-label="Salas">
         {NAV.map((g) => {
-          const items = g.items.filter((it) => !it.ownerOnly || who.role === "OWNER");
+          const items = areas?.length && !areas.includes(g.label) ? [] : g.items.filter((it) => !it.ownerOnly || who.role === "OWNER");
           if (!items.length) return null;
           return (
             <div key={g.label} className="mt-3 first:mt-1">

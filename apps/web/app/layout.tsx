@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import Link from "next/link";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { alertCounts } from "@/lib/ops";
@@ -7,13 +8,13 @@ import { learningNotice } from "@/lib/learning";
 import { improvementNotice } from "@/lib/improvement";
 import { autopilotNotice } from "@/lib/autopilot";
 import { accessConfig, readSession, SESSION_COOKIE } from "@/lib/session";
-import { OPEN_ACCESS } from "@/lib/guard";
+import { OPEN_ACCESS, sessionUser } from "@/lib/guard";
 import { ROLE_NAME } from "@/lib/roles";
 import { Sidebar, type SidebarBadge } from "@/components/shell/sidebar";
 import { Topbar } from "@/components/shell/topbar";
 import { THEME_COOKIE } from "@/lib/theme";
 import { CommandPalette } from "@/components/shell/command-palette";
-import type { NavBadgeKey } from "@/lib/nav";
+import { areaAllowed, areaOf, NAV, type NavBadgeKey } from "@/lib/nav";
 import { currentMarket } from "@/lib/market";
 import type { SwitcherMarket } from "@/components/shell/market-switcher";
 import { isFocusMarket, sortByFocus, type MarketSpace } from "@evolvix/ops";
@@ -41,6 +42,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </html>
     );
   }
+  // Permisos por área: a named user is re-read from the table (role, areas, still active)
+  const live = who.id ? await sessionUser() : who;
+  if (!live) {
+    return (
+      <html lang="es" data-theme={theme} className={fonts}>
+        <body className="min-h-screen"><main className="p-6"><p>Tu usuario está desactivado o la sesión no es válida. <a className="underline" href="/acceso">Volver a entrar</a></p></main></body>
+      </html>
+    );
+  }
+  const path = (await headers()).get("x-evx-path") ?? "/";
+  const areas = live.role === "OWNER" ? [] : (live.areas ?? []);
+  const allowedHere = areaAllowed(path, live.role, areas);
+  const firstAllowed = NAV.find((g) => !areas.length || areas.includes(g.label))?.items[0]?.href ?? "/";
   const market = await currentMarket();
   const [counts, learning, improvements, inbox] = await Promise.all([alertCounts(market.filter), learningNotice(), improvementNotice(), autopilotNotice()]);
   const sw = (m: MarketSpace): SwitcherMarket => ({ key: m.key, name: m.name, code: m.code, currency: m.currency, stripes: m.stripes, marketplaces: m.marketplaces.length, focus: isFocusMarket(m.key) });
@@ -59,14 +73,22 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="es" data-theme={theme} className={fonts}>
       <body className="min-h-screen">
         <div className="flex min-h-screen">
-          <Sidebar mode={mode} who={{ name: who.name, role: who.role, roleName: ROLE_NAME[who.role] }} badges={badges} canLogout={access.enabled}
+          <Sidebar mode={mode} who={{ name: live.name, role: live.role, roleName: ROLE_NAME[live.role] }} areas={areas} badges={badges} canLogout={access.enabled}
             market={sw(market.space)} markets={sortByFocus(market.allowed).map(sw)} />
           <div className="min-w-0 flex-1">
             <Topbar mode={mode} theme={theme} />
-            <main className="mx-auto max-w-[1440px] px-5 py-7 md:px-8">{children}</main>
+            <main className="mx-auto max-w-[1440px] px-5 py-7 md:px-8">
+              {allowedHere ? children : (
+                <div className="panel max-w-xl p-6" data-testid="area-denied">
+                  <h1 className="text-lg font-semibold">Sin permiso para «{areaOf(path)}»</h1>
+                  <p className="mt-2 text-sm text-ink-2">Tu usuario solo puede abrir: {areas.join(", ")}. Si necesitas esta sala, pídeselo a un propietario en Usuarios.</p>
+                  <Link className="mt-4 inline-block text-sm underline" href={firstAllowed}>Ir a mi primera sala</Link>
+                </div>
+              )}
+            </main>
           </div>
         </div>
-        <CommandPalette role={who.role} markets={market.allowed.map((m) => ({ key: m.key, name: m.name }))} current={market.space.key} />
+        <CommandPalette role={live.role} areas={areas} markets={market.allowed.map((m) => ({ key: m.key, name: m.name }))} current={market.space.key} />
       </body>
     </html>
   );

@@ -54,6 +54,10 @@ pnpm test && pnpm typecheck
 - Botón de pantalla completa para dejarla en un monitor.
 
 
+**Usuarios y permisos.** Cada persona entra en `/acceso` con su correo y su contraseña. En `/usuarios` el propietario crea usuarios, elige su rol
+(propietario, operador, lector), los países que ve y las áreas del menú que puede abrir. El primer usuario se puede crear desde el servidor con
+`sudo bash deploy/hostalia/usuario.sh` (pide la contraseña sin mostrarla).
+
 **Claves, mantenimiento y equipos por mercado.** En `/claves` (solo el propietario) se ponen y cambian todas las claves de las APIs: se guardan cifradas
 (AES-256-GCM con `EVOLVIX_VAULT_KEY`, que el instalador genera), nunca se vuelven a mostrar y se aplican en la web y el worker en 30 s. Un equipo de
 mantenimiento comprueba cada fuente en cuanto cambian sus claves, cada 6 h, reintenta las que fallan y compara el formato de los datos cada día

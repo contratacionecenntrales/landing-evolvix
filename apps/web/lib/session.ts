@@ -62,7 +62,7 @@ export async function checkPassword(candidate: string, env: Env): Promise<boolea
 /** Mejora 10 · who the session belongs to. `id` null = the shared password (the owner). */
 export type SessionRole = "OWNER" | "OPERATOR" | "VIEWER";
 /** `markets`: countries a named user may open (read from the user table, never from the cookie); absent = all. */
-export interface SessionUser { id: string | null; name: string; role: SessionRole; markets?: string[] }
+export interface SessionUser { id: string | null; name: string; role: SessionRole; markets?: string[]; areas?: string[] }
 export const SHARED_OWNER: SessionUser = { id: null, name: "CEO (contraseña compartida)", role: "OWNER" };
 
 const b64urlText = (t: string) => b64url(enc.encode(t).buffer as ArrayBuffer);

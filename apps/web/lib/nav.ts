@@ -77,7 +77,7 @@ export const NAV: NavGroup[] = [
       { href: "/conexiones", label: "Conexiones", hint: "Fuentes externas y comprobaciones", Icon: Cable },
       { href: "/puesta-en-marcha", label: "Puesta en marcha", hint: "Servidor y ruta al primer nicho real", Icon: Rocket },
       { href: "/configuracion", label: "Configuración", hint: "Piloto automático y bandeja del CEO", Icon: Settings2, badge: "inbox" },
-      { href: "/usuarios", label: "Usuarios", hint: "Personas y roles", Icon: Users, ownerOnly: true },
+      { href: "/usuarios", label: "Usuarios", hint: "Personas, roles y permisos por área y mercado", Icon: Users, ownerOnly: true },
       { href: "/auditoria", label: "Auditoría", hint: "Quién hizo qué y cuándo", Icon: ScrollText, ownerOnly: true },
     ],
   },
@@ -99,4 +99,28 @@ export function trail(path: string): Array<{ label: string; href?: string }> {
   const extra: Record<string, string> = { evaluaciones: "Evaluación", acceso: "Acceso" };
   const seg = path.split("/")[1] ?? "";
   return extra[seg] ? [{ label: "Operación" }, { label: extra[seg]! }] : [];
+}
+
+/** Rooms outside the menu and the area they belong to (detail pages share their parent's area). */
+const EXTRA_AREAS: Record<string, string> = { evaluaciones: "Operación" };
+
+/** Permisos por área: the menu group a path belongs to, or null (sign-in, API, unknown paths). */
+export function areaOf(path: string): string | null {
+  let best: { area: string; len: number } | null = null;
+  for (const g of NAV) {
+    for (const it of g.items) {
+      for (const href of [it.href, ...(it.children ?? []).map((c) => c.href)]) {
+        if (isActive(href, path) && (!best || href.length > best.len)) best = { area: g.label, len: href.length };
+      }
+    }
+  }
+  if (best) return best.area;
+  return EXTRA_AREAS[path.split("/")[1] ?? ""] ?? null;
+}
+
+/** May this user open this path? The owner and users without areas see every area of their role. */
+export function areaAllowed(path: string, role: string, areas: readonly string[] | undefined): boolean {
+  if (role === "OWNER" || !areas?.length) return true;
+  const area = areaOf(path);
+  return area === null || areas.includes(area);
 }

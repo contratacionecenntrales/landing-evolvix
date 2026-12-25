@@ -30,7 +30,12 @@ export async function middleware(req: NextRequest) {
   if (user) {
     // Mejora 10 · roles: readers never write; owner-only rooms (users, audit trail)
     const verdict = requestAllowed({ path, method: req.method, isAction: req.method === "POST" && req.headers.has("next-action"), role: user.role });
-    if (verdict.ok) return NextResponse.next();
+    if (verdict.ok) {
+      // Permisos por área: the layout reads the path (areas live in the user table, checked in Node, not here)
+      const headers = new Headers(req.headers);
+      headers.set("x-evx-path", path);
+      return NextResponse.next({ request: { headers } });
+    }
     if (isApi || req.method !== "GET") return NextResponse.json({ error: verdict.reason }, { status: 403 });
     return new NextResponse(`<!doctype html><html lang="es"><meta charset="utf-8"><title>Sin permiso · Evolvix</title><body style="font-family:system-ui;max-width:40rem;margin:4rem auto;padding:0 1rem;line-height:1.5"><h1 style="font-size:1.25rem">Sin permiso</h1><p>${verdict.reason}</p><p><a href="/jarvis">Volver</a></p></body></html>`, { status: 403, headers: { "content-type": "text/html; charset=utf-8" } });
   }

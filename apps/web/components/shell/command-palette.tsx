@@ -14,7 +14,7 @@ interface Entry { id: string; group: string; label: string; hint: string; Icon: 
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** ⌘K / Ctrl+K: jump to any room or run a command from the keyboard. */
-export function CommandPalette({ role, markets = [], current }: { role: string; markets?: { key: string; name: string }[]; current?: string }) {
+export function CommandPalette({ role, areas = [], markets = [], current }: { role: string; areas?: string[]; markets?: { key: string; name: string }[]; current?: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -40,6 +40,7 @@ export function CommandPalette({ role, markets = [], current }: { role: string; 
     for (const g of NAV) {
       for (const it of g.items) {
         if (it.ownerOnly && role !== "OWNER") continue;
+        if (areas.length && !areas.includes(g.label)) continue;
         out.push({ id: it.href, group: g.label, label: it.label, hint: it.hint, Icon: it.Icon, run: go(it.href) });
         for (const c of it.children ?? []) out.push({ id: c.href, group: g.label, label: `${it.label} › ${c.label}`, hint: c.hint, Icon: c.Icon, run: go(c.href) });
       }
@@ -58,7 +59,7 @@ export function CommandPalette({ role, markets = [], current }: { role: string; 
     out.push({ id: "theme-light", group: "Comandos", label: "Tema claro", hint: "Interfaz clara (por defecto)", Icon: Sun, run: theme("light") });
     out.push({ id: "theme-dark", group: "Comandos", label: "Tema oscuro", hint: "War Room en oscuro", Icon: Moon, run: theme("dark") });
     return out;
-  }, [role, router, markets, current]);
+  }, [role, areas, router, markets, current]);
 
   const shown = useMemo(() => {
     const terms = fold(q).split(/\s+/).filter(Boolean);
