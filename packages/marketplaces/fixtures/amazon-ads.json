@@ -1,0 +1,2638 @@
+{
+ "description": "F11·E2 SANDBOX: Amazon Ads API (perfiles, informe spAdvertisedProduct diario) — forma de la API, no son datos reales. Generado por scripts/build-amazon-ads.py",
+ "recordings": [
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "advertising-api.amazon.com",
+   "path": "/v2/profiles",
+   "status": 200,
+   "latencyMs": 310,
+   "body": [
+    {
+     "profileId": 3519852316404811,
+     "countryCode": "US",
+     "currencyCode": "USD",
+     "timezone": "America/Los_Angeles",
+     "accountInfo": {
+      "marketplaceStringId": "ATVPDKIKX0DER",
+      "id": "A2SANDBOXSELLER",
+      "type": "seller",
+      "name": "Evolvix Global (SANDBOX)"
+     }
+    },
+    {
+     "profileId": 2210468833150921,
+     "countryCode": "CA",
+     "currencyCode": "CAD",
+     "timezone": "America/Los_Angeles",
+     "accountInfo": {
+      "marketplaceStringId": "A2EUQ1WTGCTBG2",
+      "id": "A2SANDBOXSELLER",
+      "type": "seller",
+      "name": "Evolvix Global (SANDBOX)"
+     }
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "advertising-api.amazon.com",
+   "path": "/reporting/reports",
+   "bodyIncludes": "\"reportTypeId\":\"spAdvertisedProduct\"",
+   "status": 200,
+   "latencyMs": 450,
+   "body": {
+    "reportId": "6f2c9a10-4b7e-4d21-9c3a-0e5d8b1f7a01",
+    "status": "PENDING",
+    "name": "evolvix-sp-advertised"
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "advertising-api.amazon.com",
+   "path": "/reporting/reports/6f2c9a10-4b7e-4d21-9c3a-0e5d8b1f7a01",
+   "status": 200,
+   "latencyMs": 280,
+   "body": {
+    "reportId": "6f2c9a10-4b7e-4d21-9c3a-0e5d8b1f7a01",
+    "status": "COMPLETED",
+    "url": "https://offline-report-storage-sandbox.s3.amazonaws.com/sandbox/reports/6f2c9a10-4b7e-4d21-9c3a-0e5d8b1f7a01.json.gz",
+    "fileSize": 18421
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "offline-report-storage-sandbox.s3.amazonaws.com",
+   "path": "/sandbox/reports/6f2c9a10-4b7e-4d21-9c3a-0e5d8b1f7a01.json.gz",
+   "status": 200,
+   "latencyMs": 900,
+   "body": [
+    {
+     "date": "2026-08-31",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.09,
+     "sales7d": 70.84,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-09-01",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.86,
+     "sales7d": 70.5,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-09-02",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.64,
+     "sales7d": 70.16,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-09-03",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.41,
+     "sales7d": 69.82,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-09-04",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.19,
+     "sales7d": 69.48,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-09-05",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 22.97,
+     "sales7d": 69.14,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-09-06",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 22.75,
+     "sales7d": 68.8,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-09-07",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.75,
+     "sales7d": 78.24,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-09-08",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.51,
+     "sales7d": 77.85,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-09-09",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.26,
+     "sales7d": 77.46,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-09-10",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.01,
+     "sales7d": 77.07,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-09-10",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-11",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.77,
+     "sales7d": 76.68,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-09-11",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-12",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.52,
+     "sales7d": 76.29,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-09-12",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-13",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.28,
+     "sales7d": 75.9,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-09-13",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-14",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.04,
+     "sales7d": 75.51,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-09-14",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-15",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.8,
+     "sales7d": 75.12,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-09-15",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-16",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.56,
+     "sales7d": 74.73,
+     "purchases7d": 3,
+     "unitsSoldClicks7d": 3,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-09-16",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-17",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 26.24,
+     "sales7d": 83.63,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 29,
+     "impressions": 6090
+    },
+    {
+     "date": "2026-09-17",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-18",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.97,
+     "sales7d": 83.2,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-09-18",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-19",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.71,
+     "sales7d": 82.76,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-09-19",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-20",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.44,
+     "sales7d": 82.32,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-09-20",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-21",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.18,
+     "sales7d": 81.88,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-09-21",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-22",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.92,
+     "sales7d": 81.44,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-09-22",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-23",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.66,
+     "sales7d": 81.01,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-09-23",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-24",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.4,
+     "sales7d": 80.57,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-09-24",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-25",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.15,
+     "sales7d": 80.13,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-09-25",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-26",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 26.55,
+     "sales7d": 88.55,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 29,
+     "impressions": 6090
+    },
+    {
+     "date": "2026-09-26",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-27",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 26.26,
+     "sales7d": 88.06,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 29,
+     "impressions": 6090
+    },
+    {
+     "date": "2026-09-27",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-28",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.98,
+     "sales7d": 87.57,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-09-28",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-29",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.7,
+     "sales7d": 87.08,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-09-29",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-09-30",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.43,
+     "sales7d": 86.6,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-09-30",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-01",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.15,
+     "sales7d": 86.11,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-10-01",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-02",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.87,
+     "sales7d": 85.62,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-10-02",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-03",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.6,
+     "sales7d": 85.14,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-10-03",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-04",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.33,
+     "sales7d": 84.65,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-10-04",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-05",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.06,
+     "sales7d": 84.16,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-10-05",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 15.55,
+     "sales7d": 32.39,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 13,
+     "impressions": 2730
+    },
+    {
+     "date": "2026-10-05",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-06",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 26.17,
+     "sales7d": 92.04,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-10-06",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 15.41,
+     "sales7d": 32.23,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 13,
+     "impressions": 2730
+    },
+    {
+     "date": "2026-10-06",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-07",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.88,
+     "sales7d": 91.51,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-10-07",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 15.27,
+     "sales7d": 32.07,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 13,
+     "impressions": 2730
+    },
+    {
+     "date": "2026-10-07",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-08",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.58,
+     "sales7d": 90.97,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-10-08",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 15.14,
+     "sales7d": 31.92,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 13,
+     "impressions": 2730
+    },
+    {
+     "date": "2026-10-08",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-09",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.3,
+     "sales7d": 90.44,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-10-09",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 15.0,
+     "sales7d": 31.76,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 13,
+     "impressions": 2730
+    },
+    {
+     "date": "2026-10-09",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-10",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.01,
+     "sales7d": 89.9,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-10-10",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 14.86,
+     "sales7d": 31.6,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 13,
+     "impressions": 2730
+    },
+    {
+     "date": "2026-10-10",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-11",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.72,
+     "sales7d": 89.37,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-10-11",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 14.73,
+     "sales7d": 31.45,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 12,
+     "impressions": 2520
+    },
+    {
+     "date": "2026-10-11",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-12",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.43,
+     "sales7d": 88.83,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-10-12",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 14.6,
+     "sales7d": 31.29,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 12,
+     "impressions": 2520
+    },
+    {
+     "date": "2026-10-12",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-13",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.15,
+     "sales7d": 88.3,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-10-13",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 14.46,
+     "sales7d": 31.13,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 12,
+     "impressions": 2520
+    },
+    {
+     "date": "2026-10-13",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-14",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.87,
+     "sales7d": 87.76,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-10-14",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 14.33,
+     "sales7d": 30.98,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 12,
+     "impressions": 2520
+    },
+    {
+     "date": "2026-10-14",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-15",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.73,
+     "sales7d": 95.15,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-10-15",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 14.2,
+     "sales7d": 30.82,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 12,
+     "impressions": 2520
+    },
+    {
+     "date": "2026-10-15",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-16",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.43,
+     "sales7d": 94.57,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 28,
+     "impressions": 5880
+    },
+    {
+     "date": "2026-10-16",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 14.06,
+     "sales7d": 30.66,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 12,
+     "impressions": 2520
+    },
+    {
+     "date": "2026-10-16",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-17",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 25.13,
+     "sales7d": 93.99,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-10-17",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 13.94,
+     "sales7d": 30.51,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 12,
+     "impressions": 2520
+    },
+    {
+     "date": "2026-10-17",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-18",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.82,
+     "sales7d": 93.4,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-10-18",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.71,
+     "sales7d": 45.53,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-10-18",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-19",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.53,
+     "sales7d": 92.82,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-10-19",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.51,
+     "sales7d": 45.29,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-10-19",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-20",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.23,
+     "sales7d": 92.23,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-10-20",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.32,
+     "sales7d": 45.06,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-10-20",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-21",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.93,
+     "sales7d": 91.65,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-10-21",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.13,
+     "sales7d": 44.82,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-10-21",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-22",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.64,
+     "sales7d": 91.06,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-10-22",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 19.94,
+     "sales7d": 44.59,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-10-22",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-23",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.35,
+     "sales7d": 90.48,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-10-23",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 19.74,
+     "sales7d": 44.35,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-10-23",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-24",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.06,
+     "sales7d": 89.9,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-10-24",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 19.56,
+     "sales7d": 44.12,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-10-24",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-25",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.67,
+     "sales7d": 96.75,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 27,
+     "impressions": 5670
+    },
+    {
+     "date": "2026-10-25",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 19.36,
+     "sales7d": 43.88,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-10-25",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-26",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.36,
+     "sales7d": 96.12,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-10-26",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 19.18,
+     "sales7d": 43.65,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-10-26",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-27",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 24.05,
+     "sales7d": 95.49,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-10-27",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 18.99,
+     "sales7d": 43.41,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-10-27",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-28",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.74,
+     "sales7d": 94.85,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 26,
+     "impressions": 5460
+    },
+    {
+     "date": "2026-10-28",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 18.8,
+     "sales7d": 43.18,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-10-28",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-29",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.44,
+     "sales7d": 94.22,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-10-29",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 18.62,
+     "sales7d": 42.94,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-10-29",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-30",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.14,
+     "sales7d": 93.59,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-10-30",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 18.43,
+     "sales7d": 42.71,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-10-30",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-10-31",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 22.84,
+     "sales7d": 92.96,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-10-31",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 18.25,
+     "sales7d": 42.47,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-10-31",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-01",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 22.54,
+     "sales7d": 92.32,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 24,
+     "impressions": 5040
+    },
+    {
+     "date": "2026-11-01",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 18.06,
+     "sales7d": 42.23,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-11-01",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-02",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 22.24,
+     "sales7d": 91.69,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 24,
+     "impressions": 5040
+    },
+    {
+     "date": "2026-11-02",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 17.88,
+     "sales7d": 42.0,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-11-02",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-03",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 21.95,
+     "sales7d": 91.06,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 24,
+     "impressions": 5040
+    },
+    {
+     "date": "2026-11-03",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 17.7,
+     "sales7d": 41.76,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-11-03",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-04",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.32,
+     "sales7d": 97.38,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-11-04",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 17.52,
+     "sales7d": 41.53,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-11-04",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-05",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 23.01,
+     "sales7d": 96.7,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-11-05",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 17.34,
+     "sales7d": 41.29,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-11-05",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-06",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 22.7,
+     "sales7d": 96.02,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 25,
+     "impressions": 5250
+    },
+    {
+     "date": "2026-11-06",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 17.17,
+     "sales7d": 41.06,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-11-06",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-07",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 22.39,
+     "sales7d": 95.33,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 24,
+     "impressions": 5040
+    },
+    {
+     "date": "2026-11-07",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 16.99,
+     "sales7d": 40.82,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 14,
+     "impressions": 2940
+    },
+    {
+     "date": "2026-11-07",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-08",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 22.08,
+     "sales7d": 94.65,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 24,
+     "impressions": 5040
+    },
+    {
+     "date": "2026-11-08",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 16.81,
+     "sales7d": 40.59,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 14,
+     "impressions": 2940
+    },
+    {
+     "date": "2026-11-08",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-09",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 21.78,
+     "sales7d": 93.97,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 24,
+     "impressions": 5040
+    },
+    {
+     "date": "2026-11-09",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 22.18,
+     "sales7d": 53.81,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 19,
+     "impressions": 3990
+    },
+    {
+     "date": "2026-11-09",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-10",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 21.48,
+     "sales7d": 93.29,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 23,
+     "impressions": 4830
+    },
+    {
+     "date": "2026-11-10",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 21.95,
+     "sales7d": 53.49,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 19,
+     "impressions": 3990
+    },
+    {
+     "date": "2026-11-10",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-11",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 21.18,
+     "sales7d": 92.61,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 23,
+     "impressions": 4830
+    },
+    {
+     "date": "2026-11-11",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 21.72,
+     "sales7d": 53.18,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-11-11",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-12",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 20.88,
+     "sales7d": 91.93,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 23,
+     "impressions": 4830
+    },
+    {
+     "date": "2026-11-12",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 21.49,
+     "sales7d": 52.87,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-11-12",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-13",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 22.05,
+     "sales7d": 97.76,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 24,
+     "impressions": 5040
+    },
+    {
+     "date": "2026-11-13",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 21.26,
+     "sales7d": 52.55,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-11-13",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-14",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 21.74,
+     "sales7d": 97.03,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 24,
+     "impressions": 5040
+    },
+    {
+     "date": "2026-11-14",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 21.03,
+     "sales7d": 52.24,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-11-14",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-15",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 21.42,
+     "sales7d": 96.3,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 23,
+     "impressions": 4830
+    },
+    {
+     "date": "2026-11-15",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.81,
+     "sales7d": 51.93,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-11-15",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-16",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 21.11,
+     "sales7d": 95.57,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 23,
+     "impressions": 4830
+    },
+    {
+     "date": "2026-11-16",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.58,
+     "sales7d": 51.61,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-11-16",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-17",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 20.81,
+     "sales7d": 94.84,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 23,
+     "impressions": 4830
+    },
+    {
+     "date": "2026-11-17",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.35,
+     "sales7d": 51.3,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-11-17",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-18",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 20.5,
+     "sales7d": 94.11,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 22,
+     "impressions": 4620
+    },
+    {
+     "date": "2026-11-18",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.13,
+     "sales7d": 50.98,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-11-18",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-19",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 20.2,
+     "sales7d": 93.38,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 22,
+     "impressions": 4620
+    },
+    {
+     "date": "2026-11-19",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 19.91,
+     "sales7d": 50.67,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-11-19",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-20",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 19.9,
+     "sales7d": 92.65,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 22,
+     "impressions": 4620
+    },
+    {
+     "date": "2026-11-20",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 19.69,
+     "sales7d": 50.36,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-11-20",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-21",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 19.6,
+     "sales7d": 91.92,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 21,
+     "impressions": 4410
+    },
+    {
+     "date": "2026-11-21",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 19.47,
+     "sales7d": 50.04,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-11-21",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-22",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 19.3,
+     "sales7d": 91.19,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 21,
+     "impressions": 4410
+    },
+    {
+     "date": "2026-11-22",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 19.25,
+     "sales7d": 49.73,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-11-22",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-23",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 20.27,
+     "sales7d": 96.49,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 22,
+     "impressions": 4620
+    },
+    {
+     "date": "2026-11-23",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 19.03,
+     "sales7d": 49.42,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-11-23",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-24",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 19.96,
+     "sales7d": 95.71,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 22,
+     "impressions": 4620
+    },
+    {
+     "date": "2026-11-24",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 18.82,
+     "sales7d": 49.1,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-11-24",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-25",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 19.65,
+     "sales7d": 94.93,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 21,
+     "impressions": 4410
+    },
+    {
+     "date": "2026-11-25",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 18.6,
+     "sales7d": 48.79,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-11-25",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-26",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 19.34,
+     "sales7d": 94.15,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 21,
+     "impressions": 4410
+    },
+    {
+     "date": "2026-11-26",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 18.39,
+     "sales7d": 48.48,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 16,
+     "impressions": 3360
+    },
+    {
+     "date": "2026-11-26",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-27",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 19.04,
+     "sales7d": 93.37,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 21,
+     "impressions": 4410
+    },
+    {
+     "date": "2026-11-27",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 18.18,
+     "sales7d": 48.16,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-11-27",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-28",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 18.74,
+     "sales7d": 92.59,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 20,
+     "impressions": 4200
+    },
+    {
+     "date": "2026-11-28",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 17.97,
+     "sales7d": 47.85,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-11-28",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-29",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 18.44,
+     "sales7d": 91.81,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 20,
+     "impressions": 4200
+    },
+    {
+     "date": "2026-11-29",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 17.76,
+     "sales7d": 47.54,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-11-29",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-11-30",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 18.14,
+     "sales7d": 91.04,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 20,
+     "impressions": 4200
+    },
+    {
+     "date": "2026-11-30",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 17.55,
+     "sales7d": 47.22,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 15,
+     "impressions": 3150
+    },
+    {
+     "date": "2026-11-30",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-12-01",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 17.85,
+     "sales7d": 90.26,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 19,
+     "impressions": 3990
+    },
+    {
+     "date": "2026-12-01",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 21.68,
+     "sales7d": 58.64,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-12-01",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-12-02",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 18.65,
+     "sales7d": 95.07,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 20,
+     "impressions": 4200
+    },
+    {
+     "date": "2026-12-02",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 21.42,
+     "sales7d": 58.25,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-12-02",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-12-03",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 18.34,
+     "sales7d": 94.24,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 20,
+     "impressions": 4200
+    },
+    {
+     "date": "2026-12-03",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 21.16,
+     "sales7d": 57.85,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-12-03",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-12-04",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 18.04,
+     "sales7d": 93.41,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 20,
+     "impressions": 4200
+    },
+    {
+     "date": "2026-12-04",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.91,
+     "sales7d": 57.46,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-12-04",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-12-05",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 17.74,
+     "sales7d": 92.59,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 19,
+     "impressions": 3990
+    },
+    {
+     "date": "2026-12-05",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.66,
+     "sales7d": 57.07,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 18,
+     "impressions": 3780
+    },
+    {
+     "date": "2026-12-05",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    },
+    {
+     "date": "2026-12-06",
+     "advertisedAsin": "B0C7K2M4QX",
+     "cost": 17.43,
+     "sales7d": 91.76,
+     "purchases7d": 4,
+     "unitsSoldClicks7d": 4,
+     "clicks": 19,
+     "impressions": 3990
+    },
+    {
+     "date": "2026-12-06",
+     "advertisedAsin": "B0CN7T5VXD",
+     "cost": 20.4,
+     "sales7d": 56.68,
+     "purchases7d": 2,
+     "unitsSoldClicks7d": 2,
+     "clicks": 17,
+     "impressions": 3570
+    },
+    {
+     "date": "2026-12-06",
+     "advertisedAsin": "B0OTHERSKU1",
+     "cost": 8.5,
+     "sales7d": 21.25,
+     "purchases7d": 1,
+     "unitsSoldClicks7d": 1,
+     "clicks": 9,
+     "impressions": 1900
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.amazon.co.uk",
+   "path": "/auth/o2/token",
+   "status": 200,
+   "body": {
+    "access_token": "Atza|SANDBOX-ADS-ACCESS-TOKEN",
+    "token_type": "bearer",
+    "expires_in": 3600
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "advertising-api-eu.amazon.com",
+   "path": "/v2/profiles",
+   "status": 200,
+   "latencyMs": 310,
+   "body": [
+    {
+     "profileId": 4408816392157730,
+     "countryCode": "DE",
+     "currencyCode": "EUR",
+     "timezone": "Europe/Paris",
+     "accountInfo": {
+      "marketplaceStringId": "A1PA6795UKMFR9",
+      "id": "A2SANDBOXSELLER",
+      "type": "seller",
+      "name": "Evolvix Global (SANDBOX)"
+     }
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "advertising-api-eu.amazon.com",
+   "path": "/reporting/reports",
+   "bodyIncludes": "\"reportTypeId\":\"spAdvertisedProduct\"",
+   "status": 200,
+   "latencyMs": 450,
+   "body": {
+    "reportId": "6f2c9a10-4b7e-4d21-9c3a-0e5d8b1f7a02",
+    "status": "PENDING",
+    "name": "evolvix-sp-advertised"
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "advertising-api-eu.amazon.com",
+   "path": "/reporting/reports/6f2c9a10-4b7e-4d21-9c3a-0e5d8b1f7a02",
+   "status": 200,
+   "latencyMs": 280,
+   "body": {
+    "reportId": "6f2c9a10-4b7e-4d21-9c3a-0e5d8b1f7a02",
+    "status": "COMPLETED",
+    "url": "https://offline-report-storage-sandbox.s3.amazonaws.com/sandbox/reports/6f2c9a10-4b7e-4d21-9c3a-0e5d8b1f7a02.json.gz",
+    "fileSize": 18421
+   }
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "GET",
+   "host": "offline-report-storage-sandbox.s3.amazonaws.com",
+   "path": "/sandbox/reports/6f2c9a10-4b7e-4d21-9c3a-0e5d8b1f7a02.json.gz",
+   "status": 200,
+   "latencyMs": 900,
+   "body": []
+  }
+ ]
+}
