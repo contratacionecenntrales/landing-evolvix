@@ -54,6 +54,8 @@ pnpm test && pnpm typecheck
 - Botón de pantalla completa para dejarla en un monitor.
 
 
+**La forma más sencilla de publicarlo: Render** (`render.yaml`, guía en `deploy/render/README.md`). Se crea una vez desde GitHub y después cada versión se publica sola, sin subir archivos.
+
 **Usuarios y permisos.** Cada persona entra en `/acceso` con su correo y su contraseña. En `/usuarios` el propietario crea usuarios, elige su rol
 (propietario, operador, lector), los países que ve y las áreas del menú que puede abrir. El primer usuario se puede crear desde el servidor con
 `sudo bash deploy/hostalia/usuario.sh` (pide la contraseña sin mostrarla).
