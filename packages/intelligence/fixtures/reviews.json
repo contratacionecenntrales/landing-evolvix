@@ -1,0 +1,1645 @@
+{
+ "generatedBy": "scripts/build-review-fixtures.py",
+ "recordings": [
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.apify.com",
+   "path": "/v2/acts/sandbox~amazon-reviews/run-sync-get-dataset-items",
+   "bodyIncludes": "\"asins\":[\"B0C7K2M4QX\"]",
+   "status": 200,
+   "latencyMs": 2400,
+   "body": [
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 1,
+     "reviewTitle": "Leaks everywhere",
+     "reviewDescription": "The lids leak every time I put soup in them. Ruined my work bag.",
+     "date": "2026-11-01",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 2,
+     "reviewTitle": "Not airtight",
+     "reviewDescription": "Great idea but the seal is not airtight, sauce spilled in the fridge.",
+     "date": "2026-11-02",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 1,
+     "reviewTitle": "Cracked",
+     "reviewDescription": "Cracked along the fold after a month in the dishwasher.",
+     "date": "2026-11-03",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 2,
+     "reviewTitle": "Plastic smell",
+     "reviewDescription": "Smells like plastic even after washing three times. Food tastes weird.",
+     "date": "2026-11-04",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 3,
+     "reviewTitle": "Hard to pop up",
+     "reviewDescription": "Collapsing them is fine but popping them back up takes some effort.",
+     "date": "2026-11-05",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 1,
+     "reviewTitle": "Clasp broke",
+     "reviewDescription": "Lid clasp broke off on the second use. Cheap plastic latch.",
+     "date": "2026-11-06",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 2,
+     "reviewTitle": "Smaller than pictured",
+     "reviewDescription": "Smaller than pictured, the large one barely fits a sandwich.",
+     "date": "2026-11-07",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 3,
+     "reviewTitle": "Leaks sideways",
+     "reviewDescription": "Good containers, but the lids leak if you lay them on their side.",
+     "date": "2026-11-08",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 1,
+     "reviewTitle": "Missing lid",
+     "reviewDescription": "Arrived with a missing lid and one container damaged.",
+     "date": "2026-11-09",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 2,
+     "reviewTitle": "Warped",
+     "reviewDescription": "Warped in the microwave even though it says microwave safe.",
+     "date": "2026-11-10",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 3,
+     "reviewTitle": "Stains",
+     "reviewDescription": "Stains from tomato sauce never come off. Otherwise ok.",
+     "date": "2026-11-11",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 2,
+     "reviewTitle": "Torn rim",
+     "reviewDescription": "The silicone tore near the rim after a few weeks.",
+     "date": "2026-11-12",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 1,
+     "reviewTitle": "Not leak proof",
+     "reviewDescription": "Leaked all over my car. Not leak proof at all.",
+     "date": "2026-11-13",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 3,
+     "reviewTitle": "Lid hard to close",
+     "reviewDescription": "Handy for camping, but the lid is hard to close.",
+     "date": "2026-11-14",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 2,
+     "reviewTitle": "Strong odor",
+     "reviewDescription": "Strong odor out of the box, had to bake them to get rid of the smell.",
+     "date": "2026-11-15",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 1,
+     "reviewTitle": "Melted",
+     "reviewDescription": "It melted a bit in the dishwasher bottom rack.",
+     "date": "2026-11-16",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 4,
+     "reviewTitle": "Space saver",
+     "reviewDescription": "Saves a lot of space in my drawers, lids fit well.",
+     "date": "2026-11-17",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 5,
+     "reviewTitle": "Meal prep",
+     "reviewDescription": "Perfect for meal prep, collapsible and easy to clean.",
+     "date": "2026-11-18",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 5,
+     "reviewTitle": "Hiking",
+     "reviewDescription": "Love these, I take them hiking and they fold flat.",
+     "date": "2026-11-19",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 4,
+     "reviewTitle": "Good value",
+     "reviewDescription": "Good value for a set of four, sturdy enough for daily lunches.",
+     "date": "2026-11-20",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 5,
+     "reviewTitle": "Freezer",
+     "reviewDescription": "Freezer to microwave without problems, no smell at all.",
+     "date": "2026-11-21",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0C7K2M4QX",
+     "ratingScore": 4,
+     "reviewTitle": "Nice colors",
+     "reviewDescription": "Nice colors and the seal holds for dry snacks.",
+     "date": "2026-11-22",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.apify.com",
+   "path": "/v2/acts/sandbox~amazon-reviews/run-sync-get-dataset-items",
+   "bodyIncludes": "\"asins\":[\"B0B1R8TQ2N\"]",
+   "status": 200,
+   "latencyMs": 2400,
+   "body": [
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 2,
+     "reviewTitle": "Not airtight",
+     "reviewDescription": "Great idea but the seal is not airtight, sauce spilled in the fridge.",
+     "date": "2026-11-01",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 1,
+     "reviewTitle": "Cracked",
+     "reviewDescription": "Cracked along the fold after a month in the dishwasher.",
+     "date": "2026-11-02",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 2,
+     "reviewTitle": "Plastic smell",
+     "reviewDescription": "Smells like plastic even after washing three times. Food tastes weird.",
+     "date": "2026-11-03",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 3,
+     "reviewTitle": "Hard to pop up",
+     "reviewDescription": "Collapsing them is fine but popping them back up takes some effort.",
+     "date": "2026-11-04",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 1,
+     "reviewTitle": "Clasp broke",
+     "reviewDescription": "Lid clasp broke off on the second use. Cheap plastic latch.",
+     "date": "2026-11-05",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 2,
+     "reviewTitle": "Smaller than pictured",
+     "reviewDescription": "Smaller than pictured, the large one barely fits a sandwich.",
+     "date": "2026-11-06",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 3,
+     "reviewTitle": "Leaks sideways",
+     "reviewDescription": "Good containers, but the lids leak if you lay them on their side.",
+     "date": "2026-11-07",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 1,
+     "reviewTitle": "Missing lid",
+     "reviewDescription": "Arrived with a missing lid and one container damaged.",
+     "date": "2026-11-08",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 2,
+     "reviewTitle": "Warped",
+     "reviewDescription": "Warped in the microwave even though it says microwave safe.",
+     "date": "2026-11-09",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 3,
+     "reviewTitle": "Stains",
+     "reviewDescription": "Stains from tomato sauce never come off. Otherwise ok.",
+     "date": "2026-11-10",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 2,
+     "reviewTitle": "Torn rim",
+     "reviewDescription": "The silicone tore near the rim after a few weeks.",
+     "date": "2026-11-11",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 1,
+     "reviewTitle": "Not leak proof",
+     "reviewDescription": "Leaked all over my car. Not leak proof at all.",
+     "date": "2026-11-12",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 3,
+     "reviewTitle": "Lid hard to close",
+     "reviewDescription": "Handy for camping, but the lid is hard to close.",
+     "date": "2026-11-13",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 2,
+     "reviewTitle": "Strong odor",
+     "reviewDescription": "Strong odor out of the box, had to bake them to get rid of the smell.",
+     "date": "2026-11-14",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 1,
+     "reviewTitle": "Melted",
+     "reviewDescription": "It melted a bit in the dishwasher bottom rack.",
+     "date": "2026-11-15",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 4,
+     "reviewTitle": "Space saver",
+     "reviewDescription": "Saves a lot of space in my drawers, lids fit well.",
+     "date": "2026-11-16",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 5,
+     "reviewTitle": "Meal prep",
+     "reviewDescription": "Perfect for meal prep, collapsible and easy to clean.",
+     "date": "2026-11-17",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 5,
+     "reviewTitle": "Hiking",
+     "reviewDescription": "Love these, I take them hiking and they fold flat.",
+     "date": "2026-11-18",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 4,
+     "reviewTitle": "Good value",
+     "reviewDescription": "Good value for a set of four, sturdy enough for daily lunches.",
+     "date": "2026-11-19",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 5,
+     "reviewTitle": "Freezer",
+     "reviewDescription": "Freezer to microwave without problems, no smell at all.",
+     "date": "2026-11-20",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 4,
+     "reviewTitle": "Nice colors",
+     "reviewDescription": "Nice colors and the seal holds for dry snacks.",
+     "date": "2026-11-21",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0B1R8TQ2N",
+     "ratingScore": 1,
+     "reviewTitle": "Leaks everywhere",
+     "reviewDescription": "The lids leak every time I put soup in them. Ruined my work bag.",
+     "date": "2026-11-22",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.apify.com",
+   "path": "/v2/acts/sandbox~amazon-reviews/run-sync-get-dataset-items",
+   "bodyIncludes": "\"asins\":[\"B0BXV5P1LM\"]",
+   "status": 200,
+   "latencyMs": 2400,
+   "body": [
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 1,
+     "reviewTitle": "Cracked",
+     "reviewDescription": "Cracked along the fold after a month in the dishwasher.",
+     "date": "2026-11-01",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 2,
+     "reviewTitle": "Plastic smell",
+     "reviewDescription": "Smells like plastic even after washing three times. Food tastes weird.",
+     "date": "2026-11-02",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 3,
+     "reviewTitle": "Hard to pop up",
+     "reviewDescription": "Collapsing them is fine but popping them back up takes some effort.",
+     "date": "2026-11-03",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 1,
+     "reviewTitle": "Clasp broke",
+     "reviewDescription": "Lid clasp broke off on the second use. Cheap plastic latch.",
+     "date": "2026-11-04",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 2,
+     "reviewTitle": "Smaller than pictured",
+     "reviewDescription": "Smaller than pictured, the large one barely fits a sandwich.",
+     "date": "2026-11-05",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 3,
+     "reviewTitle": "Leaks sideways",
+     "reviewDescription": "Good containers, but the lids leak if you lay them on their side.",
+     "date": "2026-11-06",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 1,
+     "reviewTitle": "Missing lid",
+     "reviewDescription": "Arrived with a missing lid and one container damaged.",
+     "date": "2026-11-07",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 2,
+     "reviewTitle": "Warped",
+     "reviewDescription": "Warped in the microwave even though it says microwave safe.",
+     "date": "2026-11-08",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 3,
+     "reviewTitle": "Stains",
+     "reviewDescription": "Stains from tomato sauce never come off. Otherwise ok.",
+     "date": "2026-11-09",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 2,
+     "reviewTitle": "Torn rim",
+     "reviewDescription": "The silicone tore near the rim after a few weeks.",
+     "date": "2026-11-10",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 1,
+     "reviewTitle": "Not leak proof",
+     "reviewDescription": "Leaked all over my car. Not leak proof at all.",
+     "date": "2026-11-11",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 3,
+     "reviewTitle": "Lid hard to close",
+     "reviewDescription": "Handy for camping, but the lid is hard to close.",
+     "date": "2026-11-12",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 2,
+     "reviewTitle": "Strong odor",
+     "reviewDescription": "Strong odor out of the box, had to bake them to get rid of the smell.",
+     "date": "2026-11-13",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 1,
+     "reviewTitle": "Melted",
+     "reviewDescription": "It melted a bit in the dishwasher bottom rack.",
+     "date": "2026-11-14",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 4,
+     "reviewTitle": "Space saver",
+     "reviewDescription": "Saves a lot of space in my drawers, lids fit well.",
+     "date": "2026-11-15",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 5,
+     "reviewTitle": "Meal prep",
+     "reviewDescription": "Perfect for meal prep, collapsible and easy to clean.",
+     "date": "2026-11-16",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 5,
+     "reviewTitle": "Hiking",
+     "reviewDescription": "Love these, I take them hiking and they fold flat.",
+     "date": "2026-11-17",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 4,
+     "reviewTitle": "Good value",
+     "reviewDescription": "Good value for a set of four, sturdy enough for daily lunches.",
+     "date": "2026-11-18",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 5,
+     "reviewTitle": "Freezer",
+     "reviewDescription": "Freezer to microwave without problems, no smell at all.",
+     "date": "2026-11-19",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 4,
+     "reviewTitle": "Nice colors",
+     "reviewDescription": "Nice colors and the seal holds for dry snacks.",
+     "date": "2026-11-20",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 1,
+     "reviewTitle": "Leaks everywhere",
+     "reviewDescription": "The lids leak every time I put soup in them. Ruined my work bag.",
+     "date": "2026-11-21",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0BXV5P1LM",
+     "ratingScore": 2,
+     "reviewTitle": "Not airtight",
+     "reviewDescription": "Great idea but the seal is not airtight, sauce spilled in the fridge.",
+     "date": "2026-11-22",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.apify.com",
+   "path": "/v2/acts/sandbox~amazon-reviews/run-sync-get-dataset-items",
+   "bodyIncludes": "\"asins\":[\"B0CJ4H9W2R\"]",
+   "status": 200,
+   "latencyMs": 2400,
+   "body": [
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 2,
+     "reviewTitle": "Plastic smell",
+     "reviewDescription": "Smells like plastic even after washing three times. Food tastes weird.",
+     "date": "2026-11-01",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 3,
+     "reviewTitle": "Hard to pop up",
+     "reviewDescription": "Collapsing them is fine but popping them back up takes some effort.",
+     "date": "2026-11-02",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 1,
+     "reviewTitle": "Clasp broke",
+     "reviewDescription": "Lid clasp broke off on the second use. Cheap plastic latch.",
+     "date": "2026-11-03",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 2,
+     "reviewTitle": "Smaller than pictured",
+     "reviewDescription": "Smaller than pictured, the large one barely fits a sandwich.",
+     "date": "2026-11-04",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 3,
+     "reviewTitle": "Leaks sideways",
+     "reviewDescription": "Good containers, but the lids leak if you lay them on their side.",
+     "date": "2026-11-05",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 1,
+     "reviewTitle": "Missing lid",
+     "reviewDescription": "Arrived with a missing lid and one container damaged.",
+     "date": "2026-11-06",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 2,
+     "reviewTitle": "Warped",
+     "reviewDescription": "Warped in the microwave even though it says microwave safe.",
+     "date": "2026-11-07",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 3,
+     "reviewTitle": "Stains",
+     "reviewDescription": "Stains from tomato sauce never come off. Otherwise ok.",
+     "date": "2026-11-08",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 2,
+     "reviewTitle": "Torn rim",
+     "reviewDescription": "The silicone tore near the rim after a few weeks.",
+     "date": "2026-11-09",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 1,
+     "reviewTitle": "Not leak proof",
+     "reviewDescription": "Leaked all over my car. Not leak proof at all.",
+     "date": "2026-11-10",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 3,
+     "reviewTitle": "Lid hard to close",
+     "reviewDescription": "Handy for camping, but the lid is hard to close.",
+     "date": "2026-11-11",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 2,
+     "reviewTitle": "Strong odor",
+     "reviewDescription": "Strong odor out of the box, had to bake them to get rid of the smell.",
+     "date": "2026-11-12",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 1,
+     "reviewTitle": "Melted",
+     "reviewDescription": "It melted a bit in the dishwasher bottom rack.",
+     "date": "2026-11-13",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 4,
+     "reviewTitle": "Space saver",
+     "reviewDescription": "Saves a lot of space in my drawers, lids fit well.",
+     "date": "2026-11-14",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 5,
+     "reviewTitle": "Meal prep",
+     "reviewDescription": "Perfect for meal prep, collapsible and easy to clean.",
+     "date": "2026-11-15",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 5,
+     "reviewTitle": "Hiking",
+     "reviewDescription": "Love these, I take them hiking and they fold flat.",
+     "date": "2026-11-16",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 4,
+     "reviewTitle": "Good value",
+     "reviewDescription": "Good value for a set of four, sturdy enough for daily lunches.",
+     "date": "2026-11-17",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 5,
+     "reviewTitle": "Freezer",
+     "reviewDescription": "Freezer to microwave without problems, no smell at all.",
+     "date": "2026-11-18",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 4,
+     "reviewTitle": "Nice colors",
+     "reviewDescription": "Nice colors and the seal holds for dry snacks.",
+     "date": "2026-11-19",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 1,
+     "reviewTitle": "Leaks everywhere",
+     "reviewDescription": "The lids leak every time I put soup in them. Ruined my work bag.",
+     "date": "2026-11-20",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 2,
+     "reviewTitle": "Not airtight",
+     "reviewDescription": "Great idea but the seal is not airtight, sauce spilled in the fridge.",
+     "date": "2026-11-21",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0CJ4H9W2R",
+     "ratingScore": 1,
+     "reviewTitle": "Cracked",
+     "reviewDescription": "Cracked along the fold after a month in the dishwasher.",
+     "date": "2026-11-22",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.apify.com",
+   "path": "/v2/acts/sandbox~amazon-reviews/run-sync-get-dataset-items",
+   "bodyIncludes": "\"asins\":[\"B0D2PQ7Z8A\"]",
+   "status": 200,
+   "latencyMs": 2400,
+   "body": [
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 3,
+     "reviewTitle": "Hard to pop up",
+     "reviewDescription": "Collapsing them is fine but popping them back up takes some effort.",
+     "date": "2026-11-01",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 1,
+     "reviewTitle": "Clasp broke",
+     "reviewDescription": "Lid clasp broke off on the second use. Cheap plastic latch.",
+     "date": "2026-11-02",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 2,
+     "reviewTitle": "Smaller than pictured",
+     "reviewDescription": "Smaller than pictured, the large one barely fits a sandwich.",
+     "date": "2026-11-03",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 3,
+     "reviewTitle": "Leaks sideways",
+     "reviewDescription": "Good containers, but the lids leak if you lay them on their side.",
+     "date": "2026-11-04",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 1,
+     "reviewTitle": "Missing lid",
+     "reviewDescription": "Arrived with a missing lid and one container damaged.",
+     "date": "2026-11-05",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 2,
+     "reviewTitle": "Warped",
+     "reviewDescription": "Warped in the microwave even though it says microwave safe.",
+     "date": "2026-11-06",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 3,
+     "reviewTitle": "Stains",
+     "reviewDescription": "Stains from tomato sauce never come off. Otherwise ok.",
+     "date": "2026-11-07",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 2,
+     "reviewTitle": "Torn rim",
+     "reviewDescription": "The silicone tore near the rim after a few weeks.",
+     "date": "2026-11-08",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 1,
+     "reviewTitle": "Not leak proof",
+     "reviewDescription": "Leaked all over my car. Not leak proof at all.",
+     "date": "2026-11-09",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 3,
+     "reviewTitle": "Lid hard to close",
+     "reviewDescription": "Handy for camping, but the lid is hard to close.",
+     "date": "2026-11-10",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 2,
+     "reviewTitle": "Strong odor",
+     "reviewDescription": "Strong odor out of the box, had to bake them to get rid of the smell.",
+     "date": "2026-11-11",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 1,
+     "reviewTitle": "Melted",
+     "reviewDescription": "It melted a bit in the dishwasher bottom rack.",
+     "date": "2026-11-12",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 4,
+     "reviewTitle": "Space saver",
+     "reviewDescription": "Saves a lot of space in my drawers, lids fit well.",
+     "date": "2026-11-13",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 5,
+     "reviewTitle": "Meal prep",
+     "reviewDescription": "Perfect for meal prep, collapsible and easy to clean.",
+     "date": "2026-11-14",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 5,
+     "reviewTitle": "Hiking",
+     "reviewDescription": "Love these, I take them hiking and they fold flat.",
+     "date": "2026-11-15",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 4,
+     "reviewTitle": "Good value",
+     "reviewDescription": "Good value for a set of four, sturdy enough for daily lunches.",
+     "date": "2026-11-16",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 5,
+     "reviewTitle": "Freezer",
+     "reviewDescription": "Freezer to microwave without problems, no smell at all.",
+     "date": "2026-11-17",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 4,
+     "reviewTitle": "Nice colors",
+     "reviewDescription": "Nice colors and the seal holds for dry snacks.",
+     "date": "2026-11-18",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 1,
+     "reviewTitle": "Leaks everywhere",
+     "reviewDescription": "The lids leak every time I put soup in them. Ruined my work bag.",
+     "date": "2026-11-19",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 2,
+     "reviewTitle": "Not airtight",
+     "reviewDescription": "Great idea but the seal is not airtight, sauce spilled in the fridge.",
+     "date": "2026-11-20",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 1,
+     "reviewTitle": "Cracked",
+     "reviewDescription": "Cracked along the fold after a month in the dishwasher.",
+     "date": "2026-11-21",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0D2PQ7Z8A",
+     "ratingScore": 2,
+     "reviewTitle": "Plastic smell",
+     "reviewDescription": "Smells like plastic even after washing three times. Food tastes weird.",
+     "date": "2026-11-22",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.apify.com",
+   "path": "/v2/acts/sandbox~amazon-reviews/run-sync-get-dataset-items",
+   "bodyIncludes": "\"asins\":[\"B0FM16B9QZ\"]",
+   "status": 200,
+   "latencyMs": 2400,
+   "body": [
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 1,
+     "reviewTitle": "Broke in a week",
+     "reviewDescription": "The handle broke after a week of brushing my golden retriever.",
+     "date": "2026-11-01",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 2,
+     "reviewTitle": "Too small",
+     "reviewDescription": "Much smaller than it looks, useless for a large dog.",
+     "date": "2026-11-02",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 2,
+     "reviewTitle": "Flimsy",
+     "reviewDescription": "Flimsy plastic, the button cracked on the third use.",
+     "date": "2026-11-03",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 3,
+     "reviewTitle": "Hair stays",
+     "reviewDescription": "Removes hair but the release button gets stuck, the size is too small for my hand.",
+     "date": "2026-11-04",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 1,
+     "reviewTitle": "Arrived damaged",
+     "reviewDescription": "Arrived damaged with a missing cover.",
+     "date": "2026-11-05",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 2,
+     "reviewTitle": "Strange odor",
+     "reviewDescription": "Strong chemical odor out of the box, my cat avoids it.",
+     "date": "2026-11-06",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 3,
+     "reviewTitle": "Ok for cats",
+     "reviewDescription": "Works for cats, not for thick coats. Bristles bend and break.",
+     "date": "2026-11-07",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 1,
+     "reviewTitle": "Stopped charging",
+     "reviewDescription": "The battery stopped charging after two weeks.",
+     "date": "2026-11-08",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 4,
+     "reviewTitle": "Good brush",
+     "reviewDescription": "Good brush, my dog likes it and the hair comes off easily.",
+     "date": "2026-11-09",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 5,
+     "reviewTitle": "Great",
+     "reviewDescription": "Great for shedding season, one click and the hair is gone.",
+     "date": "2026-11-10",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 5,
+     "reviewTitle": "Love it",
+     "reviewDescription": "Love it, sturdy and easy to clean.",
+     "date": "2026-11-11",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FM16B9QZ",
+     "ratingScore": 4,
+     "reviewTitle": "Works",
+     "reviewDescription": "Works as described, decent value.",
+     "date": "2026-11-12",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.apify.com",
+   "path": "/v2/acts/sandbox~amazon-reviews/run-sync-get-dataset-items",
+   "bodyIncludes": "\"asins\":[\"B0F5EV1EY3\"]",
+   "status": 200,
+   "latencyMs": 2400,
+   "body": [
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 2,
+     "reviewTitle": "Too small",
+     "reviewDescription": "Much smaller than it looks, useless for a large dog.",
+     "date": "2026-11-01",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 2,
+     "reviewTitle": "Flimsy",
+     "reviewDescription": "Flimsy plastic, the button cracked on the third use.",
+     "date": "2026-11-02",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 3,
+     "reviewTitle": "Hair stays",
+     "reviewDescription": "Removes hair but the release button gets stuck, the size is too small for my hand.",
+     "date": "2026-11-03",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 1,
+     "reviewTitle": "Arrived damaged",
+     "reviewDescription": "Arrived damaged with a missing cover.",
+     "date": "2026-11-04",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 2,
+     "reviewTitle": "Strange odor",
+     "reviewDescription": "Strong chemical odor out of the box, my cat avoids it.",
+     "date": "2026-11-05",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 3,
+     "reviewTitle": "Ok for cats",
+     "reviewDescription": "Works for cats, not for thick coats. Bristles bend and break.",
+     "date": "2026-11-06",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 1,
+     "reviewTitle": "Stopped charging",
+     "reviewDescription": "The battery stopped charging after two weeks.",
+     "date": "2026-11-07",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 4,
+     "reviewTitle": "Good brush",
+     "reviewDescription": "Good brush, my dog likes it and the hair comes off easily.",
+     "date": "2026-11-08",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 5,
+     "reviewTitle": "Great",
+     "reviewDescription": "Great for shedding season, one click and the hair is gone.",
+     "date": "2026-11-09",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 5,
+     "reviewTitle": "Love it",
+     "reviewDescription": "Love it, sturdy and easy to clean.",
+     "date": "2026-11-10",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 4,
+     "reviewTitle": "Works",
+     "reviewDescription": "Works as described, decent value.",
+     "date": "2026-11-11",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F5EV1EY3",
+     "ratingScore": 1,
+     "reviewTitle": "Broke in a week",
+     "reviewDescription": "The handle broke after a week of brushing my golden retriever.",
+     "date": "2026-11-12",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.apify.com",
+   "path": "/v2/acts/sandbox~amazon-reviews/run-sync-get-dataset-items",
+   "bodyIncludes": "\"asins\":[\"B0FKBW82WY\"]",
+   "status": 200,
+   "latencyMs": 2400,
+   "body": [
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 2,
+     "reviewTitle": "Flimsy",
+     "reviewDescription": "Flimsy plastic, the button cracked on the third use.",
+     "date": "2026-11-01",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 3,
+     "reviewTitle": "Hair stays",
+     "reviewDescription": "Removes hair but the release button gets stuck, the size is too small for my hand.",
+     "date": "2026-11-02",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 1,
+     "reviewTitle": "Arrived damaged",
+     "reviewDescription": "Arrived damaged with a missing cover.",
+     "date": "2026-11-03",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 2,
+     "reviewTitle": "Strange odor",
+     "reviewDescription": "Strong chemical odor out of the box, my cat avoids it.",
+     "date": "2026-11-04",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 3,
+     "reviewTitle": "Ok for cats",
+     "reviewDescription": "Works for cats, not for thick coats. Bristles bend and break.",
+     "date": "2026-11-05",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 1,
+     "reviewTitle": "Stopped charging",
+     "reviewDescription": "The battery stopped charging after two weeks.",
+     "date": "2026-11-06",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 4,
+     "reviewTitle": "Good brush",
+     "reviewDescription": "Good brush, my dog likes it and the hair comes off easily.",
+     "date": "2026-11-07",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 5,
+     "reviewTitle": "Great",
+     "reviewDescription": "Great for shedding season, one click and the hair is gone.",
+     "date": "2026-11-08",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 5,
+     "reviewTitle": "Love it",
+     "reviewDescription": "Love it, sturdy and easy to clean.",
+     "date": "2026-11-09",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 4,
+     "reviewTitle": "Works",
+     "reviewDescription": "Works as described, decent value.",
+     "date": "2026-11-10",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 1,
+     "reviewTitle": "Broke in a week",
+     "reviewDescription": "The handle broke after a week of brushing my golden retriever.",
+     "date": "2026-11-11",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FKBW82WY",
+     "ratingScore": 2,
+     "reviewTitle": "Too small",
+     "reviewDescription": "Much smaller than it looks, useless for a large dog.",
+     "date": "2026-11-12",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.apify.com",
+   "path": "/v2/acts/sandbox~amazon-reviews/run-sync-get-dataset-items",
+   "bodyIncludes": "\"asins\":[\"B0FSN88213\"]",
+   "status": 200,
+   "latencyMs": 2400,
+   "body": [
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 3,
+     "reviewTitle": "Hair stays",
+     "reviewDescription": "Removes hair but the release button gets stuck, the size is too small for my hand.",
+     "date": "2026-11-01",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 1,
+     "reviewTitle": "Arrived damaged",
+     "reviewDescription": "Arrived damaged with a missing cover.",
+     "date": "2026-11-02",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 2,
+     "reviewTitle": "Strange odor",
+     "reviewDescription": "Strong chemical odor out of the box, my cat avoids it.",
+     "date": "2026-11-03",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 3,
+     "reviewTitle": "Ok for cats",
+     "reviewDescription": "Works for cats, not for thick coats. Bristles bend and break.",
+     "date": "2026-11-04",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 1,
+     "reviewTitle": "Stopped charging",
+     "reviewDescription": "The battery stopped charging after two weeks.",
+     "date": "2026-11-05",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 4,
+     "reviewTitle": "Good brush",
+     "reviewDescription": "Good brush, my dog likes it and the hair comes off easily.",
+     "date": "2026-11-06",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 5,
+     "reviewTitle": "Great",
+     "reviewDescription": "Great for shedding season, one click and the hair is gone.",
+     "date": "2026-11-07",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 5,
+     "reviewTitle": "Love it",
+     "reviewDescription": "Love it, sturdy and easy to clean.",
+     "date": "2026-11-08",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 4,
+     "reviewTitle": "Works",
+     "reviewDescription": "Works as described, decent value.",
+     "date": "2026-11-09",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 1,
+     "reviewTitle": "Broke in a week",
+     "reviewDescription": "The handle broke after a week of brushing my golden retriever.",
+     "date": "2026-11-10",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 2,
+     "reviewTitle": "Too small",
+     "reviewDescription": "Much smaller than it looks, useless for a large dog.",
+     "date": "2026-11-11",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0FSN88213",
+     "ratingScore": 2,
+     "reviewTitle": "Flimsy",
+     "reviewDescription": "Flimsy plastic, the button cracked on the third use.",
+     "date": "2026-11-12",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    }
+   ]
+  },
+  {
+   "recordedAt": "2026-12-01T00:00:00Z",
+   "method": "POST",
+   "host": "api.apify.com",
+   "path": "/v2/acts/sandbox~amazon-reviews/run-sync-get-dataset-items",
+   "bodyIncludes": "\"asins\":[\"B0F25LWLH0\"]",
+   "status": 200,
+   "latencyMs": 2400,
+   "body": [
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 1,
+     "reviewTitle": "Arrived damaged",
+     "reviewDescription": "Arrived damaged with a missing cover.",
+     "date": "2026-11-01",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 2,
+     "reviewTitle": "Strange odor",
+     "reviewDescription": "Strong chemical odor out of the box, my cat avoids it.",
+     "date": "2026-11-02",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 3,
+     "reviewTitle": "Ok for cats",
+     "reviewDescription": "Works for cats, not for thick coats. Bristles bend and break.",
+     "date": "2026-11-03",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 1,
+     "reviewTitle": "Stopped charging",
+     "reviewDescription": "The battery stopped charging after two weeks.",
+     "date": "2026-11-04",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 4,
+     "reviewTitle": "Good brush",
+     "reviewDescription": "Good brush, my dog likes it and the hair comes off easily.",
+     "date": "2026-11-05",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 5,
+     "reviewTitle": "Great",
+     "reviewDescription": "Great for shedding season, one click and the hair is gone.",
+     "date": "2026-11-06",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 5,
+     "reviewTitle": "Love it",
+     "reviewDescription": "Love it, sturdy and easy to clean.",
+     "date": "2026-11-07",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 4,
+     "reviewTitle": "Works",
+     "reviewDescription": "Works as described, decent value.",
+     "date": "2026-11-08",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 1,
+     "reviewTitle": "Broke in a week",
+     "reviewDescription": "The handle broke after a week of brushing my golden retriever.",
+     "date": "2026-11-09",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 2,
+     "reviewTitle": "Too small",
+     "reviewDescription": "Much smaller than it looks, useless for a large dog.",
+     "date": "2026-11-10",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 2,
+     "reviewTitle": "Flimsy",
+     "reviewDescription": "Flimsy plastic, the button cracked on the third use.",
+     "date": "2026-11-11",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    },
+    {
+     "productAsin": "B0F25LWLH0",
+     "ratingScore": 3,
+     "reviewTitle": "Hair stays",
+     "reviewDescription": "Removes hair but the release button gets stuck, the size is too small for my hand.",
+     "date": "2026-11-12",
+     "reviewedIn": "Reviewed in the United States",
+     "isVerified": true
+    }
+   ]
+  }
+ ]
+}

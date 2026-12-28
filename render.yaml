@@ -1,0 +1,72 @@
+# Evolvix Commerce OS en Render: un clic crea la web, el worker, Postgres y Redis, y cada push a la rama se publica solo.
+# Guía: deploy/render/README.md. Nada secreto vive aquí: la contraseña se pide al crear y el resto se genera en Render.
+services:
+  - type: web
+    name: evolvix-web
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    branch: claude/evolvix-phase-1-foundation-4jwt6z
+    autoDeploy: true
+    region: frankfurt
+    plan: starter
+    healthCheckPath: /api/health
+    # migraciones + organigrama y criterios de Jarvis (en LIVE el seed solo carga lo esencial) antes de cada versión nueva
+    preDeployCommand: pnpm db:migrate && pnpm db:seed
+    # sin dockerCommand: arranca con el CMD del Dockerfile (la web); la URL pública sale de RENDER_EXTERNAL_URL si no defines EVOLVIX_PUBLIC_URL
+    envVars:
+      - key: PORT
+        value: "3000" # la web escucha en 3000 (next start -p 3000)
+      - key: EVOLVIX_MODE
+        value: LIVE
+      # Tu usuario: pon EVOLVIX_OWNER_EMAIL y EVOLVIX_OWNER_PASSWORD (≥ 12) en Environment; se crea en el siguiente despliegue y no se vuelve a tocar
+      - key: EVOLVIX_OWNER_EMAIL
+        sync: false
+      - key: EVOLVIX_OWNER_PASSWORD
+        sync: false
+      - fromGroup: evolvix-comun
+      - key: DATABASE_URL
+        fromDatabase: { name: evolvix-db, property: connectionString }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: evolvix-redis, property: connectionString }
+
+  - type: worker
+    name: evolvix-worker
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    branch: claude/evolvix-phase-1-foundation-4jwt6z
+    autoDeploy: true
+    region: frankfurt
+    plan: standard
+    dockerCommand: pnpm worker
+    envVars:
+      - key: EVOLVIX_MODE
+        value: LIVE
+      - fromGroup: evolvix-comun
+      - key: DATABASE_URL
+        fromDatabase: { name: evolvix-db, property: connectionString }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: evolvix-redis, property: connectionString }
+
+  - type: keyvalue
+    name: evolvix-redis
+    region: frankfurt
+    plan: starter
+    maxmemoryPolicy: noeviction # BullMQ no puede perder trabajos
+    ipAllowList: [] # solo desde los servicios de Render
+
+databases:
+  - name: evolvix-db
+    region: frankfurt
+    plan: basic-1gb
+    postgresMajorVersion: "16"
+    ipAllowList: []
+
+envVarGroups:
+  - name: evolvix-comun
+    envVars:
+      - key: EVOLVIX_ACCESS_PASSWORD
+        generateValue: true # llave general (correo vacío al entrar): Render la genera; se ve en Env Groups → evolvix-comun
+      - key: EVOLVIX_SESSION_SECRET
+        generateValue: true
+      - key: EVOLVIX_VAULT_KEY
+        generateValue: true # clave maestra del panel /claves: no la cambies o las claves guardadas dejan de leerse
