@@ -14,6 +14,8 @@ services:
     preDeployCommand: pnpm db:migrate && pnpm db:seed
     # sin dockerCommand: arranca con el CMD del Dockerfile (la web); la URL pública sale de RENDER_EXTERNAL_URL si no defines EVOLVIX_PUBLIC_URL
     envVars:
+      - key: PORT
+        value: "3000" # la web escucha en 3000 (next start -p 3000)
       - key: EVOLVIX_MODE
         value: LIVE
       - key: EVOLVIX_ACCESS_PASSWORD
