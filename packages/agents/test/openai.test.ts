@@ -103,3 +103,15 @@ describe("OpenAIProvider (mejora OpenAI)", () => {
     await expect(probeOpenAI({ OPENAI_API_KEY: "k" }, fetch)).rejects.toThrow(/EVOLVIX_LLM_MODEL/);
   });
 });
+
+describe("probeOpenAI with a display name instead of an id", () => {
+  it("suggests the chat model ids the key can use, closest first", async () => {
+    const { probeOpenAI, rankModelIds } = await import("../src/index.js");
+    const ids = ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.2-sol-mini", "gpt-realtime", "text-embedding-3-small", "gpt-6-luna"];
+    expect(rankModelIds("GPT-6.2 Sol", ids).slice(0, 2)).toEqual(["gpt-6.2-sol", "gpt-6.2-sol-mini"]);
+    const fetchFn = async (url: string) => url.endsWith("/models")
+      ? { ok: true, status: 200, json: async () => ({ data: ids.map((id) => ({ id })) }), text: async () => "" }
+      : { ok: false, status: 404, json: async () => ({}), text: async () => JSON.stringify({ error: { message: "The model 'GPT-6.2 Sol' does not exist" } }) };
+    await expect(probeOpenAI({ EVOLVIX_LLM_MODEL: "GPT-6.2 Sol", OPENAI_API_KEY: "sk-test-123456789" }, fetchFn as never)).rejects.toThrow(/tu clave puede usar: gpt-6.2-sol, gpt-6.2-sol-mini/);
+  });
+});

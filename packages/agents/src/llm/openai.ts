@@ -265,6 +265,24 @@ function describeError(status: number, body: string): string {
   return `OpenAI ${status}: ${msg}`;
 }
 
+/** Chat models this key can use, closest to what was typed first (a display name like «GPT-6.2 Sol» is not an id). */
+export function rankModelIds(typed: string, ids: string[]): string[] {
+  const words = typed.toLowerCase().split(/[^a-z0-9.]+/).filter(Boolean);
+  const chat = ids.filter((id) => /^(gpt|o\d|chatgpt)/i.test(id) && !/(audio|realtime|tts|transcribe|image|embedding|search|moderation|dall|whisper|instruct)/i.test(id));
+  const score = (id: string) => words.filter((w) => id.toLowerCase().includes(w)).length;
+  return [...chat].sort((a, b) => score(b) - score(a) || a.length - b.length || a.localeCompare(b));
+}
+
+async function suggestModels(typed: string, url: string, headers: Record<string, string>, fetchFn: OpenAIFetch): Promise<string> {
+  try {
+    const r = await fetchFn(url, { method: "GET", headers });
+    if (!r.ok) return "";
+    const ids = ((await r.json()) as { data?: { id?: string }[] }).data?.map((d) => d.id ?? "").filter(Boolean) ?? [];
+    const top = rankModelIds(typed, ids).slice(0, 6);
+    return top.length ? `Usa el id exacto; tu clave puede usar: ${top.join(", ")}.` : "";
+  } catch { return ""; }
+}
+
 /**
  * Conexiones: checks the key and that the configured model exists with a free read-only call (GET /models/{id}).
  * Never sends a prompt.
@@ -275,7 +293,12 @@ export async function probeOpenAI(env: Record<string, string | undefined>, fetch
   if (!env.OPENAI_API_KEY) throw new Error("Falta OPENAI_API_KEY.");
   const p = new OpenAIProvider({ model, apiKey: env.OPENAI_API_KEY, baseUrl: env.OPENAI_BASE_URL, organization: env.OPENAI_ORG_ID, project: env.OPENAI_PROJECT_ID, fetch: fetchFn });
   const res = await fetchFn(`${(env.OPENAI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/+$/, "")}/models/${encodeURIComponent(model)}`, { method: "GET", headers: p.headers() });
-  if (!res.ok) throw new Error(describeError(res.status, await res.text().catch(() => "")));
+  if (!res.ok) {
+    const err = describeError(res.status, await res.text().catch(() => ""));
+    if (res.status !== 404) throw new Error(err);
+    const hint = await suggestModels(model, `${(env.OPENAI_BASE_URL ?? "https://api.openai.com/v1").replace(/\/+$/, "")}/models`, p.headers(), fetchFn);
+    throw new Error(hint ? `${err} ${hint}` : err);
+  }
   const m = (await res.json()) as { id?: string };
   const emb = env.EVOLVIX_EMBEDDING_MODEL?.trim();
   if (emb) {
