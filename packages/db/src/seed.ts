@@ -15,7 +15,7 @@ import { SILICONE_QUOTES, SILICONE_REVIEWS } from "@evolvix/agents";
 import { DEFAULT_POLICY, evaluateCandidate, NECK_FAN, SANDBOX_CANDIDATES, SILICONE_CONTAINERS } from "@evolvix/gatekeeper";
 import { createEmbedder, JarvisMemory, policyMemories } from "@evolvix/jarvis";
 import { SANDBOX_LISTINGS } from "@evolvix/marketplaces";
-import { createLearningRuntime, createOpsRuntime, createRepos, createSwarmRuntime, getPrisma } from "./index.js";
+import { createAccessRuntime, createLearningRuntime, createOpsRuntime, createRepos, createSwarmRuntime, getPrisma } from "./index.js";
 
 const NICHE = "Contenedores de silicona plegables (SANDBOX)";
 const PETS_NICHE = "Accesorios para mascotas (demo del enjambre)";
@@ -31,6 +31,16 @@ async function main() {
   const db = getPrisma();
   const repos = createRepos(db);
   const evaluatedAt = new Date();
+  // First owner from the server's environment (Render, AWS…): created once, never overwritten; the password stays a scrypt hash.
+  const ownerEmail = process.env.EVOLVIX_OWNER_EMAIL?.trim(), ownerPassword = process.env.EVOLVIX_OWNER_PASSWORD ?? "";
+  if (ownerEmail && ownerPassword) {
+    try {
+      const r = await createAccessRuntime({ db }).ensureUser({ email: ownerEmail, name: process.env.EVOLVIX_OWNER_NAME?.trim() || ownerEmail.split("@")[0]!, role: "OWNER", password: ownerPassword }, false, "servidor (arranque)");
+      console.log(r.created ? "+ Propietario creado desde EVOLVIX_OWNER_EMAIL: ya puede entrar con su correo y su contraseña" : "= El propietario de EVOLVIX_OWNER_EMAIL ya existe: no se toca (su contraseña se cambia en /usuarios)");
+    } catch (e) {
+      console.error(`! No se pudo crear el propietario: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   const essentials = process.argv.includes("--essentials") || (process.env.EVOLVIX_MODE === "LIVE" && !process.argv.includes("--demo"));
   if (essentials) {
     const memory = new JarvisMemory(createEmbedder(process.env), repos.memory);

@@ -18,6 +18,11 @@ services:
         value: LIVE
       - key: EVOLVIX_ACCESS_PASSWORD
         sync: false # Render la pide al crear (≥ 12 caracteres): es la contraseña de acceso del propietario
+      # Tu usuario: pon EVOLVIX_OWNER_EMAIL y EVOLVIX_OWNER_PASSWORD (≥ 12) en Environment; se crea en el siguiente despliegue y no se vuelve a tocar
+      - key: EVOLVIX_OWNER_EMAIL
+        sync: false
+      - key: EVOLVIX_OWNER_PASSWORD
+        sync: false
       - fromGroup: evolvix-comun
       - key: DATABASE_URL
         fromDatabase: { name: evolvix-db, property: connectionString }

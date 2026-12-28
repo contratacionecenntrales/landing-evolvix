@@ -1544,6 +1544,10 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   - Tests: áreas (web) e integración del alta y las áreas sobre Postgres; probado en el navegador (propietario entra, contraseña mala no, un operador
     con Mando + Proyecto no abre Inteligencia).
 
+- **Render** (2026-12-28; el CEO: «el más sencillo, en AWS no soy capaz»): `render.yaml` (Blueprint: web, worker, Postgres 16, Redis en Frankfurt; migra y
+  siembra antes de cada versión; cada push de la rama se publica solo) y guía `deploy/render/README.md`. **Primer propietario desde el entorno**: con
+  `EVOLVIX_OWNER_EMAIL` + `EVOLVIX_OWNER_PASSWORD` (variables del servicio, nunca en git) el seed crea la cuenta una vez y no la vuelve a tocar.
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,

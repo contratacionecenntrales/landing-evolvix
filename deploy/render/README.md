@@ -12,13 +12,17 @@ nueva que se sube a la rama `claude/evolvix-phase-1-foundation-4jwt6z` se public
 4. Te pide **EVOLVIX_ACCESS_PASSWORD**: escribe una contraseña de al menos 12 caracteres y guárdala. Es la llave del propietario.
 5. **Apply**. Espera a que `evolvix-web` diga **Live** (la primera vez construye la imagen: 10-15 min).
 6. Abre la dirección que enseña `evolvix-web` (`https://evolvix-web-xxxx.onrender.com`). Entra **dejando el correo vacío** y con esa contraseña.
-7. Ve a **Usuarios** y crea tu usuario (tu correo, rol Propietario, tu contraseña). Desde entonces entras con tu correo.
+7. **Tu usuario sin pasos extra**: en `evolvix-web` → **Environment** añade `EVOLVIX_OWNER_EMAIL` (tu correo) y `EVOLVIX_OWNER_PASSWORD` (≥ 12)
+   y guarda: en el siguiente despliegue se crea tu cuenta de propietario (una sola vez; después la contraseña se cambia en **Usuarios**).
+   O bien ve a **Usuarios** y crea tu usuario (tu correo, rol Propietario, tu contraseña). Desde entonces entras con tu correo.
 8. Las claves de las APIs (OpenAI, Amazon…) se ponen en **Claves y mantenimiento** (`/claves`), dentro de la propia app.
 
 ## Después
 
 - **Actualizar**: nada. Cada versión nueva en la rama se publica sola (antes migra la base de datos). Lo ves en `evolvix-web` → Events.
-- **Tu dominio** (opcional): `evolvix-web` → Settings → Custom Domains → añade el dominio y pon en Hostalia el registro que te indica. El certificado HTTPS es automático.
+- **Tu dominio** (p. ej. `app.evolvixglobal.es`): `evolvix-web` → Settings → Custom Domains → Add → escribe el dominio. Render da un destino
+  (`evolvix-web-xxxx.onrender.com`). En el panel DNS de tu dominio (Hostalia) crea un registro **CNAME**, nombre `app`, valor ese destino. Vuelve a Render →
+  **Verify**; el certificado HTTPS llega solo en minutos. Después añade en Environment `EVOLVIX_PUBLIC_URL=https://app.evolvixglobal.es`.
 - **Copias de la base de datos**: Render las hace cada día en los planes de pago (`evolvix-db` → Recovery).
 - **Coste aproximado** (precios de Render, revisa los actuales): web Starter 7 $, worker Standard 25 $, Redis Starter 10 $, Postgres Basic-1GB ~19 $ → unos 60 $/mes.
   Se puede bajar el worker a Starter (7 $) si no se queda sin memoria.
