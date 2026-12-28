@@ -24,7 +24,7 @@ export function accessConfig(env: Env): AccessConfig {
     enabled, required,
     // something set but too short: never silently open
     misconfigured: !enabled && (password.length > 0 || secret.length > 0),
-    secureCookie: /^https:\/\//i.test(env.EVOLVIX_PUBLIC_URL?.trim() ?? ""),
+    secureCookie: /^https:\/\//i.test((env.EVOLVIX_PUBLIC_URL || env.RENDER_EXTERNAL_URL)?.trim() ?? ""),
   };
 }
 

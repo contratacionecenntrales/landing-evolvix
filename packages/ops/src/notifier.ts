@@ -49,7 +49,7 @@ export function createNotifier(env: Record<string, string | undefined>, transpor
     const url = env.EVOLVIX_ALERT_WEBHOOK_URL;
     if (env.EVOLVIX_MODE !== "LIVE") return new InAppOnlyNotifier("modo SANDBOX");
     if (!url) return new InAppOnlyNotifier("sin EVOLVIX_ALERT_WEBHOOK_URL");
-    return new WebhookNotifier(url, transport, env.EVOLVIX_PUBLIC_URL ?? "");
+    return new WebhookNotifier(url, transport, env.EVOLVIX_PUBLIC_URL || env.RENDER_EXTERNAL_URL || "");
   };
   return { get channel() { return current().channel; }, notify: (items) => current().notify(items) };
 }

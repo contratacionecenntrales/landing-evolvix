@@ -12,7 +12,7 @@ services:
     healthCheckPath: /api/health
     # migraciones + organigrama y criterios de Jarvis (en LIVE el seed solo carga lo esencial) antes de cada versión nueva
     preDeployCommand: pnpm db:migrate && pnpm db:seed
-    dockerCommand: sh -c 'export EVOLVIX_PUBLIC_URL="${EVOLVIX_PUBLIC_URL:-$RENDER_EXTERNAL_URL}"; exec pnpm --filter @evolvix/web start'
+    # sin dockerCommand: arranca con el CMD del Dockerfile (la web); la URL pública sale de RENDER_EXTERNAL_URL si no defines EVOLVIX_PUBLIC_URL
     envVars:
       - key: EVOLVIX_MODE
         value: LIVE

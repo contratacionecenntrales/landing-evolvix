@@ -111,7 +111,7 @@ export function createOutreachRuntime(opts: { db?: PrismaClient; env?: Env; cloc
   async function deliver(thread: { id: string; platform: string; supplier: string; url: string | null; channel: string }, subject: string, body: string, kind: ThreadMessage["kind"]): Promise<{ sent: boolean; detail: string }> {
     const d = delivery();
     if (!d.configured) return { sent: false, detail: d.detail };
-    const publicUrl = env.EVOLVIX_PUBLIC_URL?.replace(/\/$/, "");
+    const publicUrl = (env.EVOLVIX_PUBLIC_URL || env.RENDER_EXTERNAL_URL)?.replace(/\/$/, "");
     const res = await doFetch(env.EVOLVIX_OUTREACH_WEBHOOK_URL!, {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({

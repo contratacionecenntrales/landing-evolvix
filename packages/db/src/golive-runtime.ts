@@ -60,7 +60,7 @@ export function createGoLiveRuntime(opts: { db?: PrismaClient; env?: Env; migrat
       access: { passwordLength: len(env.EVOLVIX_ACCESS_PASSWORD), secretLength: len(env.EVOLVIX_SESSION_SECRET) },
       llm: vendorFacts(env),
       embeddings: { configured: (len(env.OPENAI_API_KEY) > 0 || len(env.VOYAGE_API_KEY) > 0) && len(env.EVOLVIX_EMBEDDING_MODEL) > 0 },
-      publicUrl: env.EVOLVIX_PUBLIC_URL?.trim() || null,
+      publicUrl: (env.EVOLVIX_PUBLIC_URL || env.RENDER_EXTERNAL_URL)?.trim() || null,
       demoData: { launches: database_.reachable ? await db.launchOutcome.count({ where: { source: "SANDBOX" } }).catch(() => 0) : 0 },
     };
   }
