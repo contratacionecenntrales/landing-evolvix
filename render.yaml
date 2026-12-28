@@ -18,8 +18,6 @@ services:
         value: "3000" # la web escucha en 3000 (next start -p 3000)
       - key: EVOLVIX_MODE
         value: LIVE
-      - key: EVOLVIX_ACCESS_PASSWORD
-        sync: false # Render la pide al crear (≥ 12 caracteres): es la contraseña de acceso del propietario
       # Tu usuario: pon EVOLVIX_OWNER_EMAIL y EVOLVIX_OWNER_PASSWORD (≥ 12) en Environment; se crea en el siguiente despliegue y no se vuelve a tocar
       - key: EVOLVIX_OWNER_EMAIL
         sync: false
@@ -43,8 +41,6 @@ services:
     envVars:
       - key: EVOLVIX_MODE
         value: LIVE
-      - key: EVOLVIX_ACCESS_PASSWORD
-        fromService: { type: web, name: evolvix-web, envVarKey: EVOLVIX_ACCESS_PASSWORD }
       - fromGroup: evolvix-comun
       - key: DATABASE_URL
         fromDatabase: { name: evolvix-db, property: connectionString }
@@ -68,6 +64,8 @@ databases:
 envVarGroups:
   - name: evolvix-comun
     envVars:
+      - key: EVOLVIX_ACCESS_PASSWORD
+        generateValue: true # llave general (correo vacío al entrar): Render la genera; se ve en Env Groups → evolvix-comun
       - key: EVOLVIX_SESSION_SECRET
         generateValue: true
       - key: EVOLVIX_VAULT_KEY
