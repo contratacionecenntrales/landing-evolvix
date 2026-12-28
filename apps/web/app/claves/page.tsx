@@ -1,35 +1,22 @@
-import Link from "next/link";
-import { KeyRound, Lock, RefreshCw, ShieldCheck, Wrench } from "lucide-react";
+import { Lock, RefreshCw, Wrench } from "lucide-react";
 import { createMaintenanceRuntime } from "@evolvix/db";
-import type { CrewMember, MaintenanceState } from "@evolvix/ops";
+import { CONNECTIONS, type CrewMember } from "@evolvix/ops";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { removeCredentialAction, runMaintenanceAction, saveCredentialAction } from "./actions";
+import { runMaintenanceAction } from "./actions";
+import { KeysConsole, type ConnCard, type KeyVar } from "./console";
 
 export const dynamic = "force-dynamic";
 
 const when = (d: Date | string | null | undefined) => (d ? new Date(d).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Madrid" }) : "—");
 
-const STATE: Record<MaintenanceState, { label: string; tone: string }> = {
-  OK: { label: "Funciona", tone: "text-[var(--good-text)] border-[var(--good)]" },
-  CAMBIADA: { label: "Comprobando", tone: "text-[var(--accent-strong)] border-[var(--accent)]" },
-  FALLA: { label: "Falla", tone: "text-[var(--critical)] border-[var(--critical)]" },
-  DIFIERE: { label: "Formato distinto", tone: "text-[var(--warning)] border-[var(--warning)]" },
-  SIN_COMPROBAR: { label: "Sin comprobar", tone: "text-ink-2" },
-  SIN_CONFIGURAR: { label: "Sin claves", tone: "text-ink-2 opacity-70" },
-  MANUAL: { label: "Manual", tone: "text-ink-2" },
-  SIN_PRUEBA: { label: "Sin prueba automática", tone: "text-ink-2" },
-};
 const CREW: Record<CrewMember["status"], { label: string; dot: string }> = {
   OK: { label: "En guardia", dot: "bg-[var(--good)]" },
   TRABAJANDO: { label: "Trabajando", dot: "bg-[var(--accent)] animate-pulse" },
   AVISO: { label: "Aviso", dot: "bg-[var(--warning)]" },
   FALLO: { label: "Fallo", dot: "bg-[var(--critical)]" },
 };
-const SOURCE = { PANEL: "Panel", SERVIDOR: "Servidor", NINGUNA: "—" } as const;
 
 export default async function ClavesPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
@@ -37,7 +24,26 @@ export default async function ClavesPage({ searchParams }: { searchParams: Promi
   // without a worker nobody runs the rounds: the room starts one when the last is older than 5 min (detached)
   if (!process.env.REDIS_URL) void m.due("claves:apertura").catch(() => undefined);
   const o = await m.overview();
-  const groups = [...new Set(o.credentials.map((c) => c.group))];
+  const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
+  const toVar = (c: (typeof o.credentials)[number]): KeyVar => ({
+    name: c.name, secret: c.secret, required: c.required, hint: c.hint, source: c.source, preview: c.preview,
+    updatedAt: iso(c.updatedAt), updatedBy: c.updatedBy, unreadable: c.unreadable,
+  });
+  const planOf = new Map(o.plan.connections.map((p) => [p.key, p]));
+  const cards: ConnCard[] = [...CONNECTIONS].sort((a, b) => a.priority - b.priority).map((d) => {
+    const p = planOf.get(d.key);
+    return {
+      key: d.key, name: d.name, category: d.category, unlocks: d.unlocks, signup: d.signup ?? null, guide: [...d.guide],
+      testable: Boolean(d.probe), manual: Boolean(d.manual), noProbeReason: d.noProbeReason ?? null,
+      state: p?.state ?? "SIN_COMPROBAR", detail: p?.detail ?? null, lastCheckAt: iso(p?.lastCheckAt),
+      vars: o.credentials.filter((c) => c.connection === d.key).map(toVar),
+    };
+  });
+  const settingGroups = [...new Set(o.credentials.filter((c) => !c.connection).map((c) => c.group))];
+  const settings: ConnCard[] = settingGroups.map((g) => ({
+    key: null, name: g, category: "Ajuste", unlocks: null, signup: null, guide: [], testable: false, manual: false, noProbeReason: null,
+    state: "SIN_PRUEBA", detail: null, lastCheckAt: null, vars: o.credentials.filter((c) => !c.connection && c.group === g).map(toVar),
+  }));
   const fromPanel = o.credentials.filter((c) => c.source === "PANEL").length;
   const fromServer = o.credentials.filter((c) => c.source === "SERVIDOR").length;
   const unreadable = o.credentials.filter((c) => c.unreadable);
@@ -74,13 +80,15 @@ export default async function ClavesPage({ searchParams }: { searchParams: Promi
         <p className="rounded-md border border-critical p-3 text-sm text-critical">No se pueden leer {unreadable.map((c) => c.name).join(", ")}: la clave maestra cambió. Vuelve a ponerlas.</p>
       )}
 
-      <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+      <KeysConsole cards={cards} settings={settings} owner />
+
+      <section className="grid gap-4">
         <Card data-testid="maint-crew">
           <CardHeader>
             <CardTitle className="flex items-center gap-2"><Wrench className="size-4 text-ink-2" />Equipo de mantenimiento · 24/7</CardTitle>
             <CardDescription>Ronda cada {o.policy.tickEveryMinutes} min en el worker{process.env.REDIS_URL ? "" : " (sin worker, al abrir esta sala)"}.</CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col divide-y divide-line">
+          <CardContent className="grid gap-x-8 divide-line md:grid-cols-2 xl:grid-cols-3">
             {o.plan.crew.map((c) => (
               <div key={c.key} className="flex items-start gap-3 py-2.5" data-testid="maint-member" data-status={c.status}>
                 <span className={`mt-1.5 size-2 shrink-0 rounded-full ${CREW[c.status].dot}`} aria-hidden />
@@ -97,78 +105,7 @@ export default async function ClavesPage({ searchParams }: { searchParams: Promi
           </CardContent>
         </Card>
 
-        <Card data-testid="maint-connections">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-4 text-ink-2" />Estado de cada fuente</CardTitle>
-            <CardDescription>
-              {o.plan.summary.ok} funcionan · {o.plan.summary.failing} con problemas · {o.plan.summary.pending} por comprobar · {o.plan.summary.unconfigured} sin claves
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-[12.5px]">
-              <thead className="text-left text-ink-2"><tr><th className="py-1.5 font-medium">Fuente</th><th className="font-medium">Estado</th><th className="font-medium">Última</th><th className="font-medium">Próxima</th></tr></thead>
-              <tbody className="divide-y divide-line">
-                {o.plan.connections.map((c) => (
-                  <tr key={c.key} data-testid="maint-connection" data-state={c.state}>
-                    <td className="py-2 pr-3 align-top"><div className="font-medium">{c.name}</div><div className="max-w-[44ch] text-ink-2">{c.detail}</div></td>
-                    <td className="pr-3 align-top"><Badge className={STATE[c.state].tone}>{STATE[c.state].label}</Badge></td>
-                    <td className="pr-3 align-top whitespace-nowrap tabular-nums">{when(c.lastCheckAt)}</td>
-                    <td className="align-top whitespace-nowrap tabular-nums">{c.nextAt ? when(c.nextAt) : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {o.plan.actions.length > 0 && (
-              <p className="mt-3 text-[12.5px] text-ink-2">Próxima ronda: {o.plan.actions.map((a) => `${a.kind === "PROBE" ? "comprobar" : "muestra de formato de"} ${a.name}`).join(" · ")}.</p>
-            )}
-            {o.plan.notes.map((n) => <p key={n} className="mt-1 text-[12.5px] text-ink-2">{n}</p>)}
-          </CardContent>
-        </Card>
       </section>
-
-      <Card data-testid="keys-panel">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><KeyRound className="size-4 text-ink-2" />Panel de claves</CardTitle>
-          <CardDescription>Cada fuente con sus variables. «Obligatoria» = sin ella la fuente no funciona. La guía para conseguir cada clave está en <Link className="underline" href="/conexiones">Conexiones</Link>.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-5">
-          {groups.map((g) => (
-            <section key={g} className="flex flex-col gap-1.5" data-testid="keys-group">
-              <h3 className="text-[13px] font-semibold">{g}</h3>
-              <div className="flex flex-col divide-y divide-line rounded-md border border-line">
-                {o.credentials.filter((c) => c.group === g).map((c) => (
-                  <div key={c.name} className="grid items-center gap-x-4 gap-y-1.5 px-3 py-2 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)]" data-testid="key-row" data-name={c.name} data-source={c.source}>
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <code className="font-mono text-[12.5px] break-all">{c.name}</code>
-                        {c.required && <Badge>Obligatoria</Badge>}
-                        <Badge className={c.source === "PANEL" ? "border-[var(--accent)] text-[var(--accent-strong)]" : c.source === "SERVIDOR" ? "" : "text-ink-2 opacity-70"} data-testid="key-source">{SOURCE[c.source]}</Badge>
-                        {c.overridesServer && <span className="text-[11.5px] text-ink-2">sustituye a la del servidor</span>}
-                      </div>
-                      <div className="mt-0.5 text-[12px] text-ink-2">
-                        {c.secret ? (c.source === "NINGUNA" ? "Secreta · sin valor" : "Secreta · configurada (no se muestra)") : c.preview ? <>Valor: <code className="font-mono">{c.preview}</code></> : "Sin valor"}
-                        {c.updatedAt ? ` · cambiada ${when(c.updatedAt)}${c.updatedBy ? ` por ${c.updatedBy}` : ""}` : ""}
-                        {c.hint ? ` · ${c.hint}` : ""}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <form action={saveCredentialAction} className="flex min-w-0 grow items-center gap-2">
-                        <input type="hidden" name="name" value={c.name} />
-                        <Input name="value" type={c.secret ? "password" : "text"} autoComplete="off" spellCheck={false} required maxLength={4096}
-                          placeholder={c.source === "NINGUNA" ? "Pegar valor" : "Nuevo valor"} aria-label={`Valor de ${c.name}`} className="h-8 min-w-0 grow font-mono text-[12.5px]" />
-                        <Button type="submit" size="sm">Guardar</Button>
-                      </form>
-                      {c.source === "PANEL" && (
-                        <form action={removeCredentialAction.bind(null, c.name)}><Button type="submit" size="sm" variant="ghost">Quitar</Button></form>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ))}
-        </CardContent>
-      </Card>
 
       <Card data-testid="maint-runs">
         <CardHeader><CardTitle>Últimas rondas de mantenimiento</CardTitle><CardDescription>Qué comprobó cada ronda y con qué resultado (sin valores de claves).</CardDescription></CardHeader>

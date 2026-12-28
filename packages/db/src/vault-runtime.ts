@@ -150,12 +150,21 @@ export function createVaultRuntime(opts: { db?: PrismaClient; env?: Env; clock?:
     });
   }
 
+  /** The value in force for one variable (panel first, then the server): only for the owner's «ver» button, audited by the caller. */
+  async function reveal(name: string): Promise<{ value: string | null; source: CredentialSource }> {
+    if (!credentialCatalog().some((f) => f.name === name)) throw new Error("Variable desconocida.");
+    const { values } = await readAll();
+    if (values[name] !== undefined) return { value: values[name]!, source: "PANEL" };
+    const v = baseline()[name]?.trim();
+    return v ? { value: v, source: "SERVIDOR" } : { value: null, source: "NINGUNA" };
+  }
+
   /** Last change in the panel per variable (for the maintenance crew). */
   async function changes() {
     const rows = await db.credential.findMany({ select: { name: true, updatedAt: true } });
     return Object.fromEntries(rows.map((r) => [r.name, r.updatedAt])) as Record<string, Date>;
   }
 
-  return { db, status, apply, ensure, set, remove, list, changes };
+  return { db, status, apply, ensure, set, remove, list, changes, reveal };
 }
 export type VaultRuntime = ReturnType<typeof createVaultRuntime>;

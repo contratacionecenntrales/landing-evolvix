@@ -1548,6 +1548,12 @@ npx tsx packages/connectors/scripts/build-bulk-fixture.ts   # regenera el lote S
   siembra antes de cada versión; cada push de la rama se publica solo) y guía `deploy/render/README.md`. **Primer propietario desde el entorno**: con
   `EVOLVIX_OWNER_EMAIL` + `EVOLVIX_OWNER_PASSWORD` (variables del servicio, nunca en git) el seed crea la cuenta una vez y no la vuelve a tocar.
 
+- **Consola de claves** (2026-12-28; el CEO: «que se pueda ver la API y guardar individual, que cargue probando de una en una»): `/claves` es una
+  tarjeta por API (qué desbloquea, estado, latencia, última prueba, guía con enlace al proveedor). Cada variable se guarda sola (Guardando… → Probando…
+  con la prueba de solo lectura de su fuente justo después), el propietario puede **ver** y copiar el valor en vigor (`revealCredentialAction`, queda en
+  la auditoría con el nombre, nunca el valor) y «Probar todas, una a una» las prueba en fila con barra de progreso. Filtros y búsqueda. La prueba de
+  OpenAI, ante un 404 del modelo, lista los ids de chat que la clave puede usar (`rankModelIds`).
+
 ### Estado del sistema (2026-12-12)
 
 - **Software terminado** (fases 1-17): investigación (enjambre de 5 scouts y 3 managers), evaluación de 12 puntos, análisis masivo, 6 agentes,
